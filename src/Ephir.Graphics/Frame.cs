@@ -13,9 +13,22 @@ public sealed unsafe class Frame
     Texture* _texture;
     TextureView* _view;
     CommandEncoder* _encoder;
+    RenderTarget? _target;
 
-    public int Width => _device.Width;
-    public int Height => _device.Height;
+    /// <summary>Increases by one every rendered frame.</summary>
+    public long Index { get; private set; }
+    /// <summary>Where <see cref="BeginPass"/> draws: an offscreen target, or null for the window.</summary>
+    public RenderTarget? Target => _target;
+    /// <summary>Size of the current target in pixels.</summary>
+    public int Width => _target?.Width ?? _device.Width;
+    public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
+    public int Height => _target?.Height ?? _device.Height;
+
+    /// <summary>
+    /// Redirects following passes into <paramref name="target"/> (null = the window).
+    /// Game code calling <see cref="BeginPass"/> needs no changes; this is how the editor shows the game in a panel.
+    /// </summary>
+    public void SetTarget(RenderTarget? target) => _target = target;
 
     internal Frame(GraphicsDevice device) => _device = device;
 
@@ -44,28 +57,41 @@ public sealed unsafe class Frame
         _view = api.TextureCreateView(_texture, null);
         var encoderDesc = new CommandEncoderDescriptor();
         _encoder = api.DeviceCreateCommandEncoder(_device.Device, &encoderDesc);
+        Index++;
+        _target = null;
         return true;
     }
 
     /// <summary>
     /// Opens a render pass that draws into the back buffer.
     /// Pass a color to clear first, or null to keep what is already there.
+    /// The depth buffer is cleared too unless <paramref name="clearDepth"/> is false.
     /// </summary>
-    public RenderPass BeginPass(Color? clear = null)
+    public RenderPass BeginPass(Color? clear = null, bool clearDepth = true)
     {
         var c = clear ?? Color.Black;
         var attachment = new RenderPassColorAttachment
         {
-            View = _view,
+            View = _target is null ? _view : _target.Color.View,
             DepthSlice = uint.MaxValue, // WGPU_DEPTH_SLICE_UNDEFINED: required for 2D targets
             LoadOp = clear.HasValue ? LoadOp.Clear : LoadOp.Load,
             StoreOp = StoreOp.Store,
             ClearValue = new WgpuColor(c.R, c.G, c.B, c.A),
         };
+        var depth = new RenderPassDepthStencilAttachment
+        {
+            View = _target is null ? _device.DepthView : _target.DepthView,
+            DepthLoadOp = clearDepth ? LoadOp.Clear : LoadOp.Load,
+            DepthStoreOp = StoreOp.Store,
+            DepthClearValue = 1f,
+            StencilLoadOp = LoadOp.Undefined, // depth-only format: no stencil aspect
+            StencilStoreOp = StoreOp.Undefined,
+        };
         var desc = new RenderPassDescriptor
         {
             ColorAttachmentCount = 1,
             ColorAttachments = &attachment,
+            DepthStencilAttachment = &depth,
         };
         var pass = _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc);
         return new RenderPass(_device, pass);

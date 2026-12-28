@@ -1,0 +1,147 @@
+using Silk.NET.Core.Native;
+using Silk.NET.WebGPU;
+using StbImageSharp;
+using WgpuTexture = Silk.NET.WebGPU.Texture;
+
+namespace Ephir.Graphics;
+
+public enum TextureFilter
+{
+    /// <summary>Crisp pixels. The right choice for pixel art.</summary>
+    Nearest,
+    /// <summary>Smooth interpolation. The right choice for painted or photographic textures.</summary>
+    Linear,
+}
+
+/// <summary>An RGBA image on the GPU with its own sampler.</summary>
+public sealed unsafe class Texture2D : IDisposable
+{
+    readonly GraphicsDevice _device;
+    internal WgpuTexture* Handle { get; private set; }
+    internal TextureView* View { get; private set; }
+    internal Sampler* Sampler { get; private set; }
+
+    public int Width { get; }
+    public int Height { get; }
+    public string Name { get; }
+
+    Texture2D(GraphicsDevice device, int width, int height, string name)
+    {
+        _device = device;
+        Width = width;
+        Height = height;
+        Name = name;
+    }
+
+    /// <summary>Creates a texture from tightly packed RGBA8 pixels (sRGB, top row first).</summary>
+    public static Texture2D FromPixels(GraphicsDevice device, int width, int height, ReadOnlySpan<byte> rgba,
+        TextureFilter filter = TextureFilter.Nearest, bool repeat = false, string name = "texture")
+    {
+        if (rgba.Length < width * height * 4)
+            throw new ArgumentException($"Expected {width * height * 4} bytes of RGBA data, got {rgba.Length}.", nameof(rgba));
+
+        var api = device.Api;
+        var tex = new Texture2D(device, width, height, name);
+        var label = SilkMarshal.StringToPtr(name);
+        try
+        {
+            var size = new Extent3D((uint)width, (uint)height, 1);
+            var desc = new TextureDescriptor
+            {
+                Label = (byte*)label,
+                Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+                Dimension = TextureDimension.Dimension2D,
+                Size = size,
+                Format = TextureFormat.Rgba8UnormSrgb,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            };
+            tex.Handle = api.DeviceCreateTexture(device.Device, &desc);
+
+            var dst = new ImageCopyTexture { Texture = tex.Handle, MipLevel = 0, Aspect = TextureAspect.All };
+            var layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)(width * 4), RowsPerImage = (uint)height };
+            fixed (byte* p = rgba)
+                api.QueueWriteTexture(device.Queue, &dst, p, (nuint)(width * height * 4), &layout, &size);
+
+            tex.View = api.TextureCreateView(tex.Handle, null);
+            tex.Sampler = CreateSampler(device, filter, repeat);
+            return tex;
+        }
+        finally
+        {
+            SilkMarshal.Free(label);
+        }
+    }
+
+    /// <summary>A texture that can be rendered into and sampled (used by <see cref="RenderTarget"/>).</summary>
+    internal static Texture2D CreateRenderable(GraphicsDevice device, int width, int height, TextureFormat format, string name)
+    {
+        var api = device.Api;
+        var tex = new Texture2D(device, width, height, name);
+        var label = SilkMarshal.StringToPtr(name);
+        try
+        {
+            var desc = new TextureDescriptor
+            {
+                Label = (byte*)label,
+                Usage = TextureUsage.TextureBinding | TextureUsage.RenderAttachment,
+                Dimension = TextureDimension.Dimension2D,
+                Size = new Extent3D((uint)width, (uint)height, 1),
+                Format = format,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            };
+            tex.Handle = api.DeviceCreateTexture(device.Device, &desc);
+            tex.View = api.TextureCreateView(tex.Handle, null);
+            tex.Sampler = CreateSampler(device, TextureFilter.Linear, repeat: false);
+            return tex;
+        }
+        finally
+        {
+            SilkMarshal.Free(label);
+        }
+    }
+
+    static Sampler* CreateSampler(GraphicsDevice device, TextureFilter filter, bool repeat)
+    {
+        {
+            var mode = repeat ? AddressMode.Repeat : AddressMode.ClampToEdge;
+            var f = filter == TextureFilter.Nearest ? FilterMode.Nearest : FilterMode.Linear;
+            var samplerDesc = new SamplerDescriptor
+            {
+                AddressModeU = mode,
+                AddressModeV = mode,
+                AddressModeW = mode,
+                MagFilter = f,
+                MinFilter = f,
+                MipmapFilter = MipmapFilterMode.Nearest,
+                LodMinClamp = 0,
+                LodMaxClamp = 32,
+                MaxAnisotropy = 1,
+            };
+            return device.Api.DeviceCreateSampler(device.Device, &samplerDesc);
+        }
+    }
+
+    /// <summary>Loads a PNG, JPG, BMP, TGA or GIF from the game's Assets folder.</summary>
+    public static Texture2D Load(GraphicsDevice device, string assetPath,
+        TextureFilter filter = TextureFilter.Nearest, bool repeat = false)
+    {
+        var bytes = File.ReadAllBytes(Assets.Path(assetPath));
+        var image = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlueAlpha);
+        return FromPixels(device, image.Width, image.Height, image.Data, filter, repeat, assetPath);
+    }
+
+    /// <summary>A 1x1 white texture, handy for drawing solid-colored sprites.</summary>
+    public static Texture2D White(GraphicsDevice device) =>
+        FromPixels(device, 1, 1, [255, 255, 255, 255], name: "white");
+
+    public void Dispose()
+    {
+        if (Handle is null) return;
+        _device.Api.SamplerRelease(Sampler);
+        _device.Api.TextureViewRelease(View);
+        _device.Api.TextureRelease(Handle);
+        Handle = null;
+    }
+}

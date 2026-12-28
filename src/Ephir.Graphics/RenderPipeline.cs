@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Silk.NET.Core.Native;
 using Silk.NET.WebGPU;
 
@@ -14,6 +15,12 @@ public sealed record RenderPipelineSettings
     public BlendMode Blend { get; init; } = BlendMode.Alpha;
     public PrimitiveTopology Topology { get; init; } = PrimitiveTopology.TriangleList;
     public CullMode Cull { get; init; } = CullMode.None;
+    /// <summary>Vertex buffer layouts, one per slot. Empty when the shader generates its own vertices.</summary>
+    public VertexLayout[] VertexBuffers { get; init; } = [];
+    /// <summary>Hide fragments behind what is already drawn.</summary>
+    public bool DepthTest { get; init; } = true;
+    /// <summary>Record this draw's depth so later draws can be hidden behind it.</summary>
+    public bool DepthWrite { get; init; } = true;
     /// <summary>Target format; defaults to the window's back buffer format.</summary>
     public TextureFormat? TargetFormat { get; init; }
     public string Label { get; init; } = "pipeline";
@@ -41,8 +48,27 @@ public sealed unsafe class RenderPipeline : IDisposable
         var vsEntry = SilkMarshal.StringToPtr(s.VertexEntry);
         var fsEntry = SilkMarshal.StringToPtr(s.FragmentEntry);
         var label = SilkMarshal.StringToPtr(s.Label);
+        var layouts = stackalloc VertexBufferLayout[Math.Max(1, s.VertexBuffers.Length)];
+        int totalElements = s.VertexBuffers.Sum(l => l.Elements.Length);
+        var attributes = (VertexAttribute*)NativeMemory.Alloc((nuint)Math.Max(1, totalElements), (nuint)sizeof(VertexAttribute));
         try
         {
+            int next = 0;
+            for (int i = 0; i < s.VertexBuffers.Length; i++)
+            {
+                var vl = s.VertexBuffers[i];
+                var first = attributes + next;
+                foreach (var e in vl.Elements)
+                    attributes[next++] = new VertexAttribute { Format = e.Format.ToWgpu(), Offset = e.Offset, ShaderLocation = e.Location };
+                layouts[i] = new VertexBufferLayout
+                {
+                    ArrayStride = vl.Stride,
+                    StepMode = vl.StepMode.ToWgpu(),
+                    AttributeCount = (nuint)vl.Elements.Length,
+                    Attributes = first,
+                };
+            }
+
             var blend = s.Blend switch
             {
                 BlendMode.Additive => new BlendState
@@ -69,20 +95,35 @@ public sealed unsafe class RenderPipeline : IDisposable
                 TargetCount = 1,
                 Targets = &target,
             };
+            var depthStencil = new DepthStencilState
+            {
+                Format = GraphicsDevice.DepthFormat,
+                DepthWriteEnabled = s.DepthWrite,
+                DepthCompare = s.DepthTest ? CompareFunction.LessEqual : CompareFunction.Always,
+                StencilFront = new StencilFaceState { Compare = CompareFunction.Always, FailOp = StencilOperation.Keep, DepthFailOp = StencilOperation.Keep, PassOp = StencilOperation.Keep },
+                StencilBack = new StencilFaceState { Compare = CompareFunction.Always, FailOp = StencilOperation.Keep, DepthFailOp = StencilOperation.Keep, PassOp = StencilOperation.Keep },
+            };
             var desc = new RenderPipelineDescriptor
             {
                 Label = (byte*)label,
                 Layout = null, // "auto" layout: inferred from the shader's bindings
-                Vertex = new VertexState { Module = s.Shader.Handle, EntryPoint = (byte*)vsEntry },
+                Vertex = new VertexState
+                {
+                    Module = s.Shader.Handle,
+                    EntryPoint = (byte*)vsEntry,
+                    BufferCount = (nuint)s.VertexBuffers.Length,
+                    Buffers = layouts,
+                },
                 Primitive = new PrimitiveState
                 {
-                    Topology = s.Topology,
-                    StripIndexFormat = IndexFormat.Undefined,
+                    Topology = s.Topology.ToWgpu(),
+                    StripIndexFormat = Silk.NET.WebGPU.IndexFormat.Undefined,
                     FrontFace = FrontFace.Ccw,
-                    CullMode = s.Cull,
+                    CullMode = s.Cull.ToWgpu(),
                 },
                 Multisample = new MultisampleState { Count = 1, Mask = ~0u },
                 Fragment = &fragment,
+                DepthStencil = &depthStencil,
             };
 
             int errorsBefore = device.ErrorCount;
@@ -97,6 +138,7 @@ public sealed unsafe class RenderPipeline : IDisposable
         }
         finally
         {
+            NativeMemory.Free(attributes);
             SilkMarshal.Free(vsEntry);
             SilkMarshal.Free(fsEntry);
             SilkMarshal.Free(label);

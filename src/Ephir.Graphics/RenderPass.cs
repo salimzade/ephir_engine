@@ -22,8 +22,20 @@ public readonly unsafe struct RenderPass : IDisposable
     public void SetBindGroup(uint index, BindGroup group) =>
         _device.Api.RenderPassEncoderSetBindGroup(_encoder, index, group.Handle, 0, null);
 
+    public void SetVertexBuffer(uint slot, GpuBuffer buffer, ulong offset = 0, ulong? size = null) =>
+        _device.Api.RenderPassEncoderSetVertexBuffer(_encoder, slot, buffer.Handle, offset, size ?? buffer.Size - offset);
+
+    public void SetIndexBuffer(GpuBuffer buffer, IndexFormat format, ulong offset = 0, ulong? size = null) =>
+        _device.Api.RenderPassEncoderSetIndexBuffer(_encoder, buffer.Handle, format.ToWgpu(), offset, size ?? buffer.Size - offset);
+
     public void Draw(uint vertexCount, uint instanceCount = 1, uint firstVertex = 0, uint firstInstance = 0) =>
         _device.Api.RenderPassEncoderDraw(_encoder, vertexCount, instanceCount, firstVertex, firstInstance);
+
+    public void DrawIndexed(uint indexCount, uint instanceCount = 1, uint firstIndex = 0, int baseVertex = 0, uint firstInstance = 0) =>
+        _device.Api.RenderPassEncoderDrawIndexed(_encoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
+
+    public void SetScissor(int x, int y, int width, int height) =>
+        _device.Api.RenderPassEncoderSetScissorRect(_encoder, (uint)x, (uint)y, (uint)width, (uint)height);
 
     public void Dispose()
     {

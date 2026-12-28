@@ -1,0 +1,60 @@
+using System.Text.Json;
+
+namespace Ephir.Editor;
+
+/// <summary>Editor preferences, saved to the user's config folder (shared by every Ephir game).</summary>
+public sealed class EditorSettings
+{
+    public bool Compact { get; set; }
+    public int Accent { get; set; }
+    /// <summary>Index into <see cref="UiScales"/>.</summary>
+    public int UiScale { get; set; } = 1;
+    public bool StartPaused { get; set; }
+    public bool ShowEditorOnLaunch { get; set; } = true;
+    public bool ShowFpsInTopBar { get; set; } = true;
+    public bool ShowPausedBadge { get; set; } = true;
+    public bool ShowInputOutline { get; set; } = true;
+    public bool ShowSidePanel { get; set; } = true;
+    public int SidePanelTab { get; set; }
+    public bool SidebarCollapsed { get; set; }
+    /// <summary>0 = list, 1 = grid.</summary>
+    public int AssetView { get; set; }
+    /// <summary>0 = small, 1 = medium, 2 = large.</summary>
+    public int ThumbnailSize { get; set; } = 1;
+    public bool ConfirmTrash { get; set; } = true;
+    /// <summary>0 = all, 1 = important (warnings, errors, asset changes), 2 = off.</summary>
+    public int Toasts { get; set; } = 1;
+    public int LastPage { get; set; }
+
+    public static readonly float[] UiScales = [0.9f, 1f, 1.1f, 1.25f];
+
+    static string FilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ephir", "editor.json");
+
+    public static EditorSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(FilePath)) ?? new();
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Editor settings could not be read ({e.Message}); using defaults.");
+        }
+        return new EditorSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Editor settings could not be saved: {e.Message}");
+        }
+    }
+}

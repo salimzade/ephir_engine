@@ -26,6 +26,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
     public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
     public string AdapterName { get; private set; } = "unknown";
 
+    /// <summary>Format of the depth buffer every screen pass uses.</summary>
+    public const TextureFormat DepthFormat = TextureFormat.Depth24Plus;
+    internal TextureView* DepthView { get; private set; }
+    Texture* _depthTexture;
+
     /// <summary>Total GPU validation errors so far. Used to detect failed resource creation.</summary>
     public int ErrorCount => _errorCount;
 
@@ -150,7 +155,25 @@ public sealed unsafe class GraphicsDevice : IDisposable
             PresentMode = PresentMode,
         };
         Api.SurfaceConfigure(Surface, &config);
+        CreateDepthBuffer(width, height);
         _surfaceNeedsConfigure = false;
+    }
+
+    void CreateDepthBuffer(int width, int height)
+    {
+        if (DepthView is not null) Api.TextureViewRelease(DepthView);
+        if (_depthTexture is not null) Api.TextureRelease(_depthTexture);
+        var desc = new TextureDescriptor
+        {
+            Usage = TextureUsage.RenderAttachment,
+            Dimension = TextureDimension.Dimension2D,
+            Size = new Extent3D((uint)width, (uint)height, 1),
+            Format = DepthFormat,
+            MipLevelCount = 1,
+            SampleCount = 1,
+        };
+        _depthTexture = Api.DeviceCreateTexture(Device, &desc);
+        DepthView = Api.TextureCreateView(_depthTexture, null);
     }
 
     /// <summary>
@@ -172,6 +195,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     public void Dispose()
     {
+        if (DepthView is not null) Api.TextureViewRelease(DepthView);
+        if (_depthTexture is not null) Api.TextureRelease(_depthTexture);
         if (Queue is not null) Api.QueueRelease(Queue);
         if (Device is not null) Api.DeviceRelease(Device);
         if (Adapter is not null) Api.AdapterRelease(Adapter);

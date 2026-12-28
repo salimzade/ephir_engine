@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Ephir.Graphics;
 using Ephir.Platform;
 
@@ -18,6 +19,15 @@ public abstract class EphirGame : IDisposable
     public GraphicsDevice Graphics { get; private set; } = null!;
     public Input Input => Window.Input;
     public GameTime Time { get; private set; }
+
+    /// <summary>Optional wrapper such as the editor. Set before <see cref="Run"/>.</summary>
+    public IGameOverlay? Overlay { get; set; }
+
+    /// <summary>Where the game is shown in the window. Use it with <see cref="ViewportMouse"/> for picking.</summary>
+    public GameViewport Viewport { get; set; }
+
+    /// <summary>Mouse position relative to the game viewport's top-left corner.</summary>
+    public Vector2 ViewportMouse => Input.MousePosition - Viewport.Position;
 
     /// <summary>Seconds per fixed update. Default 1/60.</summary>
     public double FixedTimeStep { get; set; } = 1.0 / 60.0;
@@ -51,7 +61,10 @@ public abstract class EphirGame : IDisposable
         Window.Initialize();
         Graphics = new GraphicsDevice(Window);
 
+        var (ww, wh) = Window.Size;
+        Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
         Init();
+        Overlay?.Attach(this);
 
         var clock = Stopwatch.StartNew();
         double previous = 0, accumulator = 0, fpsTimer = 0;
@@ -77,15 +90,22 @@ public abstract class EphirGame : IDisposable
                 fpsFrames = 0;
             }
 
-            accumulator += frameTime;
-            while (accumulator >= FixedTimeStep)
-            {
-                FixedUpdate((float)FixedTimeStep);
-                accumulator -= FixedTimeStep;
-            }
-
             Time = new GameTime((float)frameTime, now, frames, fps);
-            Update(Time);
+
+            (ww, wh) = Window.Size;
+            Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
+            Overlay?.BeginFrame(Time);
+
+            if (Overlay?.ShouldUpdateGame() ?? true)
+            {
+                accumulator += frameTime;
+                while (accumulator >= FixedTimeStep)
+                {
+                    FixedUpdate((float)FixedTimeStep);
+                    accumulator -= FixedTimeStep;
+                }
+                Update(Time);
+            }
 
             if (Window.IsMinimized)
             {
@@ -95,7 +115,8 @@ public abstract class EphirGame : IDisposable
 
             if (Graphics.TryBeginFrame(out var frame))
             {
-                Render(frame);
+                if (Overlay is null) Render(frame);
+                else Overlay.Render(frame, Render);
                 Graphics.EndFrame();
                 frames++;
             }
@@ -107,6 +128,7 @@ public abstract class EphirGame : IDisposable
 
     public virtual void Dispose()
     {
+        Overlay?.Dispose();
         Graphics?.Dispose();
         Window?.Dispose();
         GC.SuppressFinalize(this);

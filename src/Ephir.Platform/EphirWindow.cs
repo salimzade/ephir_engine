@@ -19,6 +19,9 @@ public sealed class EphirWindow : IDisposable
     /// <summary>Raised with the new framebuffer size in pixels.</summary>
     public event Action<int, int>? Resized;
 
+    /// <summary>Raised with full paths when files or folders are dragged from the OS onto the window.</summary>
+    public event Action<string[]>? FilesDropped;
+
     public EphirWindow(WindowSettings settings)
     {
         Settings = settings;
@@ -33,6 +36,7 @@ public sealed class EphirWindow : IDisposable
         };
         _window = Window.Create(options);
         _window.FramebufferResize += size => Resized?.Invoke(size.X, size.Y);
+        _window.FileDrop += paths => FilesDropped?.Invoke(paths);
     }
 
     public void Initialize()
@@ -50,6 +54,8 @@ public sealed class EphirWindow : IDisposable
         set => _window.Title = value;
     }
 
+    /// <summary>Window size in screen coordinates (the space mouse positions are reported in).</summary>
+    public (int Width, int Height) Size => (_window.Size.X, _window.Size.Y);
     public (int Width, int Height) FramebufferSize => (_window.FramebufferSize.X, _window.FramebufferSize.Y);
     public bool IsMinimized => _window.WindowState == WindowState.Minimized || _window.FramebufferSize.X == 0;
 
