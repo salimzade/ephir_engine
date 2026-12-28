@@ -68,27 +68,37 @@ public sealed class SandboxGame : SceneGame
                 occupied.Add((x, z));
             }
 
-        // Trees on free grass tiles.
+        // Trees on free grass tiles: copies of one prefab, so changing Prefabs/Tree.prefab changes them all.
         var trees = scene.CreateEntity("Trees");
+        var treePrefab = EnsureTreePrefab(scene);
         var rng = new Random(42);
         for (int i = 0; i < 26; i++)
         {
             int x = rng.Next(GridSize), z = rng.Next(GridSize);
             if (ground.IsPath(x, z) || occupied.Contains((x, z)) || Math.Abs(x - 10) + Math.Abs(z - 12) <= 2) continue;
             occupied.Add((x, z));
-            var tree = scene.CreateEntity("Tree", trees);
-            tree.Transform.Position = new Vector3(x + 0.5f, 0, z + 0.5f);
-            var sprite = tree.AddComponent<SpriteRenderer>();
-            sprite.Texture = "Sprites/tree.png";
-            sprite.Size = new Vector2(1.2f, 1.8f);
-            tree.AddComponent<Obstacle>();
-            AddShadow(scene, tree, new Vector2(1.1f, 0.55f));
+            scene.Instantiate(treePrefab, new Vector3(x + 0.5f, 0, z + 0.5f), trees);
         }
 
         var camera = scene.CreateEntity("Main Camera");
         camera.Transform.Position = hero.Transform.Position;
         camera.AddComponent<SceneCamera>();
         camera.AddComponent<CameraController>().Follow = hero;
+    }
+
+    static Prefab EnsureTreePrefab(Scene scene)
+    {
+        var prefab = new Prefab("Prefabs/Tree.prefab");
+        if (File.Exists(Assets.Path(prefab.Path))) return prefab;
+        var tree = scene.CreateEntity("Tree");
+        var sprite = tree.AddComponent<SpriteRenderer>();
+        sprite.Texture = "Sprites/tree.png";
+        sprite.Size = new Vector2(1.2f, 1.8f);
+        tree.AddComponent<Obstacle>();
+        AddShadow(scene, tree, new Vector2(1.1f, 0.55f));
+        Prefabs.Save(tree, prefab.Path);
+        scene.Destroy(tree);
+        return prefab;
     }
 
     static void AddShadow(Scene scene, Entity owner, Vector2 size)

@@ -50,6 +50,7 @@ sealed partial class SceneEditor
         ImGui.PopFont();
         W.Text(e.Parent is { } p ? $"Child of {p.Name}" : "Scene root", Theme.TextMuted, Theme.Small);
         W.Spacing(6);
+        DrawPrefabBar(e);
 
         foreach (var c in e.Components.ToArray())
         {
@@ -227,13 +228,27 @@ sealed partial class SceneEditor
     {
         float labelWidth = MathF.Min(width * 0.4f, Theme.S(130));
         var start = ImGui.GetCursorPosX();
+        // Values that differ from the prefab get a blue bar and a bold label; right-click the label to revert.
+        bool overridden = c.Entity.PrefabRoot is not null && Prefabs.IsOverridden(c, m);
+        if (overridden)
+        {
+            var p = ImGui.GetCursorScreenPos();
+            ImGui.GetWindowDrawList().AddRectFilled(p + new Vector2(-Theme.S(8), Theme.S(3)), p + new Vector2(-Theme.S(6), ImGui.GetFrameHeight() - Theme.S(3)),
+                Theme.U32(PrefabColor), Theme.S(1));
+        }
         ImGui.AlignTextToFramePadding();
-        ImGui.PushFont(Theme.Regular);
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextSecondary);
+        ImGui.PushFont(overridden ? Theme.Medium : Theme.Regular);
+        ImGui.PushStyleColor(ImGuiCol.Text, overridden ? Theme.Text : Theme.TextSecondary);
         ImGui.TextUnformatted(m.Label);
         ImGui.PopStyleColor();
         ImGui.PopFont();
-        if (ImGui.IsItemHovered() && m.Tooltip is not null) W.Tooltip(m.Tooltip);
+        if (ImGui.IsItemHovered() && (m.Tooltip is not null || overridden))
+            W.Tooltip((m.Tooltip ?? "") + (overridden ? (m.Tooltip is null ? "" : "\n\n") + "Differs from the prefab. Right-click to revert." : ""));
+        if (overridden && ImGui.BeginPopupContextItem($"##ov{m.Name}"))
+        {
+            if (MenuRow(Icon.Pencil, "Revert to prefab value")) RevertMember(c, m);
+            ImGui.EndPopup();
+        }
         ImGui.SameLine(start + labelWidth);
         ImGui.SetNextItemWidth(width - labelWidth);
 
@@ -299,6 +314,12 @@ sealed partial class SceneEditor
                     if (m.Asset is { } asset) changed = AssetPicker(id, asset, ref s);
                     else changed = ImGui.InputText(id, ref s, 1024);
                     result = s;
+                }
+                else if (m.Type == typeof(Prefab))
+                {
+                    var s = (value as Prefab)?.Path ?? "";
+                    changed = AssetPicker(id, new AssetAttribute(Prefabs.Extension), ref s);
+                    result = s.Length == 0 ? null : new Prefab(s);
                 }
                 else if (m.Type == typeof(Entity))
                 {

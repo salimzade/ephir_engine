@@ -18,7 +18,7 @@ sealed partial class SceneEditor : IDisposable
     readonly SceneGame _game;
     readonly EditorSettings _settings;
     readonly Toasts _toasts;
-    readonly UndoStack _undo = new();
+    UndoStack _undo = new();
 
     string? _playSnapshot;
     bool _dirtyBeforePlay, _sceneViewBeforePlay;
@@ -104,6 +104,11 @@ sealed partial class SceneEditor : IDisposable
     public void Play()
     {
         if (IsPlaying) return;
+        if (InPrefabMode)
+        {
+            _toasts.Push("Go back to the scene to play", "A prefab on its own can't be played.", ToastKind.Info, 4);
+            return;
+        }
         _playSnapshot = SceneSerializer.ToJson(Scene);
         _dirtyBeforePlay = Dirty;
         _sceneViewBeforePlay = SceneView;
@@ -157,6 +162,11 @@ sealed partial class SceneEditor : IDisposable
             _toasts.Push("Stop the game to save", "Changes made in play mode are temporary.", ToastKind.Warning, 4);
             return;
         }
+        if (InPrefabMode)
+        {
+            SavePrefab();
+            return;
+        }
         try
         {
             _game.SaveScene();
@@ -173,6 +183,11 @@ sealed partial class SceneEditor : IDisposable
     public bool OpenSceneAsset(string fullPath)
     {
         if (!fullPath.EndsWith(".scene", StringComparison.OrdinalIgnoreCase)) return false;
+        if (InPrefabMode)
+        {
+            LeavePrefabMode(() => OpenSceneAsset(fullPath));
+            return true;
+        }
         var relative = Path.GetRelativePath(Assets.Root, fullPath).Replace('\\', '/');
         WhenSaved(() =>
         {
@@ -192,6 +207,11 @@ sealed partial class SceneEditor : IDisposable
 
     public void NewScene(string name)
     {
+        if (InPrefabMode)
+        {
+            LeavePrefabMode(() => NewScene(name));
+            return;
+        }
         WhenSaved(() =>
         {
             if (IsPlaying) Stop();

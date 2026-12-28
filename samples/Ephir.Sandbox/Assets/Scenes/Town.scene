@@ -3,7 +3,7 @@
   "name": "Town",
   "entities": [
     {
-      "id": "b45cbde8864945f982ec747bfd1ecdeb",
+      "id": "a7f6a8d25b3c4dce92fe43b44e21c775",
       "name": "Ground",
       "components": [
         {
@@ -30,7 +30,7 @@
       ]
     },
     {
-      "id": "5f4be9aa44264ec1968d9d35ffe6da60",
+      "id": "d7d590057d084a3d9da3540c17a3b3c7",
       "name": "Hero",
       "components": [
         {
@@ -48,16 +48,16 @@
             "Enabled": true,
             "Speed": 3.5,
             "Radius": 0.25,
-            "Body": "be8a84929cd44624afbbe52cce2e300b",
+            "Body": "fe1d2f8365204222adc5a838c8acd13d",
             "BobHeight": 0.06
           }
         }
       ]
     },
     {
-      "id": "be8a84929cd44624afbbe52cce2e300b",
+      "id": "fe1d2f8365204222adc5a838c8acd13d",
       "name": "Sprite",
-      "parent": "5f4be9aa44264ec1968d9d35ffe6da60",
+      "parent": "d7d590057d084a3d9da3540c17a3b3c7",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -84,9 +84,9 @@
       ]
     },
     {
-      "id": "514abc000fa94807b521c2b98f3f1859",
+      "id": "5ca7994cf29c4538a8bfba1a9850d212",
       "name": "Shadow",
-      "parent": "5f4be9aa44264ec1968d9d35ffe6da60",
+      "parent": "d7d590057d084a3d9da3540c17a3b3c7",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "id": "699ccab1a6d44982aa7526623be15be5",
+      "id": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "name": "Buildings",
       "components": [
         {
@@ -133,15 +133,15 @@
             "HighlightHoveredTile": true,
             "Highlight": "Sprites/highlight.png",
             "HighlightColor": [1, 0.85, 0.2, 0.6],
-            "KeepClear": "5f4be9aa44264ec1968d9d35ffe6da60"
+            "KeepClear": "d7d590057d084a3d9da3540c17a3b3c7"
           }
         }
       ]
     },
     {
-      "id": "fa15d7de62af44098539479c63a9a81c",
+      "id": "c374f93ed0294039b42981aa4b1de5d7",
       "name": "Block 3,3",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -163,9 +163,9 @@
       ]
     },
     {
-      "id": "97ce1b36bd6b433d96e9424da1e9779f",
+      "id": "7fc8f88335d9401fab54bda502007a6e",
       "name": "Block 3,4",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -187,9 +187,9 @@
       ]
     },
     {
-      "id": "d57bd5cd94004afeabbe8d7dc1724a1a",
+      "id": "777875a33a8c4e199b4b914ed2ba79dd",
       "name": "Block 4,3",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -211,9 +211,9 @@
       ]
     },
     {
-      "id": "3d8560d180e34516a2384fc99ecdb284",
+      "id": "0313f4cc0cc0418dba25e4fabc9d1f2f",
       "name": "Block 4,4",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -235,9 +235,9 @@
       ]
     },
     {
-      "id": "8601f0579e454424be0de0ae5973afc4",
+      "id": "9a01477495d348ceb2b48c3e8f7b26c6",
       "name": "Block 5,3",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -259,9 +259,9 @@
       ]
     },
     {
-      "id": "44642b70686b4ac98481d24242b0db8b",
+      "id": "45e2b598d60449f084839f49283fc79f",
       "name": "Block 5,4",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -283,9 +283,9 @@
       ]
     },
     {
-      "id": "bb68bba4a7c34999a1fc47273954c6ea",
+      "id": "4ff77c29f07948b4a78098efcd49d0ce",
       "name": "Block 13,3",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -307,9 +307,9 @@
       ]
     },
     {
-      "id": "714fb635593c4d619026c65d807bdb73",
+      "id": "83cda5fb189f4c2eb434018cdb85f84c",
       "name": "Block 13,4",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -331,9 +331,9 @@
       ]
     },
     {
-      "id": "3c6eacef2a1c4052b61b0e4f65a696c1",
+      "id": "a564702b15af472d89b51d5eac8c7d54",
       "name": "Block 13,5",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -355,9 +355,9 @@
       ]
     },
     {
-      "id": "b9352c50fde64976be3ffa651246687e",
+      "id": "af94f949392a4dd5ab6059d57b9a2a50",
       "name": "Block 14,3",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -379,9 +379,9 @@
       ]
     },
     {
-      "id": "e4aa86ee993f4512b5310450fe1a822d",
+      "id": "c1705606d0494a57a68a6923cabc9981",
       "name": "Block 14,4",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -403,9 +403,9 @@
       ]
     },
     {
-      "id": "9e11291b1cd4473caf35fa795771d1c1",
+      "id": "191247da417b42b780e749f99f8f6f71",
       "name": "Block 14,5",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -427,9 +427,9 @@
       ]
     },
     {
-      "id": "1c2710e696a2423e82fd99a4a5b1ddb1",
+      "id": "96b0e2070572482c984a400717cbe054",
       "name": "Block 3,13",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -451,9 +451,9 @@
       ]
     },
     {
-      "id": "9a84ee8e032b43a0b9b843d40b04785c",
+      "id": "078f850981b34600a5b8c78a0d50c973",
       "name": "Block 3,14",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -475,9 +475,9 @@
       ]
     },
     {
-      "id": "81a85ebfdbf34368830c943549c5fb5e",
+      "id": "92f6cb101ea14ee3a10815b2e2e0850d",
       "name": "Block 4,13",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -499,9 +499,9 @@
       ]
     },
     {
-      "id": "72b18834adb6480eb74713431a158583",
+      "id": "321e597110aa4900a02eb596f3ab873b",
       "name": "Block 4,14",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -523,9 +523,9 @@
       ]
     },
     {
-      "id": "84384f16d2844250862163501045341e",
+      "id": "6a051b19818c4f7793239b3ad20c2d78",
       "name": "Block 14,14",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -547,9 +547,9 @@
       ]
     },
     {
-      "id": "0326e63959b54287aa3c09dde9010915",
+      "id": "ced757b5623d48dca098a77eb045f9e3",
       "name": "Block 14,15",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -571,9 +571,9 @@
       ]
     },
     {
-      "id": "51945877b5074e7e894a387464c5f97b",
+      "id": "62bdf55e8b584cd9a09a5c9fcd8644c9",
       "name": "Block 14,16",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -595,9 +595,9 @@
       ]
     },
     {
-      "id": "eec58567769e40418be69e131e72047c",
+      "id": "237e96af56804804a6d54c925b26c8db",
       "name": "Block 15,14",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -619,9 +619,9 @@
       ]
     },
     {
-      "id": "f444d5f5838240dcb7402772aa24debe",
+      "id": "853cfcf6f7b6420498a45f8d67446189",
       "name": "Block 15,15",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -643,9 +643,9 @@
       ]
     },
     {
-      "id": "26c07fde70d9412483526c365f46ca26",
+      "id": "a40557a6e0104d7e8f84082cf3b7fbe5",
       "name": "Block 15,16",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -667,9 +667,9 @@
       ]
     },
     {
-      "id": "5548e7f7e8364283a0ee1b3b7af05e73",
+      "id": "5d61ae88a8f046ddb34b1d2e890bf8ea",
       "name": "Block 16,14",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -691,9 +691,9 @@
       ]
     },
     {
-      "id": "04d241e8122449e1ac0d5aa5282f304a",
+      "id": "1b4df569028e48729bc1e48c786119f0",
       "name": "Block 16,15",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -715,9 +715,9 @@
       ]
     },
     {
-      "id": "d49a07b8bada4eb68179d86d800d08e7",
+      "id": "5a78270bbcce4dd1b389e60f252e923a",
       "name": "Block 16,16",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -739,9 +739,9 @@
       ]
     },
     {
-      "id": "13a7dd98c0f342b6a0142763c9ec7f21",
+      "id": "b40364b0682741c8b5d51289a0092460",
       "name": "Block 7,15",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -763,9 +763,9 @@
       ]
     },
     {
-      "id": "5a7933c02d0f4a219350e4e4c7fb5ad9",
+      "id": "5f1bdac03c914199aecb29b13a5e76ff",
       "name": "Block 15,9",
-      "parent": "699ccab1a6d44982aa7526623be15be5",
+      "parent": "57fc13aa1b6b4df888ec11f21bcf9e97",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -787,7 +787,7 @@
       ]
     },
     {
-      "id": "b7511979927a4615a6f0d13b3c700b9f",
+      "id": "c40c3564249341a192fe353f53d35e07",
       "name": "Trees",
       "components": [
         {
@@ -802,9 +802,11 @@
       ]
     },
     {
-      "id": "69dd1d831a56424bbdc4166cc53dd2be",
+      "id": "45381bb9a9364fc385cd29efbe601301",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -812,7 +814,7 @@
             "Enabled": true,
             "LocalPosition": [13.5, 0, 2.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -837,9 +839,10 @@
       ]
     },
     {
-      "id": "a8b216fe3759437f858774a6aad8aef2",
+      "id": "a2305bf96c3e47d78d4f15a5b1f5f6c0",
       "name": "Shadow",
-      "parent": "69dd1d831a56424bbdc4166cc53dd2be",
+      "parent": "45381bb9a9364fc385cd29efbe601301",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -866,9 +869,11 @@
       ]
     },
     {
-      "id": "075b4e5c8f06432aaf09d338b8bb9e1a",
+      "id": "1b6550091ffb45ccb831728a87108d86",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -876,7 +881,7 @@
             "Enabled": true,
             "LocalPosition": [3.5, 0, 5.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -901,9 +906,10 @@
       ]
     },
     {
-      "id": "3bdd8ccf317948918600e6a5e9c82f49",
+      "id": "d7bfcdf478c345e2a0b00d458dfdd2c1",
       "name": "Shadow",
-      "parent": "075b4e5c8f06432aaf09d338b8bb9e1a",
+      "parent": "1b6550091ffb45ccb831728a87108d86",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -930,9 +936,11 @@
       ]
     },
     {
-      "id": "9814489c2f774caea4d66de04c5f85b5",
+      "id": "7cd480fb541e42cfbaf7845cced9f68e",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -940,7 +948,7 @@
             "Enabled": true,
             "LocalPosition": [3.5, 0, 15.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -965,9 +973,10 @@
       ]
     },
     {
-      "id": "246bbc646f6c4ad2929e5d04ef06b593",
+      "id": "69804f03994e46fda5af876a743c628f",
       "name": "Shadow",
-      "parent": "9814489c2f774caea4d66de04c5f85b5",
+      "parent": "7cd480fb541e42cfbaf7845cced9f68e",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -994,9 +1003,11 @@
       ]
     },
     {
-      "id": "f272f95c655c4c86bf34a8a1a8bef3bf",
+      "id": "a089a2bc18ff4ded93ff035dd38f66c0",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1004,7 +1015,7 @@
             "Enabled": true,
             "LocalPosition": [4.5, 0, 5.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1029,9 +1040,10 @@
       ]
     },
     {
-      "id": "ed3bde4d18c94a36b8eea0fb81f0dadb",
+      "id": "3466507ebda84e0f86e1d899f974187f",
       "name": "Shadow",
-      "parent": "f272f95c655c4c86bf34a8a1a8bef3bf",
+      "parent": "a089a2bc18ff4ded93ff035dd38f66c0",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1058,9 +1070,11 @@
       ]
     },
     {
-      "id": "8da414ae418a4476945e727011196c53",
+      "id": "8be5486939884d0197043ef8874a2fdd",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1068,7 +1082,7 @@
             "Enabled": true,
             "LocalPosition": [7.5, 0, 5.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1093,9 +1107,10 @@
       ]
     },
     {
-      "id": "66916839485a4756869d49e31c0394ff",
+      "id": "65364d9996064484b63f849b1159672b",
       "name": "Shadow",
-      "parent": "8da414ae418a4476945e727011196c53",
+      "parent": "8be5486939884d0197043ef8874a2fdd",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1122,9 +1137,11 @@
       ]
     },
     {
-      "id": "17fbc8b13d634bbd83493ac28b5d7be0",
+      "id": "67016488f4e44eeca654673cc58092f7",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1132,7 +1149,7 @@
             "Enabled": true,
             "LocalPosition": [16.5, 0, 11.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1157,9 +1174,10 @@
       ]
     },
     {
-      "id": "2116f7701d7d4165a6bddda6060d6e13",
+      "id": "ef46a73cd7ac4d50bb5a3a4489a0a9e9",
       "name": "Shadow",
-      "parent": "17fbc8b13d634bbd83493ac28b5d7be0",
+      "parent": "67016488f4e44eeca654673cc58092f7",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1186,9 +1204,11 @@
       ]
     },
     {
-      "id": "045e6540467649f0b02aa10023f09da6",
+      "id": "cc0dbf947867415294bd5e2966f47410",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1196,7 +1216,7 @@
             "Enabled": true,
             "LocalPosition": [7.5, 0, 3.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1221,9 +1241,10 @@
       ]
     },
     {
-      "id": "488abd3b66e34756a56c55b4bdc8ca0a",
+      "id": "6e5b1f4eec924f6a9aa1a0d98a639b18",
       "name": "Shadow",
-      "parent": "045e6540467649f0b02aa10023f09da6",
+      "parent": "cc0dbf947867415294bd5e2966f47410",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1250,9 +1271,11 @@
       ]
     },
     {
-      "id": "7baf2b4d0d3e4bd5b534bbbc32d40443",
+      "id": "f6886a59c569477bb7f0279d3b69ee31",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1260,7 +1283,7 @@
             "Enabled": true,
             "LocalPosition": [1.5, 0, 14.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1285,9 +1308,10 @@
       ]
     },
     {
-      "id": "a661a8217a57443688aa20356ae807e0",
+      "id": "66a92c066750481f8ac2aefa03c89ca6",
       "name": "Shadow",
-      "parent": "7baf2b4d0d3e4bd5b534bbbc32d40443",
+      "parent": "f6886a59c569477bb7f0279d3b69ee31",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1314,9 +1338,11 @@
       ]
     },
     {
-      "id": "30fd24ec88d046a2b40a53f31fc4d4ff",
+      "id": "086c8a06f27a4156a4522d58715a89e1",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1324,7 +1350,7 @@
             "Enabled": true,
             "LocalPosition": [0.5, 0, 14.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1349,9 +1375,10 @@
       ]
     },
     {
-      "id": "d794e73a24e74050a7f3c8bcc3aa4d97",
+      "id": "41bc5bbdecf344a79d5cb099015370b4",
       "name": "Shadow",
-      "parent": "30fd24ec88d046a2b40a53f31fc4d4ff",
+      "parent": "086c8a06f27a4156a4522d58715a89e1",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1378,9 +1405,11 @@
       ]
     },
     {
-      "id": "0d7b7438486b464c9e3b1b8b48006fec",
+      "id": "53dc142c7aca4c059ee8c927edc9341b",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1388,7 +1417,7 @@
             "Enabled": true,
             "LocalPosition": [2.5, 0, 18.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1413,9 +1442,10 @@
       ]
     },
     {
-      "id": "3611dc8b3d16490b8b8aca55042003c7",
+      "id": "687b56cd904546d99145993a8380e607",
       "name": "Shadow",
-      "parent": "0d7b7438486b464c9e3b1b8b48006fec",
+      "parent": "53dc142c7aca4c059ee8c927edc9341b",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1442,9 +1472,11 @@
       ]
     },
     {
-      "id": "dacacce336744665a50456219750b001",
+      "id": "ffb272d094ba48aaaa4d8e0f9f9a90cb",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1452,7 +1484,7 @@
             "Enabled": true,
             "LocalPosition": [3.5, 0, 0.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1477,9 +1509,10 @@
       ]
     },
     {
-      "id": "692a15f7dbd94430a5dc5bcb94ce58ec",
+      "id": "308f6849f29945bc908ee57e33c6e6a7",
       "name": "Shadow",
-      "parent": "dacacce336744665a50456219750b001",
+      "parent": "ffb272d094ba48aaaa4d8e0f9f9a90cb",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1506,9 +1539,11 @@
       ]
     },
     {
-      "id": "09decd0f7d8f476fb4d45f3a7079d5d3",
+      "id": "b626cfd409e94d73b2be193b397d4629",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1516,7 +1551,7 @@
             "Enabled": true,
             "LocalPosition": [6.5, 0, 11.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1541,9 +1576,10 @@
       ]
     },
     {
-      "id": "82df2235238d4a7995ffaadf0a25333e",
+      "id": "b7f45bffaa604aeea9b2dc34fb4112ee",
       "name": "Shadow",
-      "parent": "09decd0f7d8f476fb4d45f3a7079d5d3",
+      "parent": "b626cfd409e94d73b2be193b397d4629",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1570,9 +1606,11 @@
       ]
     },
     {
-      "id": "ae6dc7e2e3c3439e8300eb76615152e2",
+      "id": "62483ef17a7d475dbe0c7614ded03423",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1580,7 +1618,7 @@
             "Enabled": true,
             "LocalPosition": [16.5, 0, 0.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1605,9 +1643,10 @@
       ]
     },
     {
-      "id": "678398bd2c19436caf4a7e9ddc923aa0",
+      "id": "39a70cb156dd4be5845a91e99356606e",
       "name": "Shadow",
-      "parent": "ae6dc7e2e3c3439e8300eb76615152e2",
+      "parent": "62483ef17a7d475dbe0c7614ded03423",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1634,9 +1673,11 @@
       ]
     },
     {
-      "id": "4e4ba269870e43d4a970c292c0d21d9d",
+      "id": "9041f3dbc6f440b68a7fb88371dd0c8e",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1644,7 +1685,7 @@
             "Enabled": true,
             "LocalPosition": [14.5, 0, 7.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1669,9 +1710,10 @@
       ]
     },
     {
-      "id": "cd119ac8392045eba6a9e90efbd66602",
+      "id": "33007d6799e44c8ea8ab35d8c17cd53a",
       "name": "Shadow",
-      "parent": "4e4ba269870e43d4a970c292c0d21d9d",
+      "parent": "9041f3dbc6f440b68a7fb88371dd0c8e",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1698,9 +1740,11 @@
       ]
     },
     {
-      "id": "e75018e80fd74389a53f870d761d20d6",
+      "id": "0314482f50934667b0f7aedadd69573c",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1708,7 +1752,7 @@
             "Enabled": true,
             "LocalPosition": [2.5, 0, 0.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1733,9 +1777,10 @@
       ]
     },
     {
-      "id": "f1aff9f2da644f4a944021fb25ae3db1",
+      "id": "aeeb66a15ed74c45a777845eed95014e",
       "name": "Shadow",
-      "parent": "e75018e80fd74389a53f870d761d20d6",
+      "parent": "0314482f50934667b0f7aedadd69573c",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1762,9 +1807,11 @@
       ]
     },
     {
-      "id": "efb2b6db92474d24b89be36c362ba8f9",
+      "id": "3ca0785ce31a48b7b76e6d8816d24438",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1772,7 +1819,7 @@
             "Enabled": true,
             "LocalPosition": [1.5, 0, 15.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1797,9 +1844,10 @@
       ]
     },
     {
-      "id": "64018d3de39a4881bf2b6532ec3dd347",
+      "id": "e14f9719eae24809b52e334247631404",
       "name": "Shadow",
-      "parent": "efb2b6db92474d24b89be36c362ba8f9",
+      "parent": "3ca0785ce31a48b7b76e6d8816d24438",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1826,9 +1874,11 @@
       ]
     },
     {
-      "id": "11a5cd7626eb4af48bc1bf9135be22ce",
+      "id": "354a1d0fb3214ea38e5165ae084bb780",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1836,7 +1886,7 @@
             "Enabled": true,
             "LocalPosition": [12.5, 0, 2.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1861,9 +1911,10 @@
       ]
     },
     {
-      "id": "794375d7292d4a1dada919692f63374c",
+      "id": "af13885d75aa47dda8f87e36a55a49bd",
       "name": "Shadow",
-      "parent": "11a5cd7626eb4af48bc1bf9135be22ce",
+      "parent": "354a1d0fb3214ea38e5165ae084bb780",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1890,9 +1941,11 @@
       ]
     },
     {
-      "id": "e4c57b9af94844a4866e98b83a1b3914",
+      "id": "f3d3707444ee4ae9a7b549f6242ada92",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1900,7 +1953,7 @@
             "Enabled": true,
             "LocalPosition": [4.5, 0, 15.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1925,9 +1978,10 @@
       ]
     },
     {
-      "id": "5aabc76aa29a491da6354f2be514ce52",
+      "id": "467fd075c6e044618273f0ced8f3d9a8",
       "name": "Shadow",
-      "parent": "e4c57b9af94844a4866e98b83a1b3914",
+      "parent": "f3d3707444ee4ae9a7b549f6242ada92",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1954,9 +2008,11 @@
       ]
     },
     {
-      "id": "42892561fab24ce5a98b5fdd9183e8c3",
+      "id": "01e7835de99b4019b3b89f914ec06584",
       "name": "Tree",
-      "parent": "b7511979927a4615a6f0d13b3c700b9f",
+      "parent": "c40c3564249341a192fe353f53d35e07",
+      "prefab": "Prefabs/Tree.prefab",
+      "source": "9095b26a041b470cab8d757417708325",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -1964,7 +2020,7 @@
             "Enabled": true,
             "LocalPosition": [5.5, 0, 12.5],
             "LocalEulerAngles": [0, 0, 0],
-            "LocalScale": [1, 1, 1]
+            "LocalScale": [1.7, 1.7, 1]
           }
         },
         {
@@ -1989,9 +2045,10 @@
       ]
     },
     {
-      "id": "4adfe9d2944a4737a2fa57e55e3ac1ae",
+      "id": "a4c8488efc5e494f8e49d27bb22390c9",
       "name": "Shadow",
-      "parent": "42892561fab24ce5a98b5fdd9183e8c3",
+      "parent": "01e7835de99b4019b3b89f914ec06584",
+      "source": "92aeb45847444a5982595e2d8f3227fa",
       "components": [
         {
           "type": "Ephir.Scenes.Transform",
@@ -2018,7 +2075,7 @@
       ]
     },
     {
-      "id": "7e60306089894d0aaa47928cd0b603e1",
+      "id": "327ef1d56035416f82a9fc9010d81c2f",
       "name": "Main Camera",
       "components": [
         {
@@ -2049,7 +2106,7 @@
           "type": "Ephir.Sandbox.CameraController",
           "data": {
             "Enabled": true,
-            "Follow": "5f4be9aa44264ec1968d9d35ffe6da60",
+            "Follow": "d7d590057d084a3d9da3540c17a3b3c7",
             "FollowSharpness": 6,
             "Style": "Isometric2To1",
             "Zoom": 12

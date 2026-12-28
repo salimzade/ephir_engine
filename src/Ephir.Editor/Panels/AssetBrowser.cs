@@ -14,7 +14,7 @@ namespace Ephir.Editor.Panels;
 /// </summary>
 sealed class AssetBrowser : IDisposable
 {
-    enum AssetKind { Folder, Image, Shader, Script, Scene, Text, Other }
+    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Text, Other }
 
     sealed class Thumbnail
     {
@@ -61,6 +61,9 @@ sealed class AssetBrowser : IDisposable
     /// <summary>When set, the page shows a "New script" button that calls it.</summary>
     public Action? NewScriptHandler { get; set; }
 
+    /// <summary>When set, prefab assets get an "Add to scene" action that calls it with the full path.</summary>
+    public Action<string>? PlacePrefabHandler { get; set; }
+
     public string Root => _root;
     public string CurrentFolder => _current;
     public string? Selected => _selected;
@@ -98,6 +101,7 @@ sealed class AssetBrowser : IDisposable
         if (ext == ".wgsl") return AssetKind.Shader;
         if (ext == ".cs") return AssetKind.Script;
         if (ext == ".scene") return AssetKind.Scene;
+        if (ext == ".prefab") return AssetKind.Prefab;
         if (TextExt.Contains(ext)) return AssetKind.Text;
         return AssetKind.Other;
     }
@@ -109,6 +113,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Shader => Icon.Shader,
         AssetKind.Script => Icon.Shader,
         AssetKind.Scene => Icon.Cube,
+        AssetKind.Prefab => Icon.Cube,
         _ => Icon.File,
     };
 
@@ -119,6 +124,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Shader => Theme.Hex(0x9a7bff),
         AssetKind.Script => Theme.Hex(0x4fbf8a),
         AssetKind.Scene => Theme.Hex(0x4f8ef7),
+        AssetKind.Prefab => Theme.Hex(0x6aa6ff),
         AssetKind.Text => Theme.Hex(0x5b9bd5),
         _ => Theme.TextSecondary,
     };
@@ -237,6 +243,7 @@ sealed class AssetBrowser : IDisposable
                 AssetKind.Shader => $"WGSL shader · {size}",
                 AssetKind.Script => $"C# script · {size} · double-click to edit",
                 AssetKind.Scene => $"Scene · {size} · double-click to open",
+                AssetKind.Prefab => $"Prefab · {size} · double-click to edit",
                 AssetKind.Image => $"{ext} image · {size}",
                 _ => $"{(ext.Length > 0 ? ext : "File")} · {size}",
             };
@@ -413,6 +420,7 @@ sealed class AssetBrowser : IDisposable
             ("Folders", "Organize assets however you like; games load them by relative path.", Filtered(_folders).ToArray()),
             ("Images", "Textures and sprites. Pixel art stays crisp with nearest-neighbour filtering.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Image).ToArray()),
             ("Scenes", "Levels and screens. Double-click one to open it in the viewport.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Scene).ToArray()),
+            ("Prefabs", "Reusable entities. Double-click to edit; every copy in your scenes follows.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Prefab).ToArray()),
             ("Scripts", "C# components. Saved edits reload in the editor.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Script).ToArray()),
             ("Shaders", "WGSL shaders. Saved edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Shader).ToArray()),
             ("Other files", "Data, text and anything else the game reads.", Filtered(_files).Where(f => KindOf(f) is AssetKind.Text or AssetKind.Other).ToArray()),
@@ -646,6 +654,8 @@ sealed class AssetBrowser : IDisposable
         if (W.OutlineButton("##rename", Icon.Pencil, "Rename", half)) RequestRename(path);
         ImGui.SameLine(0, Theme.S(8));
         if (W.OutlineButton("##trash", Icon.Trash, OperatingSystem.IsLinux() ? "Move to trash" : "Delete", half)) RequestDelete(path);
+        if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place &&
+            W.OutlineButton("##place", Icon.Plus, "Add to scene", ImGui.GetContentRegionAvail().X)) place(path);
 
         if (kind == AssetKind.Image && ThumbnailFor(path) is { Texture: { } tex } thumb)
         {
@@ -744,6 +754,11 @@ sealed class AssetBrowser : IDisposable
             var kind = KindOf(target);
             if (kind == AssetKind.Folder && MenuRow(Icon.Folder, "Open")) Navigate(target);
             if (kind == AssetKind.Scene && MenuRow(Icon.Cube, "Open scene")) OpenHandler?.Invoke(target);
+            if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place)
+            {
+                if (MenuRow(Icon.Plus, "Add to scene")) place(target);
+                if (MenuRow(Icon.Pencil, "Edit prefab")) OpenHandler?.Invoke(target);
+            }
             if (kind != AssetKind.Folder && MenuRow(Icon.External, "Open externally")) OpenExternally(target);
             if (MenuRow(Icon.Folder, "Show in file manager")) OpenExternally(Path.GetDirectoryName(target)!);
             if (MenuRow(Icon.Pencil, "Rename…")) RequestRename(target);

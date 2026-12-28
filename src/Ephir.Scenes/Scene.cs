@@ -1,3 +1,4 @@
+using System.Numerics;
 using Ephir.Scenes.Components;
 
 namespace Ephir.Scenes;
@@ -82,6 +83,10 @@ public sealed class Scene
         var copies = SceneSerializer.DeserializeEntities(this, data, parent ?? (original.Scene == this ? original.Parent : null), newIds: true);
         return copies[0];
     }
+
+    /// <summary>Creates an instance of a prefab (under <paramref name="parent"/>, at its local <paramref name="position"/>).</summary>
+    public Entity Instantiate(Prefab prefab, Vector3 position = default, Entity? parent = null) =>
+        Prefabs.Instantiate(this, prefab.Path, parent, position);
 
     public Entity? FindById(Guid id) => _byId.GetValueOrDefault(id);
 

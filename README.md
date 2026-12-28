@@ -66,10 +66,22 @@ public sealed class Spinner : Component
 Hooks: `Awake`, `Start`, `Update`, `FixedUpdate`, `OnValidate` (after an Inspector edit), `OnDestroy`. Helpers:
 `GetComponent<T>()`, `Input`, `MainCamera`, `MouseRay()`, `Instantiate`, `Destroy`, `Scene.Find(...)`.
 
+### Prefabs
+
+A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
+Hierarchy › **Create prefab**; place copies with **+ › Prefab** or **Add to scene** on the Assets page; spawn them
+from scripts with a `public Prefab? Enemy;` field and `Instantiate(Enemy, position)`.
+
+Copies stay linked: double-click a prefab to edit it on its own (a back button returns to the scene), save, and every
+copy updates. Values you change on a copy are overrides: shown with a blue bar in the Inspector (right-click to
+revert), kept when the prefab changes, and saved with the scene. The prefab strip in the Inspector has **Apply**
+(write the copy's changes into the prefab), **Revert** and **Unpack**. Position and rotation of a copy are its own.
+
 Built in: `SpriteRenderer`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
 `Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
+The trees are copies of `Assets/Prefabs/Tree.prefab`.
 
 Play mode in the sandbox:
 
@@ -130,9 +142,11 @@ Mouse picking: `camera.ScreenPointToRay(mouse, width, height).IntersectPlaneY(0)
 
 ## Roadmap
 
+The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
+
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload~~ — next: prefabs, input actions
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs~~ — next: physics, input actions
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing
