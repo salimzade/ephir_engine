@@ -60,8 +60,14 @@ sealed partial class SceneEditor
         float toolsWidth = Theme.S(28) * 5 + Theme.S(2) * 3 + Theme.S(8);
         if (avail > Theme.S(520) && SceneView)
         {
-            ImGui.SetCursorPos(new Vector2(x - Theme.S(36) - Theme.S(18) - toolsWidth, start.Y));
+            ImGui.SetCursorPos(new Vector2(x - Theme.S(68) - Theme.S(18) - toolsWidth, start.Y));
             DrawToolButtons();
+        }
+        ImGui.SetCursorPos(new Vector2(x - Theme.S(68), start.Y));
+        if (W.IconButton("##colliders", Icon.Collider, _settings.ShowColliders ? "Hide colliders" : "Show colliders", active: _settings.ShowColliders))
+        {
+            _settings.ShowColliders = !_settings.ShowColliders;
+            _settings.Save();
         }
         ImGui.SetCursorPos(new Vector2(x - Theme.S(36), start.Y));
         if (W.IconButton("##grid", Icon.Grid, _settings.ShowGrid ? "Hide grid" : "Show grid", active: _settings.ShowGrid))

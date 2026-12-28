@@ -1,4 +1,5 @@
 using System.Numerics;
+using Ephir.Physics;
 using Ephir.Scenes.Components;
 
 namespace Ephir.Scenes;
@@ -31,6 +32,11 @@ public sealed class Scene
 
     /// <summary>Changes whenever entities or components are added, removed or moved. Handy for caches.</summary>
     public int Version { get; private set; }
+
+    PhysicsWorld? _physics;
+
+    /// <summary>The scene's 3D physics: raycasts, overlap queries, gravity, layers. Created the first time it's needed.</summary>
+    public PhysicsWorld Physics => _physics ??= new PhysicsWorld(this);
 
     public IReadOnlyList<Entity> Roots => RootList;
     public int EntityCount => _byId.Count;
@@ -142,6 +148,7 @@ public sealed class Scene
     internal void Update(GameTime time)
     {
         if (!IsPlaying) return;
+        _physics?.Interpolate(Game?.FixedAlpha ?? 1f);
         CollectActive();
         _updating = true;
         foreach (var c in _updateList)
@@ -165,6 +172,8 @@ public sealed class Scene
         _updating = true;
         foreach (var c in _updateList)
             if (c.Started && !c.Entity.IsDestroyed) SafeCall(c, () => c.FixedUpdate(dt), "FixedUpdate");
+        // Physics steps after the scripts' FixedUpdate; collision callbacks run inside the step.
+        Physics.Step(dt);
         _updating = false;
         FlushDestroyed();
     }
@@ -192,6 +201,8 @@ public sealed class Scene
     public void Unload()
     {
         foreach (var root in RootList.ToArray()) Destroy(root);
+        _physics?.Dispose();
+        _physics = null;
     }
 
     /// <summary>Runs a component callback, logging (once per message) instead of crashing when it throws.</summary>

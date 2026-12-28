@@ -1,5 +1,6 @@
 using System.Numerics;
 using Ephir.Graphics;
+using Ephir.Physics;
 using Ephir.Render2D;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
@@ -46,7 +47,10 @@ public sealed class TileGround : Component, IRenderer, IHasBounds
     }
 }
 
-/// <summary>A column of blocks standing on one tile. The entity's position is the tile's corner.</summary>
+/// <summary>
+/// A column of blocks standing on one tile. The entity's position is the tile's corner.
+/// A <see cref="BoxCollider"/> on the same entity is kept the size of the column.
+/// </summary>
 [ComponentMenu("Town/Block Stack")]
 public sealed class BlockStack : Component, IRenderer, IHasBounds
 {
@@ -55,6 +59,17 @@ public sealed class BlockStack : Component, IRenderer, IHasBounds
     public Color Tint = Color.White;
 
     public (int X, int Z) Cell => ((int)MathF.Floor(Transform.Position.X + 0.001f), (int)MathF.Floor(Transform.Position.Z + 0.001f));
+
+    protected override void Awake() => FitCollider();
+    protected override void OnValidate() => FitCollider();
+    protected override void FixedUpdate(float dt) => FitCollider(); // the builder changes Height while playing
+
+    void FitCollider()
+    {
+        if (GetComponent<BoxCollider>() is not { } box) return;
+        box.Size = new Vector3(1, Height, 1);
+        box.Center = new Vector3(0.5f, Height / 2f, 0.5f);
+    }
 
     public void Render(RenderContext ctx)
     {

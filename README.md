@@ -82,6 +82,30 @@ Vector2), add bindings by pressing the key or button, and watch each action's li
 (an axis from two keys) or `Key/W,Key/S,Key/A,Key/D` (a direction from four). Raw `Input.IsDown(Key.W)`,
 `Input.LeftStick` and friends are still there; `Key`, `MouseButton` and `GamepadButton` are Ephir's own types.
 
+### Physics
+
+3D physics runs on [BepuPhysics](https://github.com/bepu/bepuphysics2) in fixed steps while playing. Add a
+**Box**, **Sphere** or **Capsule Collider** to give an entity a shape (static by default: ground, walls), and a
+**Rigidbody** to make it move: gravity, collisions, forces. Colliders on a body's children join its shape.
+Kinematic bodies follow their transform and push dynamic ones (doors, platforms).
+
+```csharp
+public sealed class Ball : Component
+{
+    protected override void Start() => Rigidbody!.AddImpulse(new Vector3(0, 5, 0));
+
+    protected override void OnCollisionEnter(Collision c) => Log.Info($"hit {c.OtherEntity.Name} at {c.RelativeVelocity.Length():0.0} m/s");
+    protected override void OnTriggerEnter(Collider other) => Log.Info($"{other.Owner.Name} entered");
+}
+
+if (Physics.Raycast(MouseRay()!.Value, out var hit)) Select(hit.Entity);
+var nearby = Physics.OverlapSphere(Transform.Position, 3f);
+```
+
+Bodies are interpolated between steps, sleep when at rest, and can use layers (`Collider.Layer`,
+`Physics.IgnoreLayerCollision`, layer masks in queries). The scene view draws colliders (toggle next to the grid
+button); a new collider fits the entity's sprite or block.
+
 ### Prefabs
 
 A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
@@ -97,13 +121,15 @@ Built in: `SpriteRenderer`, `SceneCamera`. Renderers implement `IRenderer` and d
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
 `Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
-The trees are copies of `Assets/Prefabs/Tree.prefab`.
+The trees are copies of `Assets/Prefabs/Tree.prefab`. The hero is a capsule rigidbody; blocks, trees, the ground
+and invisible walls are colliders, and the builder aims with a physics raycast.
 
 Play mode in the sandbox:
 
 | Keyboard / mouse | Gamepad | Action |
 |---|---|---|
 | WASD or arrows | Left stick or d-pad | Walk (relative to the camera) |
+| Space | X | Jump (onto low blocks) |
 | Q / E | LB / RB | Rotate the camera 90° |
 | Mouse wheel | | Zoom |
 | Tab | Y | Cycle camera: isometric 2:1, true isometric, perspective |
@@ -128,7 +154,7 @@ dotnet test
 | `Ephir.Graphics` | WebGPU device, frames, passes, shaders, pipelines, buffers, textures, cameras |
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
-| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame` |
+| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D physics (BepuPhysics) |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `tests/Ephir.Tests` | Unit tests |
@@ -162,7 +188,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads~~ — next: physics
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics~~ — next: 2D physics, audio
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

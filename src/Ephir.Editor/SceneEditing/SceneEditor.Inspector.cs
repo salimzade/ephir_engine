@@ -201,7 +201,8 @@ sealed partial class SceneEditor
                 if (MenuRow(ScriptSource(type) is null ? Icon.Cube : Icon.Shader, ComponentTypes.DisplayName(type)))
                 {
                     RecordChange();
-                    e.AddComponent(type);
+                    // New colliders start out covering what the entity shows (its sprite, block...).
+                    if (e.AddComponent(type) is Ephir.Physics.Collider collider) collider.FitToBounds();
                 }
             }
             if (ScriptsEnabled && !IsPlaying)
