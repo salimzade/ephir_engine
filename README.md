@@ -36,10 +36,21 @@ Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl
 | Ctrl (while dragging) · Shift+Q/E | Snap · turn the scene camera |
 | F1 · Ctrl+, · Ctrl+1–4 | Hide editor · settings · switch page |
 
-### Scenes and components
+### Scenes and scripts
 
 A game is a set of scenes (`Assets/Scenes/*.scene`, readable JSON). A scene is a tree of entities; each entity
-has a `Transform` and components. Write behavior as components; public fields are saved and editable:
+has a `Transform` and components. Game logic is written in C# as script components in `Assets/Scripts`:
+
+1. In the Inspector, click **Add component → New script…** (or **New script** on the Assets page) and give it a name.
+   The file opens in VS Code (VSCodium or Rider if that's what you have), and the component is added to the entity.
+2. Write the logic and save. The editor recompiles in the background and reloads the scripts in a fraction of a
+   second, without restarting; field values in the scene are kept. While playing, the reload waits until you stop.
+3. Compile errors appear in the Console and the scene toolbar with file and line; click to jump there. The
+   previous scripts keep running until the code compiles again.
+
+Scripts are also part of the game's own project, so IntelliSense works as usual and the game builds and ships
+with them (`dotnet run` without the editor uses the compiled-in versions). Public fields and properties are saved
+and editable; `[Range]`, `[Tooltip]`, `[Asset(".png")]` and `Entity` fields shape the Inspector:
 
 ```csharp
 public sealed class Spinner : Component
@@ -52,10 +63,13 @@ public sealed class Spinner : Component
 }
 ```
 
+Hooks: `Awake`, `Start`, `Update`, `FixedUpdate`, `OnValidate` (after an Inspector edit), `OnDestroy`. Helpers:
+`GetComponent<T>()`, `Input`, `MainCamera`, `MouseRay()`, `Instantiate`, `Destroy`, `Scene.Find(...)`.
+
 Built in: `SpriteRenderer`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
-(`samples/Ephir.Sandbox/Town.cs`) is made of `TileGround`, `BlockStack`, `HeroController`, `CameraController`
-and `BlockBuilder` components.
+is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
+`Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
 
 Play mode in the sandbox:
 
@@ -118,7 +132,7 @@ Mouse picking: `camera.ScreenPointToRay(mouse, width, height).IntersectPlaneY(0)
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos~~ — next: C# script hot reload, prefabs
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload~~ — next: prefabs, input actions
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

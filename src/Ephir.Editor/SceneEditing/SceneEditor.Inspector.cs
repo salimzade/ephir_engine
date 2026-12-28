@@ -153,6 +153,7 @@ sealed partial class SceneEditor
         {
             if (_componentMenuTarget is { } c && !c.Entity.IsDestroyed)
             {
+                if (ScriptSource(c.GetType()) is { } source && MenuRow(Icon.External, "Edit script")) OpenScript(source);
                 if (c is not MissingComponent && MenuRow(Icon.Pencil, "Reset to defaults")) ResetComponent(c);
                 if (c is not Transform)
                 {
@@ -196,10 +197,23 @@ sealed partial class SceneEditor
                     group = g;
                     if (g.Length > 0) W.Caption(g);
                 }
-                if (MenuRow(Icon.Cube, ComponentTypes.DisplayName(type)))
+                if (MenuRow(ScriptSource(type) is null ? Icon.Cube : Icon.Shader, ComponentTypes.DisplayName(type)))
                 {
                     RecordChange();
                     e.AddComponent(type);
+                }
+            }
+            if (ScriptsEnabled && !IsPlaying)
+            {
+                W.Spacing(4);
+                ImGui.Separator();
+                W.Spacing(2);
+                var label = _componentSearch.Length > 0 && ScriptClassName(_componentSearch) is { } n ? $"New script '{n}'" : "New script…";
+                if (MenuRow(Icon.Plus, label, null, Theme.Accent))
+                {
+                    ImGui.CloseCurrentPopup();
+                    if (_componentSearch.Length > 0 && ScriptClassName(_componentSearch) is not null) CreateScript(_componentSearch, e);
+                    else RequestNewScript(e);
                 }
             }
             ImGui.EndPopup();

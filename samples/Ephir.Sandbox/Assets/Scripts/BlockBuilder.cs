@@ -1,0 +1,80 @@
+using System.Numerics;
+using Ephir;
+using Ephir.Graphics;
+using Ephir.Render2D;
+using Ephir.Scenes;
+using Ephir.Scenes.Components;
+using Ephir.Scenes.Rendering;
+using Silk.NET.Input;
+
+namespace Ephir.Sandbox;
+
+/// <summary>Left click raises a block on the hovered tile, right click lowers it. New blocks become children of this entity.</summary>
+[ComponentMenu("Town/Block Builder")]
+public sealed class BlockBuilder : Component, IRenderer
+{
+    [Range(1, 8)] public int MaxHeight = 4;
+    public bool HighlightHoveredTile = true;
+    [Asset(".png")] public string Highlight = "Sprites/highlight.png";
+    public Color HighlightColor = new(1f, 0.85f, 0.2f, 0.6f);
+    [Tooltip("Entity whose tile can't be built on (usually the hero).")] public Entity? KeepClear;
+
+    (int X, int Z)? _hovered;
+    float _hoverTop;
+
+    protected override void Update(GameTime time)
+    {
+        _hovered = null;
+        if (MouseRay() is not { } ray) return;
+        var grid = TownGrid.Build(Scene);
+
+        float best = float.MaxValue;
+        foreach (var (cell, block) in grid.Blocks)
+        {
+            if (block.GetBounds() is { } box && box.Intersect(ray) is { } t && t < best)
+            {
+                best = t;
+                _hovered = cell;
+            }
+        }
+        if (_hovered is null && ray.IntersectPlaneY(0) is { } ground)
+        {
+            var cell = ((int)MathF.Floor(ground.X), (int)MathF.Floor(ground.Z));
+            if (grid.OnGround(cell.Item1, cell.Item2)) _hovered = cell;
+        }
+        if (_hovered is not { } tile) return;
+
+        grid.Blocks.TryGetValue(tile, out var stack);
+        _hoverTop = stack?.Height ?? 0;
+
+        if (Input.WasPressed(MouseButton.Left) && !grid.Obstacles.Contains(tile) && !IsKeptClear(tile))
+        {
+            if (stack is null)
+            {
+                var e = Scene.CreateEntity($"Block {tile.X},{tile.Z}", Entity);
+                e.Transform.Position = new Vector3(tile.X, 0, tile.Z);
+                e.AddComponent<BlockStack>();
+            }
+            else stack.Height = Math.Min(stack.Height + 1, MaxHeight);
+        }
+        if (Input.WasPressed(MouseButton.Right) && stack is not null)
+        {
+            if (stack.Height > 1) stack.Height--;
+            else Destroy(stack.Entity);
+        }
+    }
+
+    bool IsKeptClear((int X, int Z) tile)
+    {
+        if (KeepClear is null) return false;
+        var p = KeepClear.Transform.Position;
+        return (int)MathF.Floor(p.X) == tile.X && (int)MathF.Floor(p.Z) == tile.Z;
+    }
+
+    public void Render(RenderContext ctx)
+    {
+        if (!HighlightHoveredTile || !Scene.IsPlaying || ctx.IsEditorView || _hovered is not { } t) return;
+        var tex = ctx.Textures.Get(Highlight) ?? ctx.Textures.White;
+        ctx.DrawTransparentSprite(tex, new Vector3(t.X + 0.5f, _hoverTop + 0.02f, t.Z + 0.5f), Vector2.One, SpriteFacing.Ground, HighlightColor);
+    }
+}

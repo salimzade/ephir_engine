@@ -89,8 +89,10 @@ public sealed unsafe class EditorOverlay : IGameOverlay
             {
                 if (_scene.Selected is not null) _settings.SidePanelTab = 0;
             };
+            if (_scene.ScriptsEnabled) _assets.NewScriptHandler = () => _scene.RequestNewScript(null);
             _assets.OpenHandler = path =>
             {
+                if (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) { _scene.OpenScript(path); return true; }
                 if (!_scene.OpenSceneAsset(path)) return false;
                 GoTo(Page.Viewport);
                 return true;

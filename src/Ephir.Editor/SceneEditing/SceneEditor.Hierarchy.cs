@@ -49,6 +49,7 @@ sealed partial class SceneEditor
         }
         ImGui.SameLine(0, Theme.S(10));
         W.Text(IsPlaying ? "Playing · changes are temporary" : $"{Scene.EntityCount} entities", IsPlaying ? Theme.Accent : Theme.TextMuted, Theme.Small);
+        DrawScriptStatus();
 
         // Right side: transform tools, grid toggle, then the view switch.
         string[] views = ["Scene", "Game"];

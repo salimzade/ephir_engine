@@ -43,6 +43,7 @@ sealed partial class SceneEditor : IDisposable
         _settings = settings;
         _toasts = toasts;
         _game.AfterSceneRender += DrawOverlay;
+        InitScripts();
     }
 
     public Scene Scene => _game.Scene;
@@ -81,6 +82,7 @@ sealed partial class SceneEditor : IDisposable
     /// <summary>Before the game renders: chooses the camera.</summary>
     public void PrepareFrame(bool viewportVisible, float dt)
     {
+        UpdateScripts();
         EnsureCamera();
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
@@ -255,6 +257,7 @@ sealed partial class SceneEditor : IDisposable
             Dialog.End();
         }
         DrawNewSceneDialog();
+        DrawNewScriptDialog();
     }
 
     // ---------------------------------------------------------------- entity operations
@@ -472,5 +475,6 @@ sealed partial class SceneEditor : IDisposable
     {
         _game.AfterSceneRender -= DrawOverlay;
         _game.EditorCamera = null;
+        _scripts?.Dispose();
     }
 }
