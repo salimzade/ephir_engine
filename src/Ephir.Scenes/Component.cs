@@ -70,6 +70,9 @@ public abstract class Component
 
     protected Entity Instantiate(Entity original, Entity? parent = null) => Scene.Instantiate(original, parent);
 
+    /// <summary>Creates an instance of a prefab, e.g. <c>Instantiate(Enemy, new Vector3(3, 0, 5))</c>.</summary>
+    protected Entity Instantiate(Prefab prefab, Vector3 position = default, Entity? parent = null) => Scene.Instantiate(prefab, position, parent);
+
     protected void Destroy(Entity entity) => Scene.Destroy(entity);
 
     protected static Vector3 V(float x, float y, float z) => new(x, y, z);

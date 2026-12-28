@@ -39,16 +39,19 @@ sealed partial class SceneEditor
             _settings.Save();
         }
         ImGui.SameLine(0, Theme.S(10));
-        ImGui.SetCursorPosY(start.Y + (Theme.S(28) - ImGui.GetTextLineHeight()) / 2);
-        W.Text(Scene.Name, Theme.Text, Theme.Medium);
-        if (Dirty && !IsPlaying)
+        if (!DrawPrefabModeToolbar(ImGui.GetCursorPos()))
         {
-            ImGui.SameLine(0, Theme.S(6));
-            W.Text("•", Theme.TextMuted, Theme.Medium);
-            if (ImGui.IsItemHovered()) W.Tooltip("Unsaved changes (Ctrl+S)");
+            ImGui.SetCursorPosY(start.Y + (Theme.S(28) - ImGui.GetTextLineHeight()) / 2);
+            W.Text(Scene.Name, Theme.Text, Theme.Medium);
+            if (Dirty && !IsPlaying)
+            {
+                ImGui.SameLine(0, Theme.S(6));
+                W.Text("•", Theme.TextMuted, Theme.Medium);
+                if (ImGui.IsItemHovered()) W.Tooltip("Unsaved changes (Ctrl+S)");
+            }
+            ImGui.SameLine(0, Theme.S(10));
+            W.Text(IsPlaying ? "Playing · changes are temporary" : $"{Scene.EntityCount} entities", IsPlaying ? Theme.Accent : Theme.TextMuted, Theme.Small);
         }
-        ImGui.SameLine(0, Theme.S(10));
-        W.Text(IsPlaying ? "Playing · changes are temporary" : $"{Scene.EntityCount} entities", IsPlaying ? Theme.Accent : Theme.TextMuted, Theme.Small);
         DrawScriptStatus();
 
         // Right side: transform tools, grid toggle, then the view switch.
@@ -191,7 +194,9 @@ sealed partial class SceneEditor
             Icons.Draw(dl, expanded ? Icon.ChevronDown : Icon.ChevronRight, chevron, Theme.S(9), Theme.U32(Theme.TextMuted));
 
         var textColor = e.ActiveInHierarchy ? (selected ? Theme.Text : Theme.TextSecondary) : Theme.TextMuted with { W = 0.6f };
-        var icon = e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
+        if (e.PrefabRoot is not null) textColor = Theme.Mix(textColor, PrefabColor, e.ActiveInHierarchy ? 0.75f : 0.35f);
+        var icon = e.IsPrefabRoot ? Icon.Cube
+            : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
             : hasChildren ? Icon.Folder : Icon.Cube;
@@ -230,6 +235,7 @@ sealed partial class SceneEditor
         if (MenuRow(Icon.Cube, parent is null ? "Empty entity" : "Empty child")) CreateEntity("empty", parent);
         if (MenuRow(Icon.Image, "Sprite")) CreateEntity("sprite", parent);
         if (MenuRow(Icon.Monitor, "Camera")) CreateEntity("camera", parent);
+        PlacePrefabMenu(parent);
     }
 
     void DrawSceneMenu()
@@ -263,6 +269,8 @@ sealed partial class SceneEditor
             {
                 W.Caption(e.Name);
                 CreateMenuItems(e);
+                ImGui.Separator();
+                PrefabMenuItems(e);
                 ImGui.Separator();
                 if (MenuRow(Icon.Search, "Frame in scene view", "F")) Frame(e);
                 if (MenuRow(Icon.Plus, "Duplicate", "Ctrl+D")) Duplicate(e);

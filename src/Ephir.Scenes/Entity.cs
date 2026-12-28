@@ -29,6 +29,34 @@ public sealed class Entity
 
     public bool ActiveInHierarchy => Active && (Parent?.ActiveInHierarchy ?? true);
 
+    // ---------------------------------------------------------------- prefabs
+
+    /// <summary>On the root of a prefab instance: the prefab's asset path. Null everywhere else.</summary>
+    public string? PrefabPath { get; internal set; }
+
+    /// <summary>On every entity of a prefab instance: the id of the matching entity inside the prefab file.</summary>
+    public Guid? PrefabSource { get; internal set; }
+
+    /// <summary>Overrides read from the scene file, used once when the instance is first synced with its prefab.</summary>
+    internal HashSet<string>? LoadedOverrides { get; set; }
+
+    /// <summary>True on the root entity of a prefab instance.</summary>
+    public bool IsPrefabRoot => PrefabPath is not null;
+
+    /// <summary>The root of the prefab instance this entity belongs to (itself included), or null.</summary>
+    public Entity? PrefabRoot
+    {
+        get
+        {
+            for (var e = this; e is not null; e = e.Parent)
+            {
+                if (e.PrefabPath is not null) return e;
+                if (e.PrefabSource is null) return null; // an entity added to an instance by hand
+            }
+            return null;
+        }
+    }
+
     internal Entity(Scene scene, Guid id, string name)
     {
         Scene = scene;

@@ -1,0 +1,69 @@
+{
+  "ephirPrefab": 1,
+  "name": "Tree",
+  "entities": [
+    {
+      "id": "9095b26a041b470cab8d757417708325",
+      "name": "Tree",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "92aeb45847444a5982595e2d8f3227fa",
+      "name": "Shadow",
+      "parent": "9095b26a041b470cab8d757417708325",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.01, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/shadow.png",
+            "Facing": "Ground",
+            "Size": [1.1, 0.55],
+            "Pivot": [0.5, 0.5],
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        }
+      ]
+    }
+  ]
+}

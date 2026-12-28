@@ -25,10 +25,12 @@ public static partial class SceneSerializer
             ["name"] = scene.Name,
             ["entities"] = SerializeEntities(scene.Roots),
         };
-        // Keep vectors and colors on one line: [1, 0.5, 0] instead of one number per line.
-        return NumberArray().Replace(root.ToJsonString(Indented), m =>
-            "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]");
+        return Compact(root.ToJsonString(Indented));
     }
+
+    /// <summary>Keeps vectors and colors on one line: [1, 0.5, 0] instead of one number per line.</summary>
+    internal static string Compact(string json) => NumberArray().Replace(json, m =>
+        "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]");
 
     [GeneratedRegex(@"\[\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
     private static partial Regex NumberArray();
@@ -55,22 +57,35 @@ public static partial class SceneSerializer
     // ---------------------------------------------------------------- entities
 
     /// <summary>Serializes the given entities and all of their descendants, parents first.</summary>
-    public static JsonArray SerializeEntities(IEnumerable<Entity> roots)
+    /// <param name="idOf">Ids to write (prefabs use their own ids); null means an entity outside the saved set.</param>
+    /// <param name="prefabLinks">Write prefab instance links and overrides.</param>
+    public static JsonArray SerializeEntities(IEnumerable<Entity> roots, Func<Entity, Guid?>? idOf = null, bool prefabLinks = true)
     {
+        idOf ??= e => e.Id;
         var list = new JsonArray();
         foreach (var root in roots.ToArray())
         foreach (var e in root.SelfAndDescendants())
         {
             var components = new JsonArray();
-            foreach (var c in e.Components) components.Add(SerializeComponent(c));
+            foreach (var c in e.Components) components.Add(SerializeComponent(c, idOf));
             var node = new JsonObject
             {
-                ["id"] = e.Id.ToString("N"),
+                ["id"] = idOf(e)?.ToString("N"),
                 ["name"] = e.Name,
             };
             // Roots of the copied set are written without parent so they can be pasted anywhere.
-            if (e.Parent is not null && e != root) node["parent"] = e.Parent.Id.ToString("N");
+            if (e.Parent is not null && e != root) node["parent"] = idOf(e.Parent)?.ToString("N");
             if (!e.Active) node["active"] = false;
+            if (prefabLinks)
+            {
+                if (e.PrefabPath is { } prefab)
+                {
+                    node["prefab"] = prefab;
+                    var overrides = Prefabs.OverridesForSave(e).ToArray();
+                    if (overrides.Length > 0) node["overrides"] = new JsonArray(overrides.Select(o => (JsonNode)o).ToArray());
+                }
+                if (e.PrefabSource is { } source) node["source"] = source.ToString("N");
+            }
             node["components"] = components;
             list.Add(node);
         }
@@ -101,6 +116,12 @@ public static partial class SceneSerializer
 
             var entity = scene.CreateEntity(id, node["name"]?.GetValue<string>() ?? "Entity", owner);
             entity.Active = node["active"]?.GetValue<bool>() ?? true;
+            entity.PrefabSource = ParseGuid(node["source"]);
+            if (node["prefab"]?.GetValue<string>() is { Length: > 0 } prefab)
+            {
+                entity.PrefabPath = prefab;
+                entity.LoadedOverrides = (node["overrides"] as JsonArray ?? []).Select(o => o?.GetValue<string>() ?? "").ToHashSet();
+            }
             created.Add(entity);
             if (owner == parent) tops.Add(entity);
 
@@ -134,20 +155,28 @@ public static partial class SceneSerializer
             member.SetValue(component, target);
         }
 
+        // Prefab instances catch up with their prefab (it may have changed since the scene was saved).
+        foreach (var root in created.Where(e => e.PrefabPath is not null).ToList())
+        {
+            if (Prefabs.Get(root.PrefabPath!) is not { } prefab) continue;
+            created.AddRange(Prefabs.Sync(root, root.LoadedOverrides ?? [], prefab, wake: false));
+            root.LoadedOverrides = null;
+        }
+
         scene.AwakeAll(created);
         return tops;
     }
 
     // ---------------------------------------------------------------- components
 
-    static JsonObject SerializeComponent(Component c)
+    static JsonObject SerializeComponent(Component c, Func<Entity, Guid?> idOf)
     {
         if (c is MissingComponent missing)
             return new JsonObject { ["type"] = missing.TypeName, ["data"] = missing.Data.DeepClone() };
 
         var data = new JsonObject();
         foreach (var m in Members.Of(c.GetType()))
-            data[m.Name] = WriteValue(m.GetValue(c));
+            data[m.Name] = m.GetValue(c) is Entity target ? idOf(target)?.ToString("N") : WriteValue(m.GetValue(c));
         return new JsonObject { ["type"] = c.GetType().FullName, ["data"] = data };
     }
 
@@ -186,6 +215,7 @@ public static partial class SceneSerializer
         Vector4 v => new JsonArray(v.X, v.Y, v.Z, v.W),
         Color c => new JsonArray(c.R, c.G, c.B, c.A),
         Entity e => e.Id.ToString("N"),
+        Prefab p => p.Path,
         _ => throw new NotSupportedException($"Cannot save values of type {value.GetType().Name}."),
     };
 
@@ -197,6 +227,7 @@ public static partial class SceneSerializer
         if (type == typeof(float)) return (float)Number(node);
         if (type == typeof(double)) return Number(node);
         if (type == typeof(string)) return node.GetValue<string>();
+        if (type == typeof(Prefab)) return node.GetValue<string>() is { Length: > 0 } p ? new Prefab(p) : null;
         if (type.IsEnum) return Enum.Parse(type, node.GetValue<string>(), ignoreCase: true);
         var a = node.AsArray().Select(n => (float)Number(n)).ToArray();
         float At(int i) => i < a.Length ? a[i] : 0f;
