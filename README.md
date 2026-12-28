@@ -18,7 +18,8 @@ The editor is a dark sidebar app around the running game. For scene games (`Scen
 | Area | What it does |
 |---|---|
 | Hierarchy | The scene's entities as a tree. Drag to re-parent, right-click for create, duplicate, move and delete; **+** creates entities |
-| Viewport | **Scene** view has its own camera (wheel zoom, right-drag pan, Q/E turn, Alt-drag orbit, grid). **Game** view shows the main camera. Click to select; drag the selected entity to move it (Ctrl snaps) |
+| Viewport | **Scene** view has its own camera (wheel zoom, right-drag pan, Shift+Q/E turn, Alt-drag orbit, grid). **Game** view shows the main camera. Click to select |
+| Gizmos | Move (W), rotate (E) and scale (R) handles on the selection: arrows and plane squares, rotation rings, scale boxes. X switches local/world axes. Snapping (magnet button, or hold Ctrl) uses steps you set by right-clicking the magnet. Dragging the selected entity itself slides it across the ground |
 | Inspector | The selected entity's components, generated from their public fields: numbers, vectors, colors, enums, asset pickers and entity references (drag from the hierarchy). **Add component** lists every component class |
 | Play / Stop | Play runs the scene (`Start`, `Update`); Stop restores it exactly as before, so play-mode changes are temporary |
 | Assets | List or grid view of `Assets/` grouped by type. Double-click a `.scene` to open it. Drag files onto the window to import |
@@ -31,6 +32,8 @@ Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl
 | Ctrl+P · Ctrl+Shift+P | Play / stop · pause |
 | Ctrl+S · Ctrl+Z · Ctrl+Y | Save scene · undo · redo |
 | Ctrl+D · Del · F | Duplicate · delete · frame selected |
+| W · E · R · X | Move · rotate · scale tool · local/world axes |
+| Ctrl (while dragging) · Shift+Q/E | Snap · turn the scene camera |
 | F1 · Ctrl+, · Ctrl+1–4 | Hide editor · settings · switch page |
 
 ### Scenes and components
@@ -115,7 +118,7 @@ Mouse picking: `camera.ScreenPointToRay(mouse, width, height).IntersectPlaneY(0)
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo~~ — next: C# script hot reload, move/rotate gizmos, prefabs
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos~~ — next: C# script hot reload, prefabs
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

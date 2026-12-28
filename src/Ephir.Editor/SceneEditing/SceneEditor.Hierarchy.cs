@@ -50,9 +50,15 @@ sealed partial class SceneEditor
         ImGui.SameLine(0, Theme.S(10));
         W.Text(IsPlaying ? "Playing · changes are temporary" : $"{Scene.EntityCount} entities", IsPlaying ? Theme.Accent : Theme.TextMuted, Theme.Small);
 
-        // Right side: grid toggle, then the view switch.
+        // Right side: transform tools, grid toggle, then the view switch.
         string[] views = ["Scene", "Game"];
         float x = start.X + avail - W.SegmentedWidth(views);
+        float toolsWidth = Theme.S(28) * 5 + Theme.S(2) * 3 + Theme.S(8);
+        if (avail > Theme.S(520) && SceneView)
+        {
+            ImGui.SetCursorPos(new Vector2(x - Theme.S(36) - Theme.S(18) - toolsWidth, start.Y));
+            DrawToolButtons();
+        }
         ImGui.SetCursorPos(new Vector2(x - Theme.S(36), start.Y));
         if (W.IconButton("##grid", Icon.Grid, _settings.ShowGrid ? "Hide grid" : "Show grid", active: _settings.ShowGrid))
         {
@@ -62,7 +68,7 @@ sealed partial class SceneEditor
         ImGui.SetCursorPos(new Vector2(x, start.Y - Theme.S(2)));
         int view = SceneView ? 0 : 1;
         if (W.Segmented("##view", views, ref view)) SceneView = view == 0;
-        if (ImGui.IsItemHovered()) W.Tooltip("Scene: free editor camera (wheel zoom, right-drag pan, Q/E turn, Alt-drag orbit). Game: the main camera.");
+        if (ImGui.IsItemHovered()) W.Tooltip("Scene: free editor camera (wheel zoom, right-drag pan, Shift+Q/E turn, Alt-drag orbit). Game: the main camera.");
         ImGui.SetCursorPos(start + new Vector2(0, Theme.S(32)));
     }
 

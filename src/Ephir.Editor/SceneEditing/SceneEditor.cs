@@ -342,6 +342,9 @@ sealed partial class SceneEditor : IDisposable
 
         if (hovered && SceneView) Navigate(io, size);
 
+        // Handles on the selection come first: a press on one never selects what's behind it.
+        if (!_pressed && UpdateGizmo(cam, origin, size, hovered, ray)) return;
+
         // Press: pick. Dragging moves the entity only if it was already selected (so clicks never move things by accident).
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !io.KeyAlt)
         {
@@ -369,7 +372,7 @@ sealed partial class SceneEditor : IDisposable
             if (_dragging && ray.IntersectPlaneY(_dragY) is { } p)
             {
                 var pos = p + _dragOffset;
-                if (io.KeyCtrl) pos = new Vector3(MathF.Round(pos.X * 2f) / 2f, pos.Y, MathF.Round(pos.Z * 2f) / 2f);
+                if (Snapping) pos = MathUtil.Snap(pos, _settings.MoveSnap) with { Y = pos.Y };
                 target.Transform.Position = pos with { Y = _dragY };
             }
         }
@@ -380,7 +383,7 @@ sealed partial class SceneEditor : IDisposable
             _pressed = _dragging = false;
         }
 
-        if (hovered && _dragging) W.Tooltip("Hold Ctrl to snap to half tiles");
+        if (hovered && _dragging && Selected is { } moved) W.Tooltip(GizmoReadout(moved));
     }
 
     void Navigate(ImGuiIOPtr io, Vector2 size)
@@ -416,8 +419,9 @@ sealed partial class SceneEditor : IDisposable
 
         if (!io.WantTextInput)
         {
-            if (ImGui.IsKeyPressed(ImGuiKey.Q, false)) _targetYaw -= 90f;
-            if (ImGui.IsKeyPressed(ImGuiKey.E, false)) _targetYaw += 90f;
+            // Shift+Q / Shift+E: plain E is the rotate tool.
+            if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Q, false)) _targetYaw -= 90f;
+            if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.E, false)) _targetYaw += 90f;
         }
     }
 

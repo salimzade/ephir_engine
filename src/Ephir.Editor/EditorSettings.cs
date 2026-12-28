@@ -17,6 +17,15 @@ public sealed class EditorSettings
     public bool ShowSidePanel { get; set; } = true;
     public bool ShowHierarchy { get; set; } = true;
     public bool ShowGrid { get; set; } = true;
+    /// <summary>Viewport transform tool: 0 = move, 1 = rotate, 2 = scale.</summary>
+    public int GizmoTool { get; set; }
+    /// <summary>Move and rotate along the entity's own axes instead of the world's.</summary>
+    public bool GizmoLocal { get; set; }
+    /// <summary>Snap while dragging handles (Ctrl inverts it).</summary>
+    public bool Snap { get; set; }
+    public float MoveSnap { get; set; } = 0.5f;
+    public float RotateSnap { get; set; } = 15f;
+    public float ScaleSnap { get; set; } = 0.1f;
     public int SidePanelTab { get; set; }
     public bool SidebarCollapsed { get; set; }
     /// <summary>0 = list, 1 = grid.</summary>
