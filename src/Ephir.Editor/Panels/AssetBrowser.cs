@@ -14,7 +14,7 @@ namespace Ephir.Editor.Panels;
 /// </summary>
 sealed class AssetBrowser : IDisposable
 {
-    enum AssetKind { Folder, Image, Shader, Text, Other }
+    enum AssetKind { Folder, Image, Shader, Scene, Text, Other }
 
     sealed class Thumbnail
     {
@@ -55,6 +55,9 @@ sealed class AssetBrowser : IDisposable
     bool _requestRename, _requestDelete, _requestNewFolder, _requestMenu;
     string? _popupError;
 
+    /// <summary>Gets first chance to open a double-clicked file (e.g. scenes). Return true when handled.</summary>
+    public Func<string, bool>? OpenHandler { get; set; }
+
     public string Root => _root;
     public string CurrentFolder => _current;
     public string? Selected => _selected;
@@ -90,6 +93,7 @@ sealed class AssetBrowser : IDisposable
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ImageExt.Contains(ext)) return AssetKind.Image;
         if (ext == ".wgsl") return AssetKind.Shader;
+        if (ext == ".scene") return AssetKind.Scene;
         if (TextExt.Contains(ext)) return AssetKind.Text;
         return AssetKind.Other;
     }
@@ -99,6 +103,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Folder => Icon.Folder,
         AssetKind.Image => Icon.Image,
         AssetKind.Shader => Icon.Shader,
+        AssetKind.Scene => Icon.Cube,
         _ => Icon.File,
     };
 
@@ -107,6 +112,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Folder => Theme.Hex(0xd9a441),
         AssetKind.Image => Theme.Hex(0x4cb782),
         AssetKind.Shader => Theme.Hex(0x9a7bff),
+        AssetKind.Scene => Theme.Hex(0x4f8ef7),
         AssetKind.Text => Theme.Hex(0x5b9bd5),
         _ => Theme.TextSecondary,
     };
@@ -223,6 +229,7 @@ sealed class AssetBrowser : IDisposable
             return kind switch
             {
                 AssetKind.Shader => $"WGSL shader · {size}",
+                AssetKind.Scene => $"Scene · {size} · double-click to open",
                 AssetKind.Image => $"{ext} image · {size}",
                 _ => $"{(ext.Length > 0 ? ext : "File")} · {size}",
             };
@@ -392,6 +399,7 @@ sealed class AssetBrowser : IDisposable
         {
             ("Folders", "Organize assets however you like; games load them by relative path.", Filtered(_folders).ToArray()),
             ("Images", "Textures and sprites. Pixel art stays crisp with nearest-neighbour filtering.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Image).ToArray()),
+            ("Scenes", "Levels and screens. Double-click one to open it in the viewport.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Scene).ToArray()),
             ("Shaders", "WGSL shaders. Saved edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Shader).ToArray()),
             ("Other files", "Data, text and anything else the game reads.", Filtered(_files).Where(f => KindOf(f) is AssetKind.Text or AssetKind.Other).ToArray()),
         };
@@ -528,7 +536,7 @@ sealed class AssetBrowser : IDisposable
         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
             if (kind == AssetKind.Folder) Navigate(path);
-            else OpenExternally(path);
+            else if (OpenHandler?.Invoke(path) != true) OpenExternally(path);
         }
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) OpenMenu(path);
     }
@@ -618,7 +626,7 @@ sealed class AssetBrowser : IDisposable
         {
             if (W.OutlineButton("##open", Icon.Folder, "Open", half)) Navigate(path);
         }
-        else if (W.OutlineButton("##open", Icon.External, "Open", half)) OpenExternally(path);
+        else if (W.OutlineButton("##open", Icon.External, "Open", half) && OpenHandler?.Invoke(path) != true) OpenExternally(path);
         ImGui.SameLine(0, Theme.S(8));
         if (W.OutlineButton("##reveal", Icon.Folder, "Show in folder", half)) OpenExternally(Path.GetDirectoryName(path)!);
         if (W.OutlineButton("##rename", Icon.Pencil, "Rename", half)) RequestRename(path);
@@ -717,6 +725,7 @@ sealed class AssetBrowser : IDisposable
         {
             var kind = KindOf(target);
             if (kind == AssetKind.Folder && MenuRow(Icon.Folder, "Open")) Navigate(target);
+            if (kind == AssetKind.Scene && MenuRow(Icon.Cube, "Open scene")) OpenHandler?.Invoke(target);
             if (kind != AssetKind.Folder && MenuRow(Icon.External, "Open externally")) OpenExternally(target);
             if (MenuRow(Icon.Folder, "Show in file manager")) OpenExternally(Path.GetDirectoryName(target)!);
             if (MenuRow(Icon.Pencil, "Rename…")) RequestRename(target);
@@ -725,7 +734,7 @@ sealed class AssetBrowser : IDisposable
         }
         ImGui.PopStyleVar();
 
-        if (BeginDialog("##newfolder"))
+        if (Dialog.Begin("##newfolder"))
         {
             W.Text("New folder", Theme.Text, Theme.Title);
             W.Text($"Created inside {Relative(_current)}.", Theme.TextMuted);
@@ -740,10 +749,10 @@ sealed class AssetBrowser : IDisposable
                     _selected = path;
                     _toasts.Push("Folder created", Relative(path), ToastKind.Success, 4);
                 });
-            EndDialog();
+            Dialog.End();
         }
 
-        if (BeginDialog("##rename"))
+        if (Dialog.Begin("##rename"))
         {
             W.Text("Rename", Theme.Text, Theme.Title);
             W.Text(Relative(_renameTarget ?? ""), Theme.TextMuted);
@@ -760,10 +769,10 @@ sealed class AssetBrowser : IDisposable
                     _toasts.Push("Renamed", $"{Path.GetFileName(_renameTarget)} → {Path.GetFileName(path)}", ToastKind.Success, 4);
                     _selected = path;
                 });
-            EndDialog();
+            Dialog.End();
         }
 
-        if (BeginDialog("##delete"))
+        if (Dialog.Begin("##delete"))
         {
             var path = _deleteTarget ?? "";
             bool trash = OperatingSystem.IsLinux();
@@ -773,7 +782,7 @@ sealed class AssetBrowser : IDisposable
                 Theme.TextMuted, Theme.S(380));
             W.Spacing(8);
             if (DialogButtons(trash ? "Move to trash" : "Delete", false, Theme.Danger)) Try(() => Delete(path));
-            EndDialog();
+            Dialog.End();
         }
     }
 
@@ -791,30 +800,6 @@ sealed class AssetBrowser : IDisposable
         ImGui.PopFont();
         if (clicked) ImGui.CloseCurrentPopup();
         return clicked;
-    }
-
-    static bool BeginDialog(string id)
-    {
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(Theme.S(420), 0), new Vector2(Theme.S(520), 600));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(24), Theme.S(22)));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, Theme.S(14));
-        ImGui.PushStyleColor(ImGuiCol.PopupBg, Theme.Canvas);
-        ImGui.PushStyleColor(ImGuiCol.Border, Theme.Border);
-        bool open = ImGui.BeginPopupModal(id, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings);
-        if (!open)
-        {
-            ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(2);
-        }
-        return open;
-    }
-
-    static void EndDialog()
-    {
-        ImGui.EndPopup();
-        ImGui.PopStyleColor(2);
-        ImGui.PopStyleVar(2);
     }
 
     bool NameField()

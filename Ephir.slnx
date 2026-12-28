@@ -8,6 +8,7 @@
     <Project Path="src/Ephir.Graphics/Ephir.Graphics.csproj" />
     <Project Path="src/Ephir.Platform/Ephir.Platform.csproj" />
     <Project Path="src/Ephir.Render2D/Ephir.Render2D.csproj" />
+    <Project Path="src/Ephir.Scenes/Ephir.Scenes.csproj" />
     <Project Path="src/Ephir/Ephir.csproj" />
   </Folder>
   <Folder Name="/tests/">

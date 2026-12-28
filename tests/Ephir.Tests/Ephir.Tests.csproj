@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ephir.Graphics\Ephir.Graphics.csproj" />
+    <ProjectReference Include="..\..\src\Ephir.Scenes\Ephir.Scenes.csproj" />
   </ItemGroup>
 
 </Project>

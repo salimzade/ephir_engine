@@ -15,6 +15,8 @@ public sealed class EditorSettings
     public bool ShowPausedBadge { get; set; } = true;
     public bool ShowInputOutline { get; set; } = true;
     public bool ShowSidePanel { get; set; } = true;
+    public bool ShowHierarchy { get; set; } = true;
+    public bool ShowGrid { get; set; } = true;
     public int SidePanelTab { get; set; }
     public bool SidebarCollapsed { get; set; }
     /// <summary>0 = list, 1 = grid.</summary>

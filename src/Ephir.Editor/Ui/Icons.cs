@@ -7,7 +7,7 @@ public enum Icon
 {
     Plus, Gear, Play, Pause, Step, Grid, List, Terminal, Chart, Folder, Image, File, Shader, Search, Close,
     Sidebar, ChevronRight, ChevronDown, Cube, Import, Trash, Pencil, External, Bell, Keyboard, Palette,
-    Layout, Compact, Info, Sliders, Monitor, More, Up,
+    Layout, Compact, Info, Sliders, Monitor, More, Up, Stop,
 }
 
 /// <summary>Line icons drawn with ImGui's draw list, so the editor needs no icon font or image files.</summary>
@@ -175,6 +175,9 @@ static class Icons
                 dl.AddRect(P(-0.85f, -0.7f), P(0.85f, 0.4f), color, s * 0.15f, ImDrawFlags.None, t);
                 dl.AddLine(P(-0.35f, 0.8f), P(0.35f, 0.8f), color, t);
                 dl.AddLine(P(0, 0.4f), P(0, 0.8f), color, t);
+                break;
+            case Icon.Stop:
+                dl.AddRectFilled(P(-0.6f, -0.6f), P(0.6f, 0.6f), color, s * 0.12f);
                 break;
             case Icon.More:
                 for (int i = -1; i <= 1; i++) dl.AddCircleFilled(P(i * 0.55f, 0), t * 0.9f, color);

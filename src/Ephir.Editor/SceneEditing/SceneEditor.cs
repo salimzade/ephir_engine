@@ -1,0 +1,472 @@
+using System.Numerics;
+using Ephir.Editor.Panels;
+using Ephir.Editor.Ui;
+using Ephir.Graphics;
+using Ephir.Scenes;
+using Ephir.Scenes.Components;
+using Ephir.Scenes.Rendering;
+using ImGuiNET;
+
+namespace Ephir.Editor.SceneEditing;
+
+/// <summary>
+/// Editing for <see cref="SceneGame"/>s: selection, undo, play mode, saving, the scene-view camera and
+/// viewport picking. The hierarchy and inspector live in the other partial files.
+/// </summary>
+sealed partial class SceneEditor : IDisposable
+{
+    readonly SceneGame _game;
+    readonly EditorSettings _settings;
+    readonly Toasts _toasts;
+    readonly UndoStack _undo = new();
+
+    string? _playSnapshot;
+    bool _dirtyBeforePlay, _sceneViewBeforePlay;
+
+    readonly Camera _viewCamera = Camera.Isometric(Vector3.Zero, 12f);
+    bool _cameraReady;
+    float _targetYaw;
+
+    // Viewport mouse interaction.
+    bool _pressed, _dragging, _pressHitSelected;
+    Vector2 _pressPos;
+    Vector3 _dragOffset;
+    float _dragY;
+
+    // A pending action that waits for "save changes?".
+    Action? _afterSavePrompt;
+    bool _openSavePrompt;
+
+    public SceneEditor(SceneGame game, EditorSettings settings, Toasts toasts)
+    {
+        _game = game;
+        _settings = settings;
+        _toasts = toasts;
+        _game.AfterSceneRender += DrawOverlay;
+    }
+
+    public Scene Scene => _game.Scene;
+    public bool IsPlaying => Scene.IsPlaying;
+    public bool Dirty { get; private set; }
+
+    /// <summary>Scene view: the editor's own camera. Game view: the scene's main camera.</summary>
+    public bool SceneView { get; set; } = true;
+
+    /// <summary>True when keyboard and mouse over the viewport should reach the game.</summary>
+    public bool GameGetsInput => IsPlaying && !SceneView;
+
+    public Guid? SelectedId { get; private set; }
+    public Entity? Selected => SelectedId is { } id ? Scene.FindById(id) : null;
+
+    /// <summary>Raised when something is selected, so the editor can show the inspector.</summary>
+    public event Action? SelectionChanged;
+
+    public void Select(Entity? entity)
+    {
+        SelectedId = entity?.Id;
+        if (entity is not null) Reveal(entity);
+        SelectionChanged?.Invoke();
+    }
+
+    /// <summary>Records an undo step and marks the scene unsaved. Changes in play mode are temporary and skip both.</summary>
+    public void RecordChange()
+    {
+        if (IsPlaying) return;
+        _undo.Changing(Scene);
+        Dirty = true;
+    }
+
+    // ---------------------------------------------------------------- frame
+
+    /// <summary>Before the game renders: chooses the camera.</summary>
+    public void PrepareFrame(bool viewportVisible, float dt)
+    {
+        EnsureCamera();
+        _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
+        _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
+    }
+
+    public void EndFrame() => _undo.EndFrame();
+
+    void EnsureCamera()
+    {
+        if (_cameraReady) return;
+        _cameraReady = true;
+        if (Scene.MainCamera is { } main) main.CopyTo(_viewCamera);
+        _viewCamera.Distance = _viewCamera.Projection == CameraProjection.Orthographic ? 200f : _viewCamera.Distance;
+        _targetYaw = _viewCamera.Yaw;
+    }
+
+    // ---------------------------------------------------------------- play mode
+
+    public void Play()
+    {
+        if (IsPlaying) return;
+        _playSnapshot = SceneSerializer.ToJson(Scene);
+        _dirtyBeforePlay = Dirty;
+        _sceneViewBeforePlay = SceneView;
+        SceneView = false;
+        Scene.IsPlaying = true;
+        Log.Info("Play mode: changes made now are undone when you stop.");
+    }
+
+    public void Stop()
+    {
+        if (!IsPlaying || _playSnapshot is null) return;
+        Replace(SceneSerializer.FromJson(_playSnapshot, Scene.Path));
+        _playSnapshot = null;
+        Dirty = _dirtyBeforePlay;
+        SceneView = _sceneViewBeforePlay;
+    }
+
+    void Replace(Scene scene)
+    {
+        var old = Scene;
+        scene.Name = old.Name;
+        old.Unload();
+        _game.Scene = scene;
+    }
+
+    // ---------------------------------------------------------------- undo, save, open
+
+    public void Undo() => ApplyHistory(_undo.Undo(Scene), "Nothing to undo.");
+    public void Redo() => ApplyHistory(_undo.Redo(Scene), "Nothing to redo.");
+
+    void ApplyHistory(string? json, string emptyMessage)
+    {
+        if (IsPlaying)
+        {
+            _toasts.Push("Undo is off in play mode", "Stop the game to undo or redo scene edits.", ToastKind.Info, 3);
+            return;
+        }
+        if (json is null)
+        {
+            _toasts.Push(emptyMessage, "", ToastKind.Info, 2);
+            return;
+        }
+        Replace(SceneSerializer.FromJson(json, Scene.Path));
+        Dirty = true;
+    }
+
+    public void Save()
+    {
+        if (IsPlaying)
+        {
+            _toasts.Push("Stop the game to save", "Changes made in play mode are temporary.", ToastKind.Warning, 4);
+            return;
+        }
+        try
+        {
+            _game.SaveScene();
+            Dirty = false;
+            _toasts.Push("Scene saved", Scene.Path ?? Scene.Name, ToastKind.Success, 3);
+        }
+        catch (Exception e)
+        {
+            _toasts.Push("Could not save the scene", e.Message, ToastKind.Error, 8);
+        }
+    }
+
+    /// <summary>Opens a scene file from the asset browser. Asks to save unsaved changes first.</summary>
+    public bool OpenSceneAsset(string fullPath)
+    {
+        if (!fullPath.EndsWith(".scene", StringComparison.OrdinalIgnoreCase)) return false;
+        var relative = Path.GetRelativePath(Assets.Root, fullPath).Replace('\\', '/');
+        WhenSaved(() =>
+        {
+            if (IsPlaying) Stop();
+            try
+            {
+                _game.LoadScene(relative);
+                AfterSceneSwitch();
+            }
+            catch (Exception e)
+            {
+                _toasts.Push("Could not open the scene", e.Message, ToastKind.Error, 8);
+            }
+        });
+        return true;
+    }
+
+    public void NewScene(string name)
+    {
+        WhenSaved(() =>
+        {
+            if (IsPlaying) Stop();
+            var path = $"Scenes/{name}.scene";
+            if (File.Exists(Assets.Path(path)))
+            {
+                _toasts.Push("A scene with that name exists", path, ToastKind.Warning, 5);
+                return;
+            }
+            var scene = new Scene(name) { Path = path };
+            var cam = scene.CreateEntity("Main Camera");
+            cam.AddComponent<SceneCamera>();
+            Replace(scene);
+            Scene.Name = name;
+            _game.SaveScene(path);
+            AfterSceneSwitch();
+            _toasts.Push("Scene created", path, ToastKind.Success, 4);
+        });
+    }
+
+    void AfterSceneSwitch()
+    {
+        _undo.Clear();
+        Dirty = false;
+        SelectedId = null;
+        _expanded.Clear();
+        _cameraReady = false;
+    }
+
+    void WhenSaved(Action action)
+    {
+        if (!Dirty || IsPlaying)
+        {
+            action();
+            return;
+        }
+        _afterSavePrompt = action;
+        _openSavePrompt = true;
+    }
+
+    /// <summary>Modal dialogs owned by the scene editor. Call once per frame from the window root.</summary>
+    public void DrawDialogs()
+    {
+        if (_openSavePrompt)
+        {
+            ImGui.OpenPopup("##savescene");
+            _openSavePrompt = false;
+        }
+        if (Dialog.Begin("##savescene"))
+        {
+            W.Text("Save changes?", Theme.Text, Theme.Title);
+            W.Wrapped($"'{Scene.Name}' has unsaved changes. They are lost if you don't save them.", Theme.TextMuted, Theme.S(380));
+            W.Spacing(10);
+            var choice = Dialog.Buttons(["Don't save", "Cancel", "Save"]);
+            if (choice >= 0)
+            {
+                var action = _afterSavePrompt;
+                _afterSavePrompt = null;
+                ImGui.CloseCurrentPopup();
+                if (choice == 2) Save();
+                if (choice != 1) action?.Invoke();
+            }
+            Dialog.End();
+        }
+        DrawNewSceneDialog();
+    }
+
+    // ---------------------------------------------------------------- entity operations
+
+    public void CreateEntity(string kind, Entity? parent)
+    {
+        RecordChange();
+        var e = Scene.CreateEntity(kind switch { "sprite" => "Sprite", "camera" => "Camera", _ => "Entity" }, parent);
+        // New entities appear where the view is looking, on the ground.
+        if (parent is null) e.Transform.Position = (SceneView ? _viewCamera.Target : Scene.MainCamera?.Target ?? Vector3.Zero) with { Y = 0 };
+        switch (kind)
+        {
+            case "sprite":
+                e.AddComponent<SpriteRenderer>();
+                break;
+            case "camera":
+                e.AddComponent<SceneCamera>();
+                break;
+        }
+        Select(e);
+    }
+
+    public void Duplicate(Entity e)
+    {
+        RecordChange();
+        var copy = Scene.Instantiate(e, e.Parent);
+        copy.SetParent(e.Parent, keepWorldPosition: false, e.SiblingIndex + 1);
+        copy.Name = e.Name;
+        Select(copy);
+    }
+
+    public void Delete(Entity e)
+    {
+        RecordChange();
+        if (SelectedId == e.Id) Select(null);
+        Scene.Destroy(e);
+    }
+
+    public void Reparent(Entity e, Entity? parent, int index = -1)
+    {
+        if (parent is not null && parent.IsSelfOrDescendantOf(e)) return;
+        RecordChange();
+        e.SetParent(parent, keepWorldPosition: true, index);
+        if (parent is not null) _expanded.Add(parent.Id);
+    }
+
+    /// <summary>Centers the scene camera on an entity.</summary>
+    public void Frame(Entity e)
+    {
+        var bounds = BoundsOf(e);
+        _viewCamera.Target = bounds?.Center ?? e.Transform.Position;
+        if (bounds is { } b)
+        {
+            float size = MathF.Max(b.Size.Length() * 1.6f, 3f);
+            if (_viewCamera.Projection == CameraProjection.Orthographic) _viewCamera.OrthoSize = size;
+            else _viewCamera.Distance = size * 1.3f;
+        }
+        SceneView = true;
+    }
+
+    static Bounds? BoundsOf(Entity e)
+    {
+        Bounds? total = null;
+        foreach (var x in e.SelfAndDescendants())
+        {
+            if (!x.ActiveInHierarchy) continue;
+            foreach (var c in x.Components)
+                if (c is IHasBounds hb && c.Enabled && hb.GetBounds() is { } b)
+                    total = total is { } t ? t.Encapsulate(b) : b;
+        }
+        return total;
+    }
+
+    // ---------------------------------------------------------------- viewport
+
+    Camera? ViewCamera => SceneView ? _viewCamera : Scene.MainCamera?.Camera;
+
+    /// <summary>Mouse handling over the game image: camera navigation (scene view), picking and drag-to-move.</summary>
+    public void HandleViewportInput(Vector2 origin, Vector2 size, bool hovered)
+    {
+        if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
+        var io = ImGui.GetIO();
+        var mouse = io.MousePos - origin;
+        var ray = cam.ScreenPointToRay(mouse, (int)size.X, (int)size.Y);
+
+        if (hovered && SceneView) Navigate(io, size);
+
+        // Press: pick. Dragging moves the entity only if it was already selected (so clicks never move things by accident).
+        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !io.KeyAlt)
+        {
+            _pressed = true;
+            _dragging = false;
+            _pressPos = io.MousePos;
+            var hit = Scene.Raycast(ray);
+            _pressHitSelected = hit is { } h && Selected is { } sel && (h.Entity == sel || h.Entity.IsSelfOrDescendantOf(sel));
+            if (_pressHitSelected)
+            {
+                var sel2 = Selected!;
+                _dragY = sel2.Transform.Position.Y;
+                if (ray.IntersectPlaneY(_dragY) is { } p) _dragOffset = sel2.Transform.Position - p;
+            }
+            else if (hit is { } h2) Select(h2.Entity);
+        }
+
+        if (_pressed && ImGui.IsMouseDown(ImGuiMouseButton.Left) && _pressHitSelected && Selected is { } target)
+        {
+            if (!_dragging && Vector2.Distance(io.MousePos, _pressPos) > 4f)
+            {
+                _dragging = true;
+                RecordChange();
+            }
+            if (_dragging && ray.IntersectPlaneY(_dragY) is { } p)
+            {
+                var pos = p + _dragOffset;
+                if (io.KeyCtrl) pos = new Vector3(MathF.Round(pos.X * 2f) / 2f, pos.Y, MathF.Round(pos.Z * 2f) / 2f);
+                target.Transform.Position = pos with { Y = _dragY };
+            }
+        }
+
+        if (_pressed && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
+        {
+            if (!_dragging && hovered && Scene.Raycast(ray) is null) Select(null);
+            _pressed = _dragging = false;
+        }
+
+        if (hovered && _dragging) W.Tooltip("Hold Ctrl to snap to half tiles");
+    }
+
+    void Navigate(ImGuiIOPtr io, Vector2 size)
+    {
+        var cam = _viewCamera;
+        if (io.MouseWheel != 0)
+        {
+            float f = MathF.Pow(0.88f, io.MouseWheel);
+            if (cam.Projection == CameraProjection.Orthographic) cam.OrthoSize = Math.Clamp(cam.OrthoSize * f, 1f, 400f);
+            else cam.Distance = Math.Clamp(cam.Distance * f, 1f, 800f);
+        }
+
+        // Right or middle drag pans across the ground, keeping the point under the cursor in place.
+        if (ImGui.IsMouseDragging(ImGuiMouseButton.Right, 0) || ImGui.IsMouseDragging(ImGuiMouseButton.Middle, 0))
+        {
+            float worldPerPixel = cam.Projection == CameraProjection.Orthographic
+                ? cam.OrthoSize / size.Y
+                : 2f * cam.Distance * MathF.Tan(cam.FieldOfView * MathF.PI / 360f) / size.Y;
+            var right = Vector3.Normalize(cam.Right with { Y = 0 });
+            var forward = Vector3.Normalize(cam.Forward with { Y = 0 });
+            float sinPitch = MathF.Max(0.2f, MathF.Sin(cam.Pitch * MathF.PI / 180f));
+            var d = io.MouseDelta * worldPerPixel;
+            cam.Target += -right * d.X + forward * (d.Y / sinPitch);
+        }
+
+        // Alt + left drag orbits freely.
+        if (io.KeyAlt && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0))
+        {
+            _targetYaw += io.MouseDelta.X * 0.3f;
+            cam.Yaw = _targetYaw;
+            cam.Pitch = Math.Clamp(cam.Pitch + io.MouseDelta.Y * 0.2f, 5f, 89f);
+        }
+
+        if (!io.WantTextInput)
+        {
+            if (ImGui.IsKeyPressed(ImGuiKey.Q, false)) _targetYaw -= 90f;
+            if (ImGui.IsKeyPressed(ImGuiKey.E, false)) _targetYaw += 90f;
+        }
+    }
+
+    // ---------------------------------------------------------------- overlay drawing (inside the game image)
+
+    static Color Linear(Vector4 srgb, float alpha) =>
+        Color.FromSrgb((byte)(srgb.X * 255), (byte)(srgb.Y * 255), (byte)(srgb.Z * 255), (byte)(alpha * 255));
+
+    void DrawOverlay(RenderContext ctx)
+    {
+        if (ctx.IsEditorView && _settings.ShowGrid) DrawGrid(ctx);
+        if (GameGetsInput || Selected is not { } e || !e.ActiveInHierarchy) return;
+
+        var accent = Linear(Theme.Accent, 1f);
+        if (BoundsOf(e) is { } b)
+        {
+            const float pad = 0.02f;
+            ctx.DrawBox(new Bounds(b.Min - new Vector3(pad), b.Max + new Vector3(pad)), accent, overlay: true);
+        }
+        else
+        {
+            var p = e.Transform.Position;
+            const float s = 0.35f;
+            ctx.DrawOverlayLine(p - Vector3.UnitX * s, p + Vector3.UnitX * s, accent);
+            ctx.DrawOverlayLine(p - Vector3.UnitY * s, p + Vector3.UnitY * s, accent);
+            ctx.DrawOverlayLine(p - Vector3.UnitZ * s, p + Vector3.UnitZ * s, accent);
+        }
+    }
+
+    static void DrawGrid(RenderContext ctx)
+    {
+        var center = ctx.Camera.Target;
+        int cx = (int)MathF.Round(center.X), cz = (int)MathF.Round(center.Z);
+        int r = (int)Math.Clamp(ctx.Camera.OrthoSize * 1.5f, 12f, 120f);
+        var minor = new Color(1f, 1f, 1f, 0.06f);
+        var major = new Color(1f, 1f, 1f, 0.14f);
+        const float y = 0.003f;
+        for (int i = -r; i <= r; i++)
+        {
+            var colX = (cx + i) % 5 == 0 ? major : minor;
+            ctx.DrawLine(new Vector3(cx + i, y, cz - r), new Vector3(cx + i, y, cz + r), colX);
+            var colZ = (cz + i) % 5 == 0 ? major : minor;
+            ctx.DrawLine(new Vector3(cx - r, y, cz + i), new Vector3(cx + r, y, cz + i), colZ);
+        }
+    }
+
+    public void Dispose()
+    {
+        _game.AfterSceneRender -= DrawOverlay;
+        _game.EditorCamera = null;
+    }
+}

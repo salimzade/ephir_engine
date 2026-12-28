@@ -1,0 +1,223 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Ephir.Scenes;
+
+/// <summary>
+/// Reads and writes scenes as readable JSON (diff-friendly in git). Entities are listed parents first;
+/// each component stores its type name and saved members. Entity references are stored as ids.
+/// </summary>
+public static partial class SceneSerializer
+{
+    const int FormatVersion = 1;
+    static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    // ---------------------------------------------------------------- scenes
+
+    public static string ToJson(Scene scene)
+    {
+        var root = new JsonObject
+        {
+            ["ephirScene"] = FormatVersion,
+            ["name"] = scene.Name,
+            ["entities"] = SerializeEntities(scene.Roots),
+        };
+        // Keep vectors and colors on one line: [1, 0.5, 0] instead of one number per line.
+        return NumberArray().Replace(root.ToJsonString(Indented), m =>
+            "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]");
+    }
+
+    [GeneratedRegex(@"\[\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
+    private static partial Regex NumberArray();
+
+    /// <summary>Builds a new scene from JSON. Components get <see cref="Component.Awake"/> once everything is loaded.</summary>
+    public static Scene FromJson(string json, string? path = null)
+    {
+        var root = JsonNode.Parse(json)?.AsObject() ?? throw new InvalidDataException("The scene file is empty.");
+        var scene = new Scene(root["name"]?.GetValue<string>() ?? "Untitled") { Path = path };
+        if (root["entities"] is JsonArray entities) DeserializeEntities(scene, entities, null, newIds: false);
+        return scene;
+    }
+
+    public static void Save(Scene scene, string assetPath)
+    {
+        var full = Assets.Path(assetPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, ToJson(scene));
+        scene.Path = assetPath;
+    }
+
+    public static Scene Load(string assetPath) => FromJson(File.ReadAllText(Assets.Path(assetPath)), assetPath);
+
+    // ---------------------------------------------------------------- entities
+
+    /// <summary>Serializes the given entities and all of their descendants, parents first.</summary>
+    public static JsonArray SerializeEntities(IEnumerable<Entity> roots)
+    {
+        var list = new JsonArray();
+        foreach (var root in roots.ToArray())
+        foreach (var e in root.SelfAndDescendants())
+        {
+            var components = new JsonArray();
+            foreach (var c in e.Components) components.Add(SerializeComponent(c));
+            var node = new JsonObject
+            {
+                ["id"] = e.Id.ToString("N"),
+                ["name"] = e.Name,
+            };
+            // Roots of the copied set are written without parent so they can be pasted anywhere.
+            if (e.Parent is not null && e != root) node["parent"] = e.Parent.Id.ToString("N");
+            if (!e.Active) node["active"] = false;
+            node["components"] = components;
+            list.Add(node);
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Creates entities from <paramref name="data"/>. Entities without a parent in the data go under <paramref name="parent"/>.
+    /// With <paramref name="newIds"/>, ids are regenerated and references between the new entities are remapped.
+    /// Returns the top-level entities that were created.
+    /// </summary>
+    public static List<Entity> DeserializeEntities(Scene scene, JsonArray data, Entity? parent, bool newIds)
+    {
+        var idMap = new Dictionary<Guid, Guid>();
+        var created = new List<Entity>();
+        var tops = new List<Entity>();
+        var references = new List<(Component Component, ComponentMember Member, Guid Id)>();
+
+        foreach (var node in data.OfType<JsonObject>())
+        {
+            var oldId = ParseGuid(node["id"]) ?? Guid.NewGuid();
+            var id = newIds || scene.FindById(oldId) is not null ? Guid.NewGuid() : oldId;
+            idMap[oldId] = id;
+
+            Entity? owner = parent;
+            if (ParseGuid(node["parent"]) is { } parentId)
+                owner = idMap.TryGetValue(parentId, out var mapped) ? scene.FindById(mapped) : scene.FindById(parentId) ?? parent;
+
+            var entity = scene.CreateEntity(id, node["name"]?.GetValue<string>() ?? "Entity", owner);
+            entity.Active = node["active"]?.GetValue<bool>() ?? true;
+            created.Add(entity);
+            if (owner == parent) tops.Add(entity);
+
+            if (node["components"] is not JsonArray components) continue;
+            foreach (var cNode in components.OfType<JsonObject>())
+            {
+                var typeName = cNode["type"]?.GetValue<string>() ?? "";
+                var values = cNode["data"] as JsonObject ?? [];
+                var type = ComponentTypes.Find(typeName);
+                Component component;
+                if (type == typeof(Transform)) component = entity.Transform;
+                else if (type is null)
+                {
+                    component = new MissingComponent { TypeName = typeName, Data = (JsonObject)values.DeepClone() };
+                    entity.AttachComponent(component, awake: false);
+                    Log.Warn($"Scene '{scene.Name}': component type '{typeName}' on '{entity.Name}' was not found; its data is kept.");
+                    continue;
+                }
+                else
+                {
+                    component = (Component)Activator.CreateInstance(type)!;
+                    entity.AttachComponent(component, awake: false);
+                }
+                ReadValues(component, values, references);
+            }
+        }
+
+        foreach (var (component, member, refId) in references)
+        {
+            var target = idMap.TryGetValue(refId, out var mapped) ? scene.FindById(mapped) : scene.FindById(refId);
+            member.SetValue(component, target);
+        }
+
+        scene.AwakeAll(created);
+        return tops;
+    }
+
+    // ---------------------------------------------------------------- components
+
+    static JsonObject SerializeComponent(Component c)
+    {
+        if (c is MissingComponent missing)
+            return new JsonObject { ["type"] = missing.TypeName, ["data"] = missing.Data.DeepClone() };
+
+        var data = new JsonObject();
+        foreach (var m in Members.Of(c.GetType()))
+            data[m.Name] = WriteValue(m.GetValue(c));
+        return new JsonObject { ["type"] = c.GetType().FullName, ["data"] = data };
+    }
+
+    static void ReadValues(Component component, JsonObject values, List<(Component, ComponentMember, Guid)> references)
+    {
+        foreach (var m in Members.Of(component.GetType()))
+        {
+            if (!values.TryGetPropertyValue(m.Name, out var node)) continue;
+            try
+            {
+                if (m.Type == typeof(Entity))
+                {
+                    if (ParseGuid(node) is { } id) references.Add((component, m, id));
+                    continue;
+                }
+                m.SetValue(component, ReadValue(node, m.Type));
+            }
+            catch (Exception e) when (e is FormatException or InvalidOperationException or ArgumentException or JsonException)
+            {
+                Log.Warn($"Could not read {component.GetType().Name}.{m.Name} on '{component.Entity.Name}': {e.Message}");
+            }
+        }
+    }
+
+    internal static JsonNode? WriteValue(object? value) => value switch
+    {
+        null => null,
+        bool b => b,
+        int i => i,
+        float f => f,
+        double d => d,
+        string s => s,
+        Enum e => e.ToString(),
+        Vector2 v => new JsonArray(v.X, v.Y),
+        Vector3 v => new JsonArray(v.X, v.Y, v.Z),
+        Vector4 v => new JsonArray(v.X, v.Y, v.Z, v.W),
+        Color c => new JsonArray(c.R, c.G, c.B, c.A),
+        Entity e => e.Id.ToString("N"),
+        _ => throw new NotSupportedException($"Cannot save values of type {value.GetType().Name}."),
+    };
+
+    internal static object? ReadValue(JsonNode? node, Type type)
+    {
+        if (node is null) return type.IsValueType ? Activator.CreateInstance(type) : null;
+        if (type == typeof(bool)) return node.GetValue<bool>();
+        if (type == typeof(int)) return (int)Math.Round(Number(node));
+        if (type == typeof(float)) return (float)Number(node);
+        if (type == typeof(double)) return Number(node);
+        if (type == typeof(string)) return node.GetValue<string>();
+        if (type.IsEnum) return Enum.Parse(type, node.GetValue<string>(), ignoreCase: true);
+        var a = node.AsArray().Select(n => (float)Number(n)).ToArray();
+        float At(int i) => i < a.Length ? a[i] : 0f;
+        if (type == typeof(Vector2)) return new Vector2(At(0), At(1));
+        if (type == typeof(Vector3)) return new Vector3(At(0), At(1), At(2));
+        if (type == typeof(Vector4)) return new Vector4(At(0), At(1), At(2), At(3));
+        if (type == typeof(Color)) return new Color(At(0), At(1), At(2), a.Length > 3 ? a[3] : 1f);
+        throw new NotSupportedException($"Cannot read values of type {type.Name}.");
+    }
+
+    /// <summary>A number from parsed JSON text or from an in-memory node (which may hold a float or int).</summary>
+    static double Number(JsonNode? node)
+    {
+        if (node is not JsonValue v) return 0;
+        if (v.TryGetValue<double>(out var d)) return d;
+        if (v.TryGetValue<float>(out var f)) return f;
+        if (v.TryGetValue<int>(out var i)) return i;
+        if (v.TryGetValue<long>(out var l)) return l;
+        throw new FormatException($"Expected a number, found {v.ToJsonString()}.");
+    }
+
+    static Guid? ParseGuid(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<string>(out var s) && Guid.TryParse(s, CultureInfo.InvariantCulture, out var g) ? g : null;
+}

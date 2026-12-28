@@ -1,8 +1,10 @@
 using System.Numerics;
 using Ephir.Editor.ImGuiBackend;
 using Ephir.Editor.Panels;
+using Ephir.Editor.SceneEditing;
 using Ephir.Editor.Ui;
 using Ephir.Graphics;
+using Ephir.Scenes;
 using ImGuiNET;
 
 namespace Ephir.Editor;
@@ -24,7 +26,6 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         (Page.Viewport, Icon.Monitor, "Viewport"), (Page.Assets, Icon.Folder, "Assets"),
         (Page.Console, Icon.Terminal, "Console"), (Page.Stats, Icon.Chart, "Stats"),
     ];
-    static readonly string[] RailTabs = ["Game", "Inspector", "Stats"];
 
     EphirGame _game = null!;
     EditorSettings _settings = null!;
@@ -35,6 +36,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
     ConsolePanel _console = null!;
     StatsPanel _stats = null!;
     SettingsDialog _settingsDialog = null!;
+    SceneEditor? _scene;
     Action<string[]> _onDrop = null!;
 
     RenderTarget? _viewportTarget;
@@ -78,9 +80,27 @@ public sealed unsafe class EditorOverlay : IGameOverlay
             GoTo(Page.Assets);
         };
         game.Window.FilesDropped += _onDrop;
+
+        if (game is SceneGame sceneGame)
+        {
+            _scene = new SceneEditor(sceneGame, _settings, _toasts);
+            _paused = false; // scene games start in edit mode; Play decides
+            _scene.SelectionChanged += () =>
+            {
+                if (_scene.Selected is not null) _settings.SidePanelTab = 0;
+            };
+            _assets.OpenHandler = path =>
+            {
+                if (!_scene.OpenSceneAsset(path)) return false;
+                GoTo(Page.Viewport);
+                return true;
+            };
+        }
         Log.Logged += OnLogged;
 
-        Log.Info("Editor ready. F1 hides/shows the editor; click the game to control it.");
+        Log.Info(_scene is null
+            ? "Editor ready. F1 hides/shows the editor; click the game to control it."
+            : "Editor ready. Press Play (Ctrl+P) to run the scene; edit it in the Hierarchy and Inspector.");
     }
 
     float ScaleSetting => EditorSettings.UiScales[Math.Clamp(_settings.UiScale, 0, EditorSettings.UiScales.Length - 1)];
@@ -124,14 +144,16 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         {
             // The game sees the mouse only over its image, and the keyboard only after it was clicked.
             bool modal = _settingsDialog.IsOpen;
-            input.BlockMouse = !_viewportHovered || modal;
-            input.BlockKeyboard = !_gameHasInput || modal || ImGui.GetIO().WantTextInput;
+            bool gameView = _scene is null || _scene.GameGetsInput;
+            input.BlockMouse = !gameView || !_viewportHovered || modal;
+            input.BlockKeyboard = !gameView || !_gameHasInput || modal || ImGui.GetIO().WantTextInput;
             _game.Viewport = new GameViewport(_viewportPos, _viewportSize);
         }
         else
         {
             input.BlockMouse = input.BlockKeyboard = false;
         }
+        _scene?.PrepareFrame(_visible && _page == Page.Viewport, time.DeltaTime);
     }
 
     public bool ShouldUpdateGame()
@@ -224,26 +246,68 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         DrawSidebar(display.Y);
         DrawCanvas(display);
         _settingsDialog.Draw(_game, _assets.Root);
+        _scene?.DrawDialogs();
 
         // A click anywhere outside the game image gives the keyboard back to the editor.
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !_viewportHovered) _gameHasInput = false;
         ImGui.End();
 
         _toasts.Draw(display - new Vector2(Theme.S(20), Theme.S(20)));
+        _scene?.EndFrame();
     }
 
     void HandleShortcuts()
     {
         var io = ImGui.GetIO();
-        if (io.WantTextInput || _settingsDialog.IsOpen || !io.KeyCtrl) return;
+        if (io.WantTextInput || _settingsDialog.IsOpen || ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId)) return;
+        if (_scene is { } se && !(se.GameGetsInput && _gameHasInput)) HandleSceneShortcuts(se, io);
+        if (!io.KeyCtrl) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Comma, false)) _settingsDialog.Open();
         if (ImGui.IsKeyPressed(ImGuiKey.P, false))
         {
-            if (io.KeyShift) { _paused = true; _stepRequested = true; }
+            if (_scene is { } s2)
+            {
+                // Scene games: Ctrl+P enters/leaves play mode, Ctrl+Shift+P pauses.
+                if (io.KeyShift) { if (s2.IsPlaying) _paused = !_paused; }
+                else TogglePlay(s2);
+            }
+            else if (io.KeyShift) { _paused = true; _stepRequested = true; }
             else _paused = !_paused;
         }
         for (int i = 0; i < Pages.Length; i++)
             if (ImGui.IsKeyPressed(ImGuiKey._1 + i, false)) GoTo(Pages[i].Page);
+    }
+
+    void HandleSceneShortcuts(SceneEditor se, ImGuiIOPtr io)
+    {
+        if (io.KeyCtrl)
+        {
+            if (ImGui.IsKeyPressed(ImGuiKey.S, false)) se.Save();
+            if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) { if (io.KeyShift) se.Redo(); else se.Undo(); }
+            if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) se.Redo();
+            if (ImGui.IsKeyPressed(ImGuiKey.D, false) && _page == Page.Viewport && se.Selected is { } d) se.Duplicate(d);
+            return;
+        }
+        if (_page != Page.Viewport || se.Selected is not { } e) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.Delete(e);
+        if (ImGui.IsKeyPressed(ImGuiKey.F, false)) se.Frame(e);
+    }
+
+    void TogglePlay(SceneEditor se)
+    {
+        if (se.IsPlaying)
+        {
+            se.Stop();
+            _paused = false;
+            _gameHasInput = false;
+        }
+        else
+        {
+            se.Play();
+            _paused = _settings.StartPaused;
+            _gameHasInput = true;
+            GoTo(Page.Viewport);
+        }
     }
 
     void DrawTopBar(float width)
@@ -278,11 +342,32 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
         if (W.IconButton("##settings", Icon.Gear, "Settings (Ctrl+,)")) _settingsDialog.Open();
 
-        var playLabel = _paused ? "Play" : "Pause";
-        right -= PillWidth(playLabel, icon: true) + Theme.S(10);
-        ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
-        if (W.Pill("##play", playLabel, _paused ? Icon.Play : Icon.Pause, primary: true, height: Theme.S(28))) _paused = !_paused;
-        if (ImGui.IsItemHovered()) W.Tooltip("Ctrl+P");
+        if (_scene is { } se)
+        {
+            // Scene games: Play enters play mode; while playing, Stop restores the scene and a separate button pauses.
+            var label = se.IsPlaying ? "Stop" : "Play";
+            right -= PillWidth(label, icon: true) + Theme.S(10);
+            ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
+            if (W.Pill("##play", label, se.IsPlaying ? Icon.Stop : Icon.Play, primary: true, height: Theme.S(28),
+                    fill: se.IsPlaying ? Theme.Mix(Theme.Danger, Theme.Chrome, 0.15f) : null))
+                TogglePlay(se);
+            if (ImGui.IsItemHovered()) W.Tooltip(se.IsPlaying ? "Stop and restore the scene (Ctrl+P)" : "Play the scene (Ctrl+P)");
+            if (se.IsPlaying)
+            {
+                right -= Theme.S(28) + Theme.S(6);
+                ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
+                if (W.IconButton("##pause", _paused ? Icon.Play : Icon.Pause, _paused ? "Resume (Ctrl+Shift+P)" : "Pause (Ctrl+Shift+P)", active: _paused))
+                    _paused = !_paused;
+            }
+        }
+        else
+        {
+            var playLabel = _paused ? "Play" : "Pause";
+            right -= PillWidth(playLabel, icon: true) + Theme.S(10);
+            ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
+            if (W.Pill("##play", playLabel, _paused ? Icon.Play : Icon.Pause, primary: true, height: Theme.S(28))) _paused = !_paused;
+            if (ImGui.IsItemHovered()) W.Tooltip("Ctrl+P");
+        }
 
         if (_paused)
         {
@@ -407,7 +492,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, pad);
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Theme.S(12));
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Canvas);
-        ImGui.PushStyleColor(ImGuiCol.Border, Theme.BorderSubtle);
+        ImGui.PushStyleColor(ImGuiCol.Border, _scene is { IsPlaying: true } ? Theme.Accent with { W = 0.55f } : Theme.BorderSubtle);
         ImGui.BeginChild("##canvas", size, ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding,
             viewport ? ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None);
         ImGui.PopStyleColor(2);
@@ -433,33 +518,58 @@ public sealed unsafe class EditorOverlay : IGameOverlay
 
     void DrawViewportPage()
     {
-        bool rail = _settings.ShowSidePanel && ImGui.GetContentRegionAvail().X > Theme.S(700);
-        float railWidth = rail ? Theme.S(340) : 0;
-        float gap = rail ? Theme.S(14) : 0;
+        _scene?.DrawToolbar();
+        if (_scene is not null) W.Spacing(4);
 
-        // The game image. An invisible button owns the area so clicks and drags go to the game.
+        float total = ImGui.GetContentRegionAvail().X;
+        bool rail = _settings.ShowSidePanel && total > Theme.S(700);
+        bool hierarchy = _scene is not null && _settings.ShowHierarchy && total > Theme.S(900);
+        float railWidth = rail ? Theme.S(330) : 0;
+        float treeWidth = hierarchy ? Theme.S(250) : 0;
+        float gap = Theme.S(12);
+        float height = ImGui.GetContentRegionAvail().Y;
+
+        if (hierarchy)
+        {
+            BeginPanel("##hierarchy", new Vector2(treeWidth, height));
+            _scene!.DrawHierarchy();
+            EndPanel();
+            ImGui.SameLine(0, gap);
+        }
+
+        // The game image. An invisible button owns the area so clicks and drags go to the game (or the scene editor).
         var pos = ImGui.GetCursorScreenPos();
-        var avail = Vector2.Max(ImGui.GetContentRegionAvail() - new Vector2(railWidth + gap, 0), Vector2.One);
+        var avail = Vector2.Max(new Vector2(total - railWidth - treeWidth - (rail ? gap : 0) - (hierarchy ? gap : 0), height), Vector2.One);
         ImGui.InvisibleButton("##game", avail,
             ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         _viewportHovered = ImGui.IsItemHovered();
-        if (ImGui.IsItemActivated()) _gameHasInput = true;
+        if (ImGui.IsItemActivated() && (_scene is null || _scene.GameGetsInput)) _gameHasInput = true;
         _viewportPos = pos;
         _viewportSize = avail;
+        var after = ImGui.GetCursorScreenPos();
+        _scene?.HandleViewportInput(pos, avail, _viewportHovered);
+        ImGui.SetCursorScreenPos(after);
 
         var dl = ImGui.GetWindowDrawList();
         float r = Theme.S(10);
         if (_viewportTarget is not null)
             dl.AddImageRounded(_viewportTextureId, pos, pos + avail, Vector2.Zero, Vector2.One, 0xFFFFFFFF, r);
-        bool outline = _gameHasInput && _settings.ShowInputOutline;
+        bool gameInput = _gameHasInput && (_scene is null || _scene.GameGetsInput);
+        bool outline = gameInput && _settings.ShowInputOutline;
         dl.AddRect(pos, pos + avail, Theme.U32(outline ? Theme.Accent : Theme.Border), r, ImDrawFlags.None, outline ? 1.5f : 1f);
 
         // Overlays: resolution and input hint at the bottom-left, paused badge at the top-right.
         ImGui.PushFont(Theme.Small);
         var res = _viewportTarget is null ? "" : $"{_viewportTarget.Width} × {_viewportTarget.Height}";
-        var hint = _gameHasInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
+        string hint;
+        if (_scene is { } se && !se.GameGetsInput)
+            hint = se.SceneView
+                ? $"{res}  ·  Scene view  ·  click to select, drag selected to move, right-drag pan, wheel zoom"
+                : $"{res}  ·  Game view  ·  {(se.IsPlaying ? "switch to Game to play" : "press Play to run")}";
+        else hint = gameInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
         OverlayChip(dl, pos + new Vector2(Theme.S(12), avail.Y - Theme.S(12)), hint, Theme.TextSecondary, anchorBottom: true);
-        if (_paused && _settings.ShowPausedBadge)
+        bool showPaused = _paused && (_scene is null || _scene.IsPlaying);
+        if (showPaused && _settings.ShowPausedBadge)
         {
             var ts = ImGui.CalcTextSize("Paused");
             OverlayChip(dl, pos + new Vector2(avail.X - ts.X - Theme.S(40), Theme.S(12)), "Paused", Theme.Warning, anchorBottom: false, dot: true);
@@ -468,49 +578,59 @@ public sealed unsafe class EditorOverlay : IGameOverlay
 
         if (!rail) return;
         ImGui.SameLine(0, gap);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
-        ImGui.PushStyleColor(ImGuiCol.Border, Theme.Border);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.D(14), Theme.D(14)));
-        ImGui.BeginChild("##rail", new Vector2(railWidth, avail.Y), ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding,
-            ImGuiWindowFlags.NoScrollbar);
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor(2);
-
-        int tab = Math.Clamp(_settings.SidePanelTab, 0, RailTabs.Length - 1);
-        if (W.Segmented("##railtabs", RailTabs, ref tab))
+        BeginPanel("##rail", new Vector2(railWidth, height));
+        var tabs = RailTabs();
+        int tab = Math.Clamp(_settings.SidePanelTab, 0, tabs.Length - 1);
+        if (W.Segmented("##railtabs", tabs.Select(t => t.Name).ToArray(), ref tab))
         {
             _settings.SidePanelTab = tab;
             _settings.Save();
         }
         W.Spacing(10);
         ImGui.BeginChild("##railbody", Vector2.Zero);
-        switch (tab)
-        {
-            case 0:
-                if (_game is IEditorPanel panel)
-                {
-                    ImGui.PushFont(Theme.Regular);
-                    ImGui.PushItemWidth(-Theme.S(110));
-                    panel.DrawEditorPanel();
-                    ImGui.PopItemWidth();
-                    ImGui.PopFont();
-                }
-                else
-                {
-                    W.Text("No game settings", Theme.Text, Theme.Medium);
-                    W.Wrapped("Implement IEditorPanel on your game to show its controls here.", Theme.TextMuted, ImGui.GetContentRegionAvail().X);
-                }
-                break;
-            case 1:
-                _assets.DrawInspector(showClose: false);
-                break;
-            case 2:
-                _stats.DrawCompact(_game, _viewportSize * ImGui.GetIO().DisplayFramebufferScale);
-                break;
-        }
+        tabs[tab].Draw();
         ImGui.EndChild();
-        ImGui.EndChild();
+        EndPanel();
     }
+
+    (string Name, Action Draw)[] RailTabs()
+    {
+        var game = ("Game", (Action)DrawGamePanel);
+        var asset = (_scene is null ? "Inspector" : "Asset", (Action)(() => _assets.DrawInspector(showClose: false)));
+        var stats = ("Stats", (Action)(() => _stats.DrawCompact(_game, _viewportSize * ImGui.GetIO().DisplayFramebufferScale)));
+        if (_scene is null) return [game, asset, stats];
+        var inspector = ("Inspector", (Action)_scene.DrawInspector);
+        return _game is IEditorPanel ? [inspector, asset, stats, game] : [inspector, asset, stats];
+    }
+
+    void DrawGamePanel()
+    {
+        if (_game is IEditorPanel panel)
+        {
+            ImGui.PushFont(Theme.Regular);
+            ImGui.PushItemWidth(-Theme.S(110));
+            panel.DrawEditorPanel();
+            ImGui.PopItemWidth();
+            ImGui.PopFont();
+        }
+        else
+        {
+            W.Text("No game settings", Theme.Text, Theme.Medium);
+            W.Wrapped("Implement IEditorPanel on your game to show its controls here.", Theme.TextMuted, ImGui.GetContentRegionAvail().X);
+        }
+    }
+
+    static void BeginPanel(string id, Vector2 size)
+    {
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.Border, Theme.Border);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.D(12), Theme.D(12)));
+        ImGui.BeginChild(id, size, ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding, ImGuiWindowFlags.NoScrollbar);
+        ImGui.PopStyleVar();
+        ImGui.PopStyleColor(2);
+    }
+
+    static void EndPanel() => ImGui.EndChild();
 
     static void OverlayChip(ImDrawListPtr dl, Vector2 at, string text, Vector4 color, bool anchorBottom, bool dot = false)
     {
@@ -529,6 +649,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         Log.Logged -= OnLogged;
         _game.Window.FilesDropped -= _onDrop;
         _game.Input.BlockMouse = _game.Input.BlockKeyboard = false;
+        _scene?.Dispose();
         _assets.Dispose();
         _console.Dispose();
         _input.Dispose();

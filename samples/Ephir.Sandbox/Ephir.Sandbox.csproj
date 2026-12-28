@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ephir\Ephir.csproj" />
+    <ProjectReference Include="..\..\src\Ephir.Scenes\Ephir.Scenes.csproj" />
     <ProjectReference Include="..\..\src\Ephir.Editor\Ephir.Editor.csproj" />
   </ItemGroup>
   <!-- Assets are copied next to the exe; in development Ephir reads them from the

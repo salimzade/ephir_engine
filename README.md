@@ -13,28 +13,48 @@ Ephir editor. Add `--no-editor` to run the bare game.
 
 ### Editor
 
-The editor is a dark sidebar app around the running game.
+The editor is a dark sidebar app around the running game. For scene games (`SceneGame`) it is a level editor:
 
-| Page | What it does |
+| Area | What it does |
 |---|---|
-| Viewport | The running game. Click it to give the game keyboard and mouse. The side panel shows Game (settings from `IEditorPanel`), Inspector or Stats |
-| Assets | List or grid view of `Assets/` grouped by type, with search and breadcrumbs. Drag files onto the window to import. Use ⋯ or right-click to rename, move to trash or open |
-| Console | Engine log with level filter and search |
-| Stats | Frame rate, frame-time graph, renderer and memory cards |
+| Hierarchy | The scene's entities as a tree. Drag to re-parent, right-click for create, duplicate, move and delete; **+** creates entities |
+| Viewport | **Scene** view has its own camera (wheel zoom, right-drag pan, Q/E turn, Alt-drag orbit, grid). **Game** view shows the main camera. Click to select; drag the selected entity to move it (Ctrl snaps) |
+| Inspector | The selected entity's components, generated from their public fields: numbers, vectors, colors, enums, asset pickers and entity references (drag from the hierarchy). **Add component** lists every component class |
+| Play / Stop | Play runs the scene (`Start`, `Update`); Stop restores it exactly as before, so play-mode changes are temporary |
+| Assets | List or grid view of `Assets/` grouped by type. Double-click a `.scene` to open it. Drag files onto the window to import |
+| Console · Stats | Engine log with filters; frame rate, renderer and memory |
 
-The top bar has Play / Pause, Step (while paused), FPS and Settings. The sidebar has the pages and the asset folder tree,
-and the ▯ button collapses it. Settings (Ctrl+,) covers layout density, accent color, UI scale, viewport overlays,
-notifications, shortcuts and asset browser defaults. They are saved to `~/.config/ephir/editor.json`.
-Warnings, errors and asset changes show as notifications in the corner.
+Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl+,) are saved to `~/.config/ephir/editor.json`.
 
 | Shortcut | Action |
 |---|---|
-| F1 | Hide / show the editor |
-| Ctrl+P · Ctrl+Shift+P | Play / pause · step one frame |
-| Ctrl+1–4 | Viewport · Assets · Console · Stats |
-| Ctrl+, | Settings |
+| Ctrl+P · Ctrl+Shift+P | Play / stop · pause |
+| Ctrl+S · Ctrl+Z · Ctrl+Y | Save scene · undo · redo |
+| Ctrl+D · Del · F | Duplicate · delete · frame selected |
+| F1 · Ctrl+, · Ctrl+1–4 | Hide editor · settings · switch page |
 
-To use the editor with your own game: `game.Overlay = new EditorOverlay();` before `game.Run()`.
+### Scenes and components
+
+A game is a set of scenes (`Assets/Scenes/*.scene`, readable JSON). A scene is a tree of entities; each entity
+has a `Transform` and components. Write behavior as components; public fields are saved and editable:
+
+```csharp
+public sealed class Spinner : Component
+{
+    [Range(0, 360)] public float DegreesPerSecond = 90;
+    public Entity? LookAt;   // drag an entity here in the inspector
+
+    protected override void Update(GameTime time) =>
+        Transform.LocalEulerAngles += new Vector3(0, DegreesPerSecond * time.DeltaTime, 0);
+}
+```
+
+Built in: `SpriteRenderer`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
+(sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
+(`samples/Ephir.Sandbox/Town.cs`) is made of `TileGround`, `BlockStack`, `HeroController`, `CameraController`
+and `BlockBuilder` components.
+
+Play mode in the sandbox:
 
 | Input | Action |
 |---|---|
@@ -43,7 +63,7 @@ To use the editor with your own game: `game.Overlay = new EditorOverlay();` befo
 | Mouse wheel | Zoom |
 | Tab | Cycle camera: isometric 2:1, true isometric, perspective |
 | Left / right click | Raise / lower a block on the tile under the cursor |
-| Esc | Quit |
+| Esc | Quit (without the editor) |
 
 Edit `samples/Ephir.Sandbox/Assets/Shaders/blocks.wgsl` while it runs: the shader reloads on save,
 and a broken shader logs its error while the previous version keeps running.
@@ -58,12 +78,13 @@ dotnet test
 
 | Project | Purpose |
 |---|---|
-| `Ephir.Core` | Time, colors, rays, logging, asset paths, file watching |
+| `Ephir.Core` | Time, colors, rays, logging, asset paths, file watching, PNG writing |
 | `Ephir.Platform` | Window and input (Silk.NET / GLFW) |
 | `Ephir.Graphics` | WebGPU device, frames, passes, shaders, pipelines, buffers, textures, cameras |
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
-| `Ephir.Editor` | Dear ImGui editor: docking panels, viewport, asset browser, console, stats |
+| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame` |
+| `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `tests/Ephir.Tests` | Unit tests |
 
@@ -94,8 +115,8 @@ Mouse picking: `camera.ScreenPointToRay(mouse, width, height).IntersectPlaneY(0)
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ECS and scenes
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo~~ — next: C# script hot reload, move/rotate gizmos, prefabs
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing
-7. ~~ImGui editor (first version: viewport, assets, inspector, console, stats)~~ — scene/entity panels follow phase 3
+7. ~~ImGui editor: viewport, assets, console, stats, scene editing~~
