@@ -1,0 +1,182 @@
+using Ephir.Platform;
+using Silk.NET.Core.Native;
+using Silk.NET.WebGPU;
+
+namespace Ephir.Graphics;
+
+/// <summary>
+/// Owns the WebGPU instance, adapter, device, queue and the window surface.
+/// WebGPU (wgpu-native) runs on Vulkan, Metal or Direct3D 12 depending on the OS.
+/// </summary>
+public sealed unsafe class GraphicsDevice : IDisposable
+{
+    public WebGPU Api { get; }
+
+    internal Instance* Instance { get; }
+    internal Adapter* Adapter { get; private set; }
+    internal Device* Device { get; private set; }
+    internal Queue* Queue { get; }
+    internal Surface* Surface { get; }
+
+    /// <summary>Pixel format of the window's back buffer (pipelines that draw to the screen must match it).</summary>
+    public TextureFormat SurfaceFormat { get; }
+    public PresentMode PresentMode { get; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
+    public string AdapterName { get; private set; } = "unknown";
+
+    /// <summary>Total GPU validation errors so far. Used to detect failed resource creation.</summary>
+    public int ErrorCount => _errorCount;
+
+    readonly PfnErrorCallback _errorCallback; // kept in a field so the GC never frees it
+    readonly Frame _frame;
+    int _errorCount;
+    bool _surfaceNeedsConfigure;
+
+    public GraphicsDevice(EphirWindow window)
+    {
+        Api = WebGPU.GetApi();
+
+        var instanceDesc = new InstanceDescriptor();
+        Instance = Api.CreateInstance(&instanceDesc);
+        if (Instance is null) throw new InvalidOperationException("WebGPU: failed to create instance.");
+
+        Surface = WebGPUSurface.CreateWebGPUSurface(window.NativeSource, Api, Instance);
+        if (Surface is null) throw new InvalidOperationException("WebGPU: failed to create window surface.");
+
+        RequestAdapter();
+        RequestDevice();
+
+        _errorCallback = new PfnErrorCallback(OnUncapturedError);
+        Api.DeviceSetUncapturedErrorCallback(Device, _errorCallback, null);
+        Queue = Api.DeviceGetQueue(Device);
+
+        SurfaceCapabilities caps = default;
+        Api.SurfaceGetCapabilities(Surface, Adapter, &caps);
+        SurfaceFormat = PickFormat(caps);
+        PresentMode = PickPresentMode(caps, window.Settings.VSync);
+
+        var (w, h) = window.FramebufferSize;
+        Configure(w, h);
+        window.Resized += (nw, nh) => Configure(nw, nh);
+
+        _frame = new Frame(this);
+        Log.Info($"Graphics: {AdapterName}, format {SurfaceFormat}, present {PresentMode}");
+    }
+
+    void RequestAdapter()
+    {
+        var options = new RequestAdapterOptions
+        {
+            CompatibleSurface = Surface,
+            PowerPreference = PowerPreference.HighPerformance,
+        };
+        nint result = 0;
+        string? error = null;
+        var callback = new PfnRequestAdapterCallback((status, adapter, message, _) =>
+        {
+            if (status == RequestAdapterStatus.Success) result = (nint)adapter;
+            else error = $"{status}: {SilkMarshal.PtrToString((nint)message)}";
+        });
+        // wgpu-native resolves this request synchronously.
+        Api.InstanceRequestAdapter(Instance, &options, callback, null);
+        if (result == 0) throw new InvalidOperationException($"WebGPU: no suitable GPU adapter ({error}).");
+        Adapter = (Adapter*)result;
+
+        AdapterProperties props = default;
+        Api.AdapterGetProperties(Adapter, &props);
+        AdapterName = $"{SilkMarshal.PtrToString((nint)props.Name)} ({props.BackendType})";
+    }
+
+    void RequestDevice()
+    {
+        var label = SilkMarshal.StringToPtr("Ephir Device");
+        var desc = new DeviceDescriptor { Label = (byte*)label };
+        nint result = 0;
+        string? error = null;
+        var callback = new PfnRequestDeviceCallback((status, device, message, _) =>
+        {
+            if (status == RequestDeviceStatus.Success) result = (nint)device;
+            else error = $"{status}: {SilkMarshal.PtrToString((nint)message)}";
+        });
+        Api.AdapterRequestDevice(Adapter, &desc, callback, null);
+        SilkMarshal.Free(label);
+        if (result == 0) throw new InvalidOperationException($"WebGPU: failed to create device ({error}).");
+        Device = (Device*)result;
+    }
+
+    void OnUncapturedError(ErrorType type, byte* message, void* userData)
+    {
+        Interlocked.Increment(ref _errorCount);
+        Log.Error($"GPU {type}: {SilkMarshal.PtrToString((nint)message)}");
+    }
+
+    static TextureFormat PickFormat(SurfaceCapabilities caps)
+    {
+        // Prefer an sRGB format so colors written by shaders are gamma-correct.
+        for (nuint i = 0; i < caps.FormatCount; i++)
+        {
+            var f = caps.Formats[i];
+            if (f is TextureFormat.Bgra8UnormSrgb or TextureFormat.Rgba8UnormSrgb) return f;
+        }
+        return caps.FormatCount > 0 ? caps.Formats[0] : TextureFormat.Bgra8UnormSrgb;
+    }
+
+    static PresentMode PickPresentMode(SurfaceCapabilities caps, bool vsync)
+    {
+        if (vsync) return PresentMode.Fifo; // always supported
+        for (nuint i = 0; i < caps.PresentModeCount; i++)
+            if (caps.PresentModes[i] is PresentMode.Mailbox) return PresentMode.Mailbox;
+        for (nuint i = 0; i < caps.PresentModeCount; i++)
+            if (caps.PresentModes[i] is PresentMode.Immediate) return PresentMode.Immediate;
+        return PresentMode.Fifo;
+    }
+
+    /// <summary>(Re)configures the swap chain. Ignored while the window is minimized.</summary>
+    public void Configure(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return;
+        Width = width;
+        Height = height;
+        var config = new SurfaceConfiguration
+        {
+            Device = Device,
+            Format = SurfaceFormat,
+            Usage = TextureUsage.RenderAttachment,
+            AlphaMode = CompositeAlphaMode.Auto,
+            Width = (uint)width,
+            Height = (uint)height,
+            PresentMode = PresentMode,
+        };
+        Api.SurfaceConfigure(Surface, &config);
+        _surfaceNeedsConfigure = false;
+    }
+
+    /// <summary>
+    /// Acquires the next back buffer and starts recording commands.
+    /// Returns false when there is nothing to draw to (minimized, or the surface was just recreated).
+    /// </summary>
+    public bool TryBeginFrame(out Frame frame)
+    {
+        frame = _frame;
+        if (Width == 0 || Height == 0) return false;
+        if (_surfaceNeedsConfigure) Configure(Width, Height);
+        return _frame.Begin();
+    }
+
+    /// <summary>Submits the recorded commands and shows the frame.</summary>
+    public void EndFrame() => _frame.End();
+
+    internal void RequestReconfigure() => _surfaceNeedsConfigure = true;
+
+    public void Dispose()
+    {
+        if (Queue is not null) Api.QueueRelease(Queue);
+        if (Device is not null) Api.DeviceRelease(Device);
+        if (Adapter is not null) Api.AdapterRelease(Adapter);
+        if (Surface is not null) Api.SurfaceRelease(Surface);
+        if (Instance is not null) Api.InstanceRelease(Instance);
+        Api.Dispose();
+    }
+}

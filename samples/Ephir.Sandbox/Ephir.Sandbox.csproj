@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ephir\Ephir.csproj" />
+  </ItemGroup>
+  <!-- Assets are copied next to the exe; in development Ephir reads them from the
+       project folder instead, so edited shaders hot-reload without a rebuild. -->
+  <ItemGroup>
+    <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="EphirAssetRoot" Value="$(MSBuildProjectDirectory)/Assets" />
+  </ItemGroup>
+</Project>

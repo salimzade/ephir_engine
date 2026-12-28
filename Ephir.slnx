@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Ephir.Sandbox/Ephir.Sandbox.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Ephir.Core/Ephir.Core.csproj" />
+    <Project Path="src/Ephir.Graphics/Ephir.Graphics.csproj" />
+    <Project Path="src/Ephir.Platform/Ephir.Platform.csproj" />
+    <Project Path="src/Ephir/Ephir.csproj" />
+  </Folder>
+</Solution>

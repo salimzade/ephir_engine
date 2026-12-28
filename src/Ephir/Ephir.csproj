@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir.Core\Ephir.Core.csproj" />
+    <ProjectReference Include="..\Ephir.Platform\Ephir.Platform.csproj" />
+    <ProjectReference Include="..\Ephir.Graphics\Ephir.Graphics.csproj" />
+  </ItemGroup>
+</Project>
