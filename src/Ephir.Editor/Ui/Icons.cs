@@ -7,7 +7,7 @@ public enum Icon
 {
     Plus, Gear, Play, Pause, Step, Grid, List, Terminal, Chart, Folder, Image, File, Shader, Search, Close,
     Sidebar, ChevronRight, ChevronDown, Cube, Import, Trash, Pencil, External, Bell, Keyboard, Palette,
-    Layout, Compact, Info, Sliders, Monitor, More, Up, Stop,
+    Layout, Compact, Info, Sliders, Monitor, More, Up, Stop, Move, Rotate, Scale, Magnet, Globe, Pivot,
 }
 
 /// <summary>Line icons drawn with ImGui's draw list, so the editor needs no icon font or image files.</summary>
@@ -178,6 +178,46 @@ static class Icons
                 break;
             case Icon.Stop:
                 dl.AddRectFilled(P(-0.6f, -0.6f), P(0.6f, 0.6f), color, s * 0.12f);
+                break;
+            case Icon.Move:
+                // Four arrows.
+                dl.AddLine(P(-0.8f, 0), P(0.8f, 0), color, t);
+                dl.AddLine(P(0, -0.8f), P(0, 0.8f), color, t);
+                Line(P(-0.55f, -0.25f), P(-0.85f, 0), P(-0.55f, 0.25f));
+                Line(P(0.55f, -0.25f), P(0.85f, 0), P(0.55f, 0.25f));
+                Line(P(-0.25f, -0.55f), P(0, -0.85f), P(0.25f, -0.55f));
+                Line(P(-0.25f, 0.55f), P(0, 0.85f), P(0.25f, 0.55f));
+                break;
+            case Icon.Rotate:
+                dl.PathArcTo(c, s * 0.68f, MathF.PI * 0.15f, MathF.PI * 1.75f, 16);
+                dl.PathStroke(color, ImDrawFlags.None, t);
+                dl.AddTriangleFilled(P(0.95f, -0.62f), P(0.35f, -0.62f), P(0.68f, -0.05f), color);
+                break;
+            case Icon.Scale:
+                dl.AddRect(P(-0.8f, -0.1f), P(0.1f, 0.8f), color, s * 0.1f, ImDrawFlags.None, t);
+                Line(P(-0.8f, -0.45f), P(-0.8f, -0.8f), P(0.8f, -0.8f), P(0.8f, 0.8f), P(0.45f, 0.8f));
+                dl.AddLine(P(-0.1f, 0.1f), P(0.55f, -0.55f), color, t);
+                Line(P(0.15f, -0.55f), P(0.55f, -0.55f), P(0.55f, -0.15f));
+                break;
+            case Icon.Magnet:
+                dl.PathArcTo(P(0, 0.05f), s * 0.6f, 0, MathF.PI, 12);
+                dl.PathStroke(color, ImDrawFlags.None, t * 1.6f);
+                dl.AddLine(P(-0.6f, 0.05f), P(-0.6f, -0.8f), color, t * 1.6f);
+                dl.AddLine(P(0.6f, 0.05f), P(0.6f, -0.8f), color, t * 1.6f);
+                dl.AddLine(P(-0.85f, -0.45f), P(-0.35f, -0.45f), color, t);
+                dl.AddLine(P(0.35f, -0.45f), P(0.85f, -0.45f), color, t);
+                break;
+            case Icon.Globe:
+                dl.AddCircle(c, s * 0.8f, color, 20, t);
+                dl.AddEllipse(c, new Vector2(s * 0.35f, s * 0.8f), color, 0, 16, t);
+                dl.AddLine(P(-0.8f, 0), P(0.8f, 0), color, t);
+                break;
+            case Icon.Pivot:
+                // Local axes: a small tripod.
+                dl.AddLine(P(-0.4f, 0.4f), P(-0.4f, -0.8f), color, t);
+                dl.AddLine(P(-0.4f, 0.4f), P(0.8f, 0.4f), color, t);
+                dl.AddLine(P(-0.4f, 0.4f), P(0.25f, -0.25f), color, t);
+                dl.AddCircleFilled(P(-0.4f, 0.4f), t * 1.2f, color);
                 break;
             case Icon.More:
                 for (int i = -1; i <= 1; i++) dl.AddCircleFilled(P(i * 0.55f, 0), t * 0.9f, color);

@@ -302,8 +302,10 @@ sealed class SettingsDialog
         ShortcutRow("Duplicate selected", "Ctrl", "D");
         ShortcutRow("Delete selected", "Del");
         ShortcutRow("Frame selected in scene view", "F");
-        ShortcutRow("Turn scene camera 90°", "Q", "E");
-        ShortcutRow("Snap while dragging to half tiles", "Ctrl");
+        ShortcutRow("Move · rotate · scale tool", "W", "E", "R");
+        ShortcutRow("Local / world axes", "X");
+        ShortcutRow("Snap while dragging (or free, when snapping is on)", "Ctrl");
+        ShortcutRow("Turn scene camera 90°", "Shift", "Q / E");
         W.EndRows();
     }
 

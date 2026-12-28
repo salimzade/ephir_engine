@@ -288,7 +288,15 @@ public sealed unsafe class EditorOverlay : IGameOverlay
             if (ImGui.IsKeyPressed(ImGuiKey.D, false) && _page == Page.Viewport && se.Selected is { } d) se.Duplicate(d);
             return;
         }
-        if (_page != Page.Viewport || se.Selected is not { } e) return;
+        if (_page != Page.Viewport || se.GizmoDragging) return;
+        if (!io.KeyShift && !io.KeyAlt && se.SceneView)
+        {
+            if (ImGui.IsKeyPressed(ImGuiKey.W, false)) se.SetTool(0);
+            if (ImGui.IsKeyPressed(ImGuiKey.E, false)) se.SetTool(1);
+            if (ImGui.IsKeyPressed(ImGuiKey.R, false)) se.SetTool(2);
+            if (ImGui.IsKeyPressed(ImGuiKey.X, false)) { _settings.GizmoLocal = !_settings.GizmoLocal; _settings.Save(); }
+        }
+        if (se.Selected is not { } e) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.Delete(e);
         if (ImGui.IsKeyPressed(ImGuiKey.F, false)) se.Frame(e);
     }
@@ -554,6 +562,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         float r = Theme.S(10);
         if (_viewportTarget is not null)
             dl.AddImageRounded(_viewportTextureId, pos, pos + avail, Vector2.Zero, Vector2.One, 0xFFFFFFFF, r);
+        _scene?.DrawGizmo(pos, avail);
         bool gameInput = _gameHasInput && (_scene is null || _scene.GameGetsInput);
         bool outline = gameInput && _settings.ShowInputOutline;
         dl.AddRect(pos, pos + avail, Theme.U32(outline ? Theme.Accent : Theme.Border), r, ImDrawFlags.None, outline ? 1.5f : 1f);
@@ -564,7 +573,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         string hint;
         if (_scene is { } se && !se.GameGetsInput)
             hint = se.SceneView
-                ? $"{res}  ·  Scene view  ·  click to select, drag selected to move, right-drag pan, wheel zoom"
+                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · right-drag pan · wheel zoom"
                 : $"{res}  ·  Game view  ·  {(se.IsPlaying ? "switch to Game to play" : "press Play to run")}";
         else hint = gameInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
         OverlayChip(dl, pos + new Vector2(Theme.S(12), avail.Y - Theme.S(12)), hint, Theme.TextSecondary, anchorBottom: true);
