@@ -1,0 +1,139 @@
+using System.Numerics;
+using Ephir.Graphics;
+using Ephir.Scenes.Components;
+using Ephir.Scenes.Rendering;
+
+namespace Ephir.Scenes;
+
+/// <summary>
+/// A game made of scenes. It loads <see cref="StartScene"/> (building it with <see cref="BuildDefaultScene"/> the first
+/// time), updates its components in play mode and renders it through the main camera.
+/// Without the editor the game starts playing at once; inside the editor it starts in edit mode.
+/// </summary>
+/// <example><code>
+/// public sealed class MyGame : SceneGame
+/// {
+///     public override string StartScene => "Scenes/Level1.scene";
+///     protected override void BuildDefaultScene(Scene scene) { /* create entities */ }
+/// }
+/// </code></example>
+public abstract class SceneGame : EphirGame
+{
+    Scene _scene = new();
+
+    /// <summary>Asset path of the first scene. Created with <see cref="BuildDefaultScene"/> if the file doesn't exist.</summary>
+    public virtual string StartScene => "Scenes/Main.scene";
+
+    public Scene Scene
+    {
+        get => _scene;
+        set
+        {
+            if (value == _scene) return;
+            _scene.Game = null;
+            _scene = value;
+            value.Game = this;
+        }
+    }
+
+    public TextureCache Textures { get; private set; } = null!;
+    public SceneRenderer Renderer { get; private set; } = null!;
+
+    /// <summary>When set (by the editor's scene view), the scene is drawn through this camera instead of the main camera.</summary>
+    public Camera? EditorCamera { get; set; }
+
+    /// <summary>Extra drawing after the scene's renderers (the editor uses it for grids and outlines).</summary>
+    public event Action<RenderContext>? AfterSceneRender;
+
+    /// <summary>Raised after a scene was loaded or replaced through <see cref="LoadScene"/>.</summary>
+    public event Action<Scene>? SceneLoaded;
+
+    readonly Camera _fallbackCamera = Camera.Isometric(Vector3.Zero, 12f);
+
+    protected sealed override void Init()
+    {
+        Textures = new TextureCache(Graphics);
+        Renderer = new SceneRenderer(Graphics, Textures);
+        OnInit();
+        LoadStartScene();
+        if (Overlay is null) Scene.IsPlaying = true; // the editor decides when to play
+    }
+
+    /// <summary>Your setup that runs before the first scene loads (e.g. generating assets).</summary>
+    protected virtual void OnInit() { }
+
+    /// <summary>Fills a brand-new start scene. The default adds a camera.</summary>
+    protected virtual void BuildDefaultScene(Scene scene)
+    {
+        scene.CreateEntity("Main Camera").AddComponent<SceneCamera>();
+    }
+
+    void LoadStartScene()
+    {
+        if (File.Exists(Assets.Path(StartScene)))
+        {
+            LoadScene(StartScene);
+            return;
+        }
+        var scene = new Scene(Path.GetFileNameWithoutExtension(StartScene)) { Path = StartScene };
+        BuildDefaultScene(scene);
+        SceneSerializer.Save(scene, StartScene);
+        Log.Info($"Created {StartScene}");
+        Scene = scene;
+        SceneLoaded?.Invoke(scene);
+    }
+
+    /// <summary>Replaces the current scene with the one saved at <paramref name="assetPath"/>.</summary>
+    public void LoadScene(string assetPath)
+    {
+        var scene = SceneSerializer.Load(assetPath);
+        bool playing = _scene.IsPlaying;
+        _scene.Unload();
+        scene.IsPlaying = playing;
+        Scene = scene;
+        Log.Info($"Scene loaded: {assetPath} ({scene.EntityCount} entities)");
+        SceneLoaded?.Invoke(scene);
+    }
+
+    /// <summary>Saves the current scene to its path (or <paramref name="assetPath"/>).</summary>
+    public void SaveScene(string? assetPath = null)
+    {
+        var path = assetPath ?? _scene.Path ?? StartScene;
+        SceneSerializer.Save(_scene, path);
+    }
+
+    protected override void FixedUpdate(float dt) => _scene.FixedUpdate(dt);
+
+    protected override void Update(GameTime time)
+    {
+        Textures.Poll(time.TotalTime);
+        _scene.Update(time);
+    }
+
+    protected override void Render(Frame frame)
+    {
+        var main = _scene.MainCamera;
+        var camera = EditorCamera ?? main?.Camera ?? _fallbackCamera;
+        var clear = main?.Background ?? ClearColor;
+        Renderer.Render(frame, _scene, camera, clear, EditorCamera is not null, AfterSceneRender);
+    }
+
+    /// <summary>A ray from the main camera through the mouse, or null when the mouse is outside the game view.</summary>
+    public Ray? MouseRay()
+    {
+        var size = Viewport.Size;
+        var mouse = ViewportMouse;
+        if (_scene.MainCamera is not { } cam || size.X < 1 || size.Y < 1 ||
+            mouse.X < 0 || mouse.Y < 0 || mouse.X >= size.X || mouse.Y >= size.Y) return null;
+        return cam.Camera.ScreenPointToRay(mouse, (int)size.X, (int)size.Y);
+    }
+
+    protected override void Shutdown() => _scene.Unload();
+
+    public override void Dispose()
+    {
+        Renderer?.Dispose();
+        Textures?.Dispose();
+        base.Dispose();
+    }
+}

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="..\Ephir\Ephir.csproj" />
+    <ProjectReference Include="..\Ephir.Scenes\Ephir.Scenes.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ImGui.NET" Version="1.91.6.1" />

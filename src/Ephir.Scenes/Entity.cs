@@ -1,0 +1,157 @@
+namespace Ephir.Scenes;
+
+/// <summary>
+/// An object in a <see cref="Scene"/>: a name, a <see cref="Scenes.Transform"/>, child entities and components.
+/// Create entities with <see cref="Scene.CreateEntity"/>.
+/// </summary>
+public sealed class Entity
+{
+    readonly List<Entity> _children = [];
+    readonly List<Component> _components = [];
+    string _name;
+
+    public Guid Id { get; internal set; }
+    public Scene Scene { get; }
+    public Transform Transform { get; }
+    public Entity? Parent { get; private set; }
+    public IReadOnlyList<Entity> Children => _children;
+    public IReadOnlyList<Component> Components => _components;
+    public bool IsDestroyed { get; internal set; }
+
+    public string Name
+    {
+        get => _name;
+        set => _name = string.IsNullOrWhiteSpace(value) ? "Entity" : value;
+    }
+
+    /// <summary>Inactive entities (and their children) don't update or render.</summary>
+    public bool Active { get; set; } = true;
+
+    public bool ActiveInHierarchy => Active && (Parent?.ActiveInHierarchy ?? true);
+
+    internal Entity(Scene scene, Guid id, string name)
+    {
+        Scene = scene;
+        Id = id;
+        _name = string.IsNullOrWhiteSpace(name) ? "Entity" : name;
+        Transform = new Transform { Entity = this };
+        _components.Add(Transform);
+    }
+
+    // ---------------------------------------------------------------- components
+
+    public T AddComponent<T>() where T : Component, new() => (T)AddComponent(typeof(T));
+
+    public Component AddComponent(Type type)
+    {
+        if (!typeof(Component).IsAssignableFrom(type) || type.IsAbstract)
+            throw new ArgumentException($"{type.Name} is not a component type.", nameof(type));
+        if (type == typeof(Transform)) throw new InvalidOperationException("Every entity already has a Transform.");
+        var component = (Component)Activator.CreateInstance(type)!;
+        AttachComponent(component, awake: true);
+        return component;
+    }
+
+    internal void AttachComponent(Component component, bool awake)
+    {
+        component.Entity = this;
+        _components.Add(component);
+        Scene.Touch();
+        if (awake) Scene.SafeCall(component, component.Awake, "Awake");
+    }
+
+    /// <summary>First component of type <typeparamref name="T"/> (a class or an interface), or null.</summary>
+    public T? GetComponent<T>() where T : class
+    {
+        foreach (var c in _components)
+            if (c is T t) return t;
+        return null;
+    }
+
+    public IEnumerable<T> GetComponents<T>() where T : class => _components.OfType<T>();
+
+    public T? GetComponentInChildren<T>() where T : class
+    {
+        if (GetComponent<T>() is { } own) return own;
+        foreach (var child in _children)
+            if (child.GetComponentInChildren<T>() is { } found) return found;
+        return null;
+    }
+
+    public bool RemoveComponent(Component component)
+    {
+        if (component is Transform || !_components.Remove(component)) return false;
+        Scene.SafeCall(component, component.OnDestroy, "OnDestroy");
+        Scene.Touch();
+        return true;
+    }
+
+    /// <summary>Moves a component up or down in the list (the Transform always stays first).</summary>
+    public void MoveComponent(Component component, int delta)
+    {
+        int i = _components.IndexOf(component);
+        int j = Math.Clamp(i + delta, 1, _components.Count - 1);
+        if (i <= 0 || i == j) return;
+        _components.RemoveAt(i);
+        _components.Insert(j, component);
+        Scene.Touch();
+    }
+
+    // ---------------------------------------------------------------- hierarchy
+
+    public int SiblingIndex => Parent is null ? Scene.RootList.IndexOf(this) : Parent._children.IndexOf(this);
+
+    /// <summary>True if <paramref name="other"/> is this entity or one of its ancestors.</summary>
+    public bool IsSelfOrDescendantOf(Entity other)
+    {
+        for (var e = this; e is not null; e = e.Parent)
+            if (e == other) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Moves this entity under <paramref name="parent"/> (or to the scene root when null).
+    /// With <paramref name="keepWorldPosition"/> it stays where it is on screen.
+    /// </summary>
+    public void SetParent(Entity? parent, bool keepWorldPosition = true, int index = -1)
+    {
+        if (parent is not null && (parent.Scene != Scene || parent.IsSelfOrDescendantOf(this)))
+            throw new InvalidOperationException($"Cannot parent '{Name}' to '{parent.Name}'.");
+
+        var world = Transform.WorldMatrix;
+        var oldList = Parent is null ? Scene.RootList : Parent._children;
+        var newList = parent is null ? Scene.RootList : parent._children;
+        int oldIndex = oldList.IndexOf(this);
+        oldList.RemoveAt(oldIndex);
+        if (oldList == newList && index > oldIndex) index--;
+        Parent = parent;
+        if (index < 0 || index > newList.Count) newList.Add(this);
+        else newList.Insert(index, this);
+
+        if (keepWorldPosition) Transform.SetWorldMatrix(world);
+        Scene.Touch();
+    }
+
+    /// <summary>Called by the scene while building the hierarchy; skips the bookkeeping of <see cref="SetParent"/>.</summary>
+    internal void AttachChild(Entity child, int index = -1)
+    {
+        child.Parent = this;
+        if (index < 0 || index > _children.Count) _children.Add(child);
+        else _children.Insert(index, child);
+    }
+
+    internal void DetachChild(Entity child) => _children.Remove(child);
+
+    /// <summary>This entity and all of its descendants, depth first.</summary>
+    public IEnumerable<Entity> SelfAndDescendants()
+    {
+        yield return this;
+        foreach (var child in _children.ToArray())
+        foreach (var e in child.SelfAndDescendants())
+            yield return e;
+    }
+
+    public Entity? FindChild(string name) => _children.FirstOrDefault(c => c.Name == name);
+
+    public override string ToString() => $"{Name} ({Id.ToString()[..8]})";
+}

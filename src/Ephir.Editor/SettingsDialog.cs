@@ -287,10 +287,23 @@ sealed class SettingsDialog
         W.BeginRows();
         ShortcutRow("Show or hide the editor", "F1");
         ShortcutRow("Open settings", "Ctrl", ",");
-        ShortcutRow("Play / pause the game", "Ctrl", "P");
-        ShortcutRow("Step one frame (paused)", "Ctrl", "Shift", "P");
+        ShortcutRow("Play / stop (scene games) · play / pause", "Ctrl", "P");
+        ShortcutRow("Pause while playing · step (other games)", "Ctrl", "Shift", "P");
         ShortcutRow("Go to Viewport · Assets · Console · Stats", "Ctrl", "1–4");
         ShortcutRow("Close dialog", "Esc");
+        W.EndRows();
+
+        W.SectionTitle("Scene");
+        W.Spacing(4);
+        W.BeginRows();
+        ShortcutRow("Save scene", "Ctrl", "S");
+        ShortcutRow("Undo · redo", "Ctrl", "Z");
+        ShortcutRow("Redo", "Ctrl", "Y");
+        ShortcutRow("Duplicate selected", "Ctrl", "D");
+        ShortcutRow("Delete selected", "Del");
+        ShortcutRow("Frame selected in scene view", "F");
+        ShortcutRow("Turn scene camera 90°", "Q", "E");
+        ShortcutRow("Snap while dragging to half tiles", "Ctrl");
         W.EndRows();
     }
 

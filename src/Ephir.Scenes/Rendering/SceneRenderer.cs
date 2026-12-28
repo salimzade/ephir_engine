@@ -1,0 +1,137 @@
+using System.Numerics;
+using Ephir.Graphics;
+using Ephir.Render2D;
+
+namespace Ephir.Scenes.Rendering;
+
+/// <summary>Components that draw something. Called every frame in edit and play mode.</summary>
+public interface IRenderer
+{
+    void Render(RenderContext ctx);
+}
+
+/// <summary>
+/// A batch of similar things drawn together (sprites, lines, instanced meshes). Components add items through
+/// <see cref="RenderContext.Feature{T}"/>; the renderer draws every feature used this frame, ordered by <see cref="Order"/>.
+/// </summary>
+public abstract class RenderFeature : IDisposable
+{
+    /// <summary>Lower draws first. Opaque geometry ~0–99, alpha-tested sprites 100, transparent 200, overlays 300+.</summary>
+    public virtual int Order => 0;
+
+    /// <summary>Called once, the first time the feature is used.</summary>
+    protected internal virtual void Initialize(GraphicsDevice device) { }
+
+    /// <summary>Called the first time the feature is used in a frame, before any items are added.</summary>
+    protected internal virtual void Begin(RenderContext ctx) { }
+
+    /// <summary>Records the frame's draw calls.</summary>
+    protected internal abstract void Draw(RenderPass pass, RenderContext ctx);
+
+    public virtual void Dispose() { }
+}
+
+/// <summary>What renderers get each frame: the camera, textures, and the features to draw with.</summary>
+public sealed class RenderContext
+{
+    readonly SceneRenderer _renderer;
+
+    internal RenderContext(SceneRenderer renderer) => _renderer = renderer;
+
+    public GraphicsDevice Graphics => _renderer.Device;
+    public TextureCache Textures => _renderer.Textures;
+    public Frame Frame { get; internal set; } = null!;
+    public Camera Camera { get; internal set; } = null!;
+    public Scene Scene { get; internal set; } = null!;
+    public float AspectRatio => Frame.AspectRatio;
+
+    /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
+    public bool IsEditorView { get; internal set; }
+
+    /// <summary>The feature of type <typeparamref name="T"/>, created on first use.</summary>
+    public T Feature<T>() where T : RenderFeature, new() => _renderer.Use<T>(this);
+
+    /// <summary>An alpha-tested sprite: crisp edges, writes depth, any draw order.</summary>
+    public void DrawSprite(Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
+        Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null) =>
+        Feature<SpriteFeature>().Batch.Draw(texture, position, size, facing, tint, source, origin, rotation, flipX);
+
+    /// <summary>A soft, blended sprite (shadows, glows, highlights), drawn after opaque things, back to front.</summary>
+    public void DrawTransparentSprite(Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
+        Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null) =>
+        Feature<TransparentSpriteFeature>().Batch.Draw(texture, position, size, facing, tint, source, origin, rotation, flipX);
+
+    /// <summary>A line hidden behind solid geometry.</summary>
+    public void DrawLine(Vector3 a, Vector3 b, Color color) => Feature<LineFeature>().Add(a, b, color);
+
+    /// <summary>A line drawn on top of everything (selection outlines, gizmos).</summary>
+    public void DrawOverlayLine(Vector3 a, Vector3 b, Color color) => Feature<OverlayLineFeature>().Add(a, b, color);
+
+    public void DrawBox(Bounds box, Color color, bool overlay = false)
+    {
+        LineFeatureBase f = overlay ? Feature<OverlayLineFeature>() : Feature<LineFeature>();
+        f.AddBox(box, color);
+    }
+}
+
+/// <summary>Draws a scene through a camera: collects <see cref="IRenderer"/> components, then draws each feature in order.</summary>
+public sealed class SceneRenderer : IDisposable
+{
+    readonly Dictionary<Type, RenderFeature> _features = [];
+    readonly List<RenderFeature> _active = [];
+    readonly RenderContext _ctx;
+
+    public SceneRenderer(GraphicsDevice device, TextureCache textures)
+    {
+        Device = device;
+        Textures = textures;
+        _ctx = new RenderContext(this);
+    }
+
+    public GraphicsDevice Device { get; }
+    public TextureCache Textures { get; }
+
+    internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
+    {
+        if (!_features.TryGetValue(typeof(T), out var feature))
+        {
+            feature = new T();
+            feature.Initialize(Device);
+            _features[typeof(T)] = feature;
+        }
+        if (!_active.Contains(feature))
+        {
+            _active.Add(feature);
+            feature.Begin(ctx);
+        }
+        return (T)feature;
+    }
+
+    /// <param name="extra">Called after the scene's renderers, e.g. for editor grids and outlines.</param>
+    public void Render(Frame frame, Scene scene, Camera camera, Color clear, bool editorView = false, Action<RenderContext>? extra = null)
+    {
+        _active.Clear();
+        _ctx.Frame = frame;
+        _ctx.Camera = camera;
+        _ctx.Scene = scene;
+        _ctx.IsEditorView = editorView;
+
+        foreach (var e in scene.All())
+        {
+            if (!e.ActiveInHierarchy) continue;
+            foreach (var c in e.Components)
+                if (c.Enabled && c is IRenderer r) scene.SafeCall(c, () => r.Render(_ctx), "Render");
+        }
+        extra?.Invoke(_ctx);
+
+        using var pass = frame.BeginPass(clear);
+        foreach (var feature in _active.OrderBy(f => f.Order))
+            feature.Draw(pass, _ctx);
+    }
+
+    public void Dispose()
+    {
+        foreach (var f in _features.Values) f.Dispose();
+        _features.Clear();
+    }
+}

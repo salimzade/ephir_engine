@@ -1,0 +1,410 @@
+using System.Numerics;
+using Ephir.Editor.Ui;
+using Ephir.Scenes;
+using ImGuiNET;
+
+namespace Ephir.Editor.SceneEditing;
+
+sealed partial class SceneEditor
+{
+    readonly HashSet<Component> _collapsed = [];
+    string _componentSearch = "";
+    Component? _componentMenuTarget;
+    readonly Dictionary<string, (double Time, string[] Files)> _assetLists = [];
+
+    // ---------------------------------------------------------------- entity inspector
+
+    public void DrawInspector()
+    {
+        if (Selected is not { } e)
+        {
+            W.Text("Nothing selected", Theme.Text, Theme.Medium);
+            W.Wrapped("Click something in the viewport or the hierarchy to see and edit its components.", Theme.TextMuted,
+                ImGui.GetContentRegionAvail().X);
+            return;
+        }
+
+        ImGui.PushID(e.Id.ToString());
+
+        // Header: active switch and name.
+        bool active = e.Active;
+        var start = ImGui.GetCursorPos();
+        ImGui.SetCursorPosY(start.Y + Theme.S(5));
+        if (W.Switch("##active", ref active))
+        {
+            e.Active = !active; // revert so the snapshot sees the old value
+            RecordChange();
+            e.Active = active;
+        }
+        if (ImGui.IsItemHovered()) W.Tooltip(e.Active ? "Active: updates and renders" : "Inactive: hidden, no updates");
+        ImGui.SameLine(0, Theme.S(10));
+        ImGui.SetCursorPosY(start.Y);
+        string name = e.Name;
+        ImGui.SetNextItemWidth(-1);
+        ImGui.PushFont(Theme.Medium);
+        if (ImGui.InputText("##name", ref name, 128))
+        {
+            RecordChange();
+            e.Name = name;
+        }
+        ImGui.PopFont();
+        W.Text(e.Parent is { } p ? $"Child of {p.Name}" : "Scene root", Theme.TextMuted, Theme.Small);
+        W.Spacing(6);
+
+        foreach (var c in e.Components.ToArray())
+        {
+            ImGui.PushID(c.GetHashCode());
+            DrawComponent(c);
+            ImGui.PopID();
+            W.Spacing(4);
+        }
+
+        W.Spacing(4);
+        if (W.OutlineButton("##addcomponent", Icon.Plus, "Add component", ImGui.GetContentRegionAvail().X))
+        {
+            _componentSearch = "";
+            ImGui.OpenPopup("##addcomponentmenu");
+        }
+        DrawAddComponentMenu(e);
+        DrawComponentMenu();
+        ImGui.PopID();
+    }
+
+    void DrawComponent(Component c)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        float width = ImGui.GetContentRegionAvail().X;
+        var top = ImGui.GetCursorScreenPos();
+        dl.ChannelsSplit(2);
+        dl.ChannelsSetCurrent(1);
+
+        // Header row: chevron + name, enabled switch and menu on the right.
+        bool collapsed = _collapsed.Contains(c);
+        var headerSize = new Vector2(width, Theme.D(34));
+        ImGui.InvisibleButton("##header", headerSize - new Vector2(Theme.S(80), 0));
+        if (ImGui.IsItemClicked() && !_collapsed.Remove(c)) _collapsed.Add(c);
+        Icons.Draw(dl, collapsed ? Icon.ChevronRight : Icon.ChevronDown, top + new Vector2(Theme.S(14), headerSize.Y / 2), Theme.S(9),
+            Theme.U32(Theme.TextMuted));
+        var type = c.GetType();
+        string title = c is MissingComponent m ? $"Missing: {m.TypeName.Split('.')[^1]}" : ComponentTypes.DisplayName(type);
+        ImGui.PushFont(Theme.Medium);
+        dl.AddText(top + new Vector2(Theme.S(28), (headerSize.Y - ImGui.GetTextLineHeight()) / 2),
+            Theme.U32(c is MissingComponent ? Theme.Warning : c.Enabled ? Theme.Text : Theme.TextMuted), title);
+        ImGui.PopFont();
+
+        if (c is not Transform)
+        {
+            ImGui.SetCursorScreenPos(top + new Vector2(width - Theme.S(80), (headerSize.Y - W.SwitchSize.Y) / 2));
+            bool enabled = c.Enabled;
+            if (W.Switch("##enabled", ref enabled))
+            {
+                c.Enabled = !enabled;
+                RecordChange();
+                c.Enabled = enabled;
+            }
+            if (ImGui.IsItemHovered()) W.Tooltip(c.Enabled ? "Enabled" : "Disabled");
+        }
+        ImGui.SetCursorScreenPos(top + new Vector2(width - Theme.S(34), (headerSize.Y - Theme.S(28)) / 2));
+        if (W.IconButton("##menu", Icon.More, "Component actions"))
+        {
+            _componentMenuTarget = c;
+            ImGui.OpenPopup("##componentmenu");
+        }
+        ImGui.SetCursorScreenPos(top + new Vector2(0, headerSize.Y));
+
+        // Body.
+        if (!collapsed)
+        {
+            ImGui.Indent(Theme.S(12));
+            ImGui.PushItemWidth(-Theme.S(12));
+            if (c is MissingComponent missing)
+            {
+                W.Wrapped($"The class {missing.TypeName} wasn't found. Its saved values are kept and come back when the class does.",
+                    Theme.TextMuted, width - Theme.S(36), Theme.Small);
+            }
+            else
+            {
+                bool any = false;
+                foreach (var member in Members.Of(type))
+                {
+                    if (member.Hidden) continue;
+                    any = true;
+                    DrawField(c, member, width - Theme.S(24));
+                }
+                if (!any) W.Text("No settings", Theme.TextMuted, Theme.Small);
+            }
+            ImGui.PopItemWidth();
+            ImGui.Unindent(Theme.S(12));
+            W.Spacing(6);
+        }
+
+        var bottom = new Vector2(top.X + width, ImGui.GetCursorScreenPos().Y);
+        dl.ChannelsSetCurrent(0);
+        dl.AddRectFilled(top, bottom, Theme.U32(Theme.Canvas), Theme.S(10));
+        dl.AddRect(top, bottom, Theme.U32(Theme.Border), Theme.S(10));
+        dl.ChannelsMerge();
+        ImGui.Dummy(new Vector2(width, 0));
+    }
+
+    void DrawComponentMenu()
+    {
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(6), Theme.S(6)));
+        if (ImGui.BeginPopup("##componentmenu"))
+        {
+            if (_componentMenuTarget is { } c && !c.Entity.IsDestroyed)
+            {
+                if (c is not MissingComponent && MenuRow(Icon.Pencil, "Reset to defaults")) ResetComponent(c);
+                if (c is not Transform)
+                {
+                    if (MenuRow(Icon.Up, "Move up")) { RecordChange(); c.Entity.MoveComponent(c, -1); }
+                    if (MenuRow(Icon.ChevronDown, "Move down")) { RecordChange(); c.Entity.MoveComponent(c, +1); }
+                    if (MenuRow(Icon.Trash, "Remove component", null, Theme.Danger)) { RecordChange(); c.Entity.RemoveComponent(c); }
+                }
+            }
+            ImGui.EndPopup();
+        }
+        ImGui.PopStyleVar();
+    }
+
+    void ResetComponent(Component c)
+    {
+        RecordChange();
+        var fresh = Activator.CreateInstance(c.GetType())!;
+        foreach (var m in Members.Of(c.GetType()))
+            if (m.Name != nameof(Component.Enabled)) m.SetValue(c, m.GetValue(fresh));
+        Scene.SafeCall(c, c.OnValidate, "OnValidate");
+    }
+
+    void DrawAddComponentMenu(Entity e)
+    {
+        ImGui.SetNextWindowSizeConstraints(new Vector2(Theme.S(300), 0), new Vector2(Theme.S(300), Theme.S(420)));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(8), Theme.S(8)));
+        if (ImGui.BeginPopup("##addcomponentmenu"))
+        {
+            if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            W.SearchField("##componentsearch", "Search components", ref _componentSearch);
+            W.Spacing(4);
+            string? group = null;
+            foreach (var type in ComponentTypes.All)
+            {
+                var path = ComponentTypes.MenuPath(type);
+                if (_componentSearch.Length > 0 && !path.Contains(_componentSearch, StringComparison.OrdinalIgnoreCase)) continue;
+                int slash = path.LastIndexOf('/');
+                var g = slash < 0 ? "" : path[..slash];
+                if (g != group)
+                {
+                    group = g;
+                    if (g.Length > 0) W.Caption(g);
+                }
+                if (MenuRow(Icon.Cube, ComponentTypes.DisplayName(type)))
+                {
+                    RecordChange();
+                    e.AddComponent(type);
+                }
+            }
+            ImGui.EndPopup();
+        }
+        ImGui.PopStyleVar();
+    }
+
+    // ---------------------------------------------------------------- fields
+
+    void DrawField(Component c, ComponentMember m, float width)
+    {
+        float labelWidth = MathF.Min(width * 0.4f, Theme.S(130));
+        var start = ImGui.GetCursorPosX();
+        ImGui.AlignTextToFramePadding();
+        ImGui.PushFont(Theme.Regular);
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextSecondary);
+        ImGui.TextUnformatted(m.Label);
+        ImGui.PopStyleColor();
+        ImGui.PopFont();
+        if (ImGui.IsItemHovered() && m.Tooltip is not null) W.Tooltip(m.Tooltip);
+        ImGui.SameLine(start + labelWidth);
+        ImGui.SetNextItemWidth(width - labelWidth);
+
+        var value = m.GetValue(c);
+        var id = "##" + m.Name;
+        object? result = value;
+        bool changed = false;
+        ImGui.PushFont(Theme.Regular);
+
+        switch (value)
+        {
+            case bool b:
+                changed = W.Switch(id, ref b);
+                result = b;
+                break;
+            case int i when m.Range is { } r:
+                changed = ImGui.SliderInt(id, ref i, (int)r.Min, (int)r.Max);
+                result = i;
+                break;
+            case int i:
+                changed = ImGui.DragInt(id, ref i, 0.1f);
+                result = i;
+                break;
+            case float f when m.Range is { } r:
+                changed = ImGui.SliderFloat(id, ref f, r.Min, r.Max, "%.2f");
+                result = f;
+                break;
+            case float f:
+                changed = ImGui.DragFloat(id, ref f, 0.02f, 0, 0, "%.2f");
+                result = f;
+                break;
+            case double d:
+                float df = (float)d;
+                changed = ImGui.DragFloat(id, ref df, 0.02f, 0, 0, "%.3f");
+                result = (double)df;
+                break;
+            case Vector2 v2:
+                changed = ImGui.DragFloat2(id, ref v2, 0.02f, 0, 0, "%.2f");
+                result = v2;
+                break;
+            case Vector3 v3:
+                bool degrees = m.Name == nameof(Transform.LocalEulerAngles);
+                changed = ImGui.DragFloat3(id, ref v3, degrees ? 0.5f : 0.02f, 0, 0, degrees ? "%.1f°" : "%.2f");
+                result = v3;
+                break;
+            case Vector4 v4:
+                changed = ImGui.DragFloat4(id, ref v4, 0.02f, 0, 0, "%.2f");
+                result = v4;
+                break;
+            case Color col:
+                var srgb = ToSrgb(col);
+                changed = ImGui.ColorEdit4(id, ref srgb, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.DisplayHex);
+                result = FromSrgb(srgb);
+                break;
+            case Enum en:
+                changed = EnumCombo(id, en, out var newEnum);
+                result = newEnum;
+                break;
+            default:
+                if (m.Type == typeof(string))
+                {
+                    var s = (string?)value ?? "";
+                    if (m.Asset is { } asset) changed = AssetPicker(id, asset, ref s);
+                    else changed = ImGui.InputText(id, ref s, 1024);
+                    result = s;
+                }
+                else if (m.Type == typeof(Entity))
+                {
+                    changed = EntityPicker(id, (Entity?)value, out var picked);
+                    result = picked;
+                }
+                else W.Text($"({m.Type.Name})", Theme.TextMuted);
+                break;
+        }
+        ImGui.PopFont();
+
+        if (changed)
+        {
+            RecordChange(); // the component still holds the old value here, so the snapshot is the "before"
+            m.SetValue(c, result);
+            Scene.SafeCall(c, c.OnValidate, "OnValidate");
+        }
+    }
+
+    static Vector4 ToSrgb(Color c) => new(Encode(c.R), Encode(c.G), Encode(c.B), c.A);
+    static Color FromSrgb(Vector4 v) => new(Decode(v.X), Decode(v.Y), Decode(v.Z), v.W);
+    static float Encode(float c) => c <= 0.0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1f / 2.4f) - 0.055f;
+    static float Decode(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+
+    static bool EnumCombo(string id, Enum value, out Enum result)
+    {
+        result = value;
+        bool changed = false;
+        if (ImGui.BeginCombo(id, Members.Nicify(value.ToString())))
+        {
+            foreach (Enum option in Enum.GetValues(value.GetType()))
+            {
+                bool selected = option.Equals(value);
+                if (ImGui.Selectable(Members.Nicify(option.ToString()), selected) && !selected)
+                {
+                    result = option;
+                    changed = true;
+                }
+            }
+            ImGui.EndCombo();
+        }
+        return changed;
+    }
+
+    bool EntityPicker(string id, Entity? current, out Entity? result)
+    {
+        result = current;
+        bool changed = false;
+        var label = current is null ? "None" : current.IsDestroyed ? "Missing" : current.Name;
+        if (ImGui.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
+        {
+            if (ImGui.Selectable("None", current is null) && current is not null) { result = null; changed = true; }
+            foreach (var e in Scene.All())
+            {
+                ImGui.PushID(e.Id.ToString());
+                var depth = 0;
+                for (var p = e.Parent; p is not null; p = p.Parent) depth++;
+                if (ImGui.Selectable(new string(' ', depth * 3) + e.Name, e == current) && e != current)
+                {
+                    result = e;
+                    changed = true;
+                }
+                ImGui.PopID();
+            }
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered() && DraggedEntity is null) W.Tooltip("Pick an entity, or drag one here from the hierarchy");
+        if (ImGui.BeginDragDropTarget())
+        {
+            if (AcceptEntity() is { } dropped && dropped != current)
+            {
+                result = dropped;
+                changed = true;
+            }
+            ImGui.EndDragDropTarget();
+        }
+        return changed;
+    }
+
+    bool AssetPicker(string id, AssetAttribute asset, ref string path)
+    {
+        bool changed = false;
+        var label = path.Length == 0 ? "None" : Path.GetFileName(path);
+        if (path.Length > 0 && !File.Exists(Assets.Path(path))) label += "  (missing)";
+        if (ImGui.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
+        {
+            if (ImGui.Selectable("None", path.Length == 0) && path.Length > 0) { path = ""; changed = true; }
+            foreach (var file in AssetFiles(asset.Extensions))
+            {
+                if (ImGui.Selectable(file, file == path) && file != path)
+                {
+                    path = file;
+                    changed = true;
+                }
+            }
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered() && path.Length > 0) W.Tooltip(path);
+        return changed;
+    }
+
+    /// <summary>Asset-relative paths with the given extensions (cached for a couple of seconds).</summary>
+    string[] AssetFiles(string[] extensions)
+    {
+        var key = string.Join('|', extensions);
+        double now = ImGui.GetTime();
+        if (_assetLists.TryGetValue(key, out var cached) && now - cached.Time < 2) return cached.Files;
+        string[] files;
+        try
+        {
+            var root = Assets.Root;
+            files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Where(f => extensions.Length == 0 || extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+                .Where(f => !f.Split('/').Any(part => part.StartsWith('.')))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+        catch (IOException) { files = []; }
+        _assetLists[key] = (now, files);
+        return files;
+    }
+}

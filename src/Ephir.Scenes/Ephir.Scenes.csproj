@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir\Ephir.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ephir.Editor" />
+    <InternalsVisibleTo Include="Ephir.Tests" />
+  </ItemGroup>
+</Project>

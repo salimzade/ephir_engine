@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
+using Ephir.Scenes;
+using Ephir.Scenes.Rendering;
 
 namespace Ephir.Sandbox;
 
@@ -64,58 +66,36 @@ struct MeshGlobals
 }
 
 /// <summary>
-/// Block columns on the grid, drawn with one instanced draw call.
-/// The shader is loaded from Assets and hot-reloads.
+/// Draws every <see cref="BlockStack"/> with one instanced draw call.
+/// The shader is loaded from Assets/Shaders/blocks.wgsl and reloads when the file is saved.
 /// </summary>
-sealed class Blocks : IDisposable
+public sealed class BlockFeature : RenderFeature
 {
     const string ShaderPath = "Shaders/blocks.wgsl";
-    public const int MaxHeight = 4;
 
-    readonly GraphicsDevice _device;
-    readonly Dictionary<(int X, int Z), int> _heights = [];
-    readonly GpuBuffer _cubeVertices, _cubeIndices, _instances;
-    readonly uint _indexCount;
-    readonly UniformBuffer<MeshGlobals> _globals;
-    readonly FileWatcher _watcher;
-    readonly int _capacity;
+    readonly List<BlockInstance> _instances = [];
+    GraphicsDevice _device = null!;
+    GpuBuffer _cubeVertices = null!, _cubeIndices = null!;
+    GpuBuffer? _instanceBuffer;
+    uint _indexCount;
+    UniformBuffer<MeshGlobals> _globals = null!;
+    FileWatcher _watcher = null!;
     Shader? _shader;
     RenderPipeline? _pipeline;
     BindGroup? _bindGroup;
-    bool _dirty = true;
-    int _instanceCount;
 
-    public Blocks(GraphicsDevice device, int capacity)
+    public override int Order => 50; // opaque, before sprites
+
+    protected override void Initialize(GraphicsDevice device)
     {
         _device = device;
-        _capacity = capacity;
         var (vertices, indices) = CubeVertex.UnitCube();
         _cubeVertices = GpuBuffer.Create<CubeVertex>(device, BufferKind.Vertex, vertices, "cube vertices");
         _cubeIndices = GpuBuffer.Create<ushort>(device, BufferKind.Index, indices, "cube indices");
         _indexCount = (uint)indices.Length;
-        _instances = new GpuBuffer(device, BufferKind.Vertex, (ulong)(capacity * Marshal.SizeOf<BlockInstance>()), "block instances");
         _globals = new UniformBuffer<MeshGlobals>(device);
-        if (!TryBuildPipeline()) throw new InvalidOperationException("Block shader failed to load.");
+        if (!TryBuildPipeline()) Log.Error("Block shader failed to load; blocks will not be drawn until it is fixed.");
         _watcher = new FileWatcher(Assets.Path(ShaderPath));
-    }
-
-    public int Count => _heights.Count;
-
-    public void Clear()
-    {
-        _heights.Clear();
-        _dirty = true;
-    }
-
-    public int HeightAt(int x, int z) => _heights.GetValueOrDefault((x, z));
-    public IEnumerable<KeyValuePair<(int X, int Z), int>> All => _heights;
-
-    public void Set(int x, int z, int height)
-    {
-        height = Math.Clamp(height, 0, MaxHeight);
-        if (height == 0) _heights.Remove((x, z));
-        else if (_heights.Count < _capacity || _heights.ContainsKey((x, z))) _heights[(x, z)] = height;
-        _dirty = true;
     }
 
     bool TryBuildPipeline()
@@ -140,62 +120,48 @@ sealed class Blocks : IDisposable
         return true;
     }
 
-    public void Update()
+    protected override void Begin(RenderContext ctx)
     {
+        _instances.Clear();
         if (_watcher.PollChanged())
             Log.Info(TryBuildPipeline() ? "Block shader reloaded." : "Block shader reload failed; keeping the previous version.");
-
-        if (!_dirty) return;
-        _dirty = false;
-        var data = new BlockInstance[_heights.Count];
-        int i = 0;
-        foreach (var ((x, z), h) in _heights)
-        {
-            // Stable per-tile color variation.
-            float tint = ((x * 73856093) ^ (z * 19349663)) % 100 / 100f * 0.12f;
-            var baseColor = h switch
-            {
-                1 => new Vector4(0.80f, 0.70f, 0.55f, 1),
-                2 => new Vector4(0.72f, 0.56f, 0.46f, 1),
-                3 => new Vector4(0.60f, 0.62f, 0.70f, 1),
-                _ => new Vector4(0.86f, 0.84f, 0.80f, 1),
-            };
-            data[i++] = new BlockInstance
-            {
-                Offset = new Vector3(x, 0, z),
-                Height = h,
-                Color = baseColor - new Vector4(tint, tint, tint, 0),
-            };
-        }
-        _instances.Write<BlockInstance>(data);
-        _instanceCount = data.Length;
     }
 
-    public void Draw(RenderPass pass, Camera camera, float aspect)
+    public void Add(Vector3 corner, float height, Vector4 color) =>
+        _instances.Add(new BlockInstance { Offset = corner, Height = height, Color = color });
+
+    protected override void Draw(RenderPass pass, RenderContext ctx)
     {
+        if (_instances.Count == 0 || _pipeline is null) return;
+        ulong size = (ulong)(_instances.Count * Marshal.SizeOf<BlockInstance>());
+        if (_instanceBuffer is null || _instanceBuffer.Size < size)
+        {
+            _instanceBuffer?.Dispose();
+            _instanceBuffer = new GpuBuffer(_device, BufferKind.Vertex, Math.Max(size * 2, 4096), "block instances");
+        }
+        _instanceBuffer.Write<BlockInstance>(CollectionsMarshal.AsSpan(_instances));
         _globals.Write(new MeshGlobals
         {
-            ViewProjection = camera.ViewProjection(aspect),
+            ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
             LightDirection = new Vector4(Vector3.Normalize(new Vector3(-0.45f, -1f, -0.3f)), 0),
         });
-        if (_instanceCount == 0) return;
-        pass.SetPipeline(_pipeline!);
+        pass.SetPipeline(_pipeline);
         pass.SetBindGroup(0, _bindGroup!);
         pass.SetVertexBuffer(0, _cubeVertices);
-        pass.SetVertexBuffer(1, _instances);
+        pass.SetVertexBuffer(1, _instanceBuffer);
         pass.SetIndexBuffer(_cubeIndices, IndexFormat.Uint16);
-        pass.DrawIndexed(_indexCount, (uint)_instanceCount);
+        pass.DrawIndexed(_indexCount, (uint)_instances.Count);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
-        _watcher.Dispose();
+        _watcher?.Dispose();
         _bindGroup?.Dispose();
         _pipeline?.Dispose();
         _shader?.Dispose();
-        _globals.Dispose();
-        _instances.Dispose();
-        _cubeIndices.Dispose();
-        _cubeVertices.Dispose();
+        _globals?.Dispose();
+        _instanceBuffer?.Dispose();
+        _cubeIndices?.Dispose();
+        _cubeVertices?.Dispose();
     }
 }

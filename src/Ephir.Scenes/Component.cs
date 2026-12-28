@@ -1,0 +1,76 @@
+using System.Numerics;
+using Ephir.Graphics;
+using Ephir.Platform;
+
+namespace Ephir.Scenes;
+
+/// <summary>
+/// A piece of behavior or data on an <see cref="Entity"/>. Subclass it for your game's scripts.
+/// Public fields and properties of supported types are saved with the scene and shown in the inspector.
+/// </summary>
+/// <remarks>
+/// Lifecycle: <see cref="Awake"/> when the component joins a scene (edit and play mode),
+/// <see cref="Start"/> before its first update in play mode, then <see cref="Update"/> every frame and
+/// <see cref="FixedUpdate"/> at a fixed rate, and <see cref="OnDestroy"/> when it is removed.
+/// </remarks>
+/// <example><code>
+/// public sealed class Spinner : Component
+/// {
+///     [Range(0, 360)] public float DegreesPerSecond = 90;
+///     protected override void Update(GameTime time) =>
+///         Transform.LocalEulerAngles += new Vector3(0, DegreesPerSecond * time.DeltaTime, 0);
+/// }
+/// </code></example>
+public abstract class Component
+{
+    /// <summary>Disabled components don't update or render.</summary>
+    [HideInInspector] public bool Enabled { get; set; } = true;
+
+    public Entity Entity { get; internal set; } = null!;
+    public Transform Transform => Entity.Transform;
+    public Scene Scene => Entity.Scene;
+
+    /// <summary>True while the component and its entity (and all parents) are enabled and active.</summary>
+    public bool IsActive => Enabled && Entity.ActiveInHierarchy;
+
+    internal bool Started;
+
+    // ---------------------------------------------------------------- lifecycle
+
+    /// <summary>Called when the component joins a scene, in edit and play mode, after the scene's references are resolved.</summary>
+    protected internal virtual void Awake() { }
+
+    /// <summary>Called once before the first <see cref="Update"/> in play mode.</summary>
+    protected internal virtual void Start() { }
+
+    protected internal virtual void Update(GameTime time) { }
+
+    protected internal virtual void FixedUpdate(float dt) { }
+
+    /// <summary>Called after a value was changed in the inspector or loaded from a file.</summary>
+    protected internal virtual void OnValidate() { }
+
+    /// <summary>Called when the component or its entity is destroyed, or the scene is unloaded.</summary>
+    protected internal virtual void OnDestroy() { }
+
+    // ---------------------------------------------------------------- helpers for scripts
+
+    public T? GetComponent<T>() where T : class => Entity.GetComponent<T>();
+
+    /// <summary>The running game. Throws when the scene isn't attached to one (for example in unit tests).</summary>
+    protected SceneGame Game => Scene.Game ?? throw new InvalidOperationException("This scene is not running in a game.");
+
+    protected Input Input => Game.Input;
+
+    /// <summary>The camera the game is seen through (the scene's main camera).</summary>
+    protected Camera? MainCamera => Scene.MainCamera?.Camera;
+
+    /// <summary>A ray from the main camera through the mouse cursor, or null when the cursor is outside the game view.</summary>
+    protected Ray? MouseRay() => Game.MouseRay();
+
+    protected Entity Instantiate(Entity original, Entity? parent = null) => Scene.Instantiate(original, parent);
+
+    protected void Destroy(Entity entity) => Scene.Destroy(entity);
+
+    protected static Vector3 V(float x, float y, float z) => new(x, y, z);
+}
