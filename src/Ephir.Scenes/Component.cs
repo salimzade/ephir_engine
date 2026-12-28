@@ -1,5 +1,6 @@
 using System.Numerics;
 using Ephir.Graphics;
+using Ephir.Physics;
 using Ephir.Platform;
 
 namespace Ephir.Scenes;
@@ -53,6 +54,19 @@ public abstract class Component
     /// <summary>Called when the component or its entity is destroyed, or the scene is unloaded.</summary>
     protected internal virtual void OnDestroy() { }
 
+    // ---------------------------------------------------------------- physics callbacks (sent to the entity with the rigidbody)
+
+    /// <summary>This entity's collider started touching another one.</summary>
+    protected internal virtual void OnCollisionEnter(Collision collision) { }
+
+    /// <summary>This entity's collider stopped touching another one.</summary>
+    protected internal virtual void OnCollisionExit(Collision collision) { }
+
+    /// <summary>Something entered a trigger: this entity's, or the trigger we entered is <paramref name="other"/>.</summary>
+    protected internal virtual void OnTriggerEnter(Collider other) { }
+
+    protected internal virtual void OnTriggerExit(Collider other) { }
+
     // ---------------------------------------------------------------- helpers for scripts
 
     public T? GetComponent<T>() where T : class => Entity.GetComponent<T>();
@@ -61,6 +75,12 @@ public abstract class Component
     protected SceneGame Game => Scene.Game ?? throw new InvalidOperationException("This scene is not running in a game.");
 
     protected Input Input => Game.Input;
+
+    /// <summary>The scene's physics: <c>Physics.Raycast(...)</c>, <c>Physics.OverlapSphere(...)</c>, <c>Physics.Gravity</c>.</summary>
+    protected PhysicsWorld Physics => Scene.Physics;
+
+    /// <summary>The rigidbody on this entity, or null.</summary>
+    protected Rigidbody? Rigidbody => Entity.GetComponent<Rigidbody>();
 
     /// <summary>The camera the game is seen through (the scene's main camera).</summary>
     protected Camera? MainCamera => Scene.MainCamera?.Camera;

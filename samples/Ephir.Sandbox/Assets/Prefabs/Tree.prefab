@@ -33,6 +33,18 @@
           "data": {
             "Enabled": true
           }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
         }
       ]
     },

@@ -42,7 +42,7 @@ public sealed class ScriptCompiler
     static readonly string[] GlobalUsings =
     [
         "System", "System.Collections.Generic", "System.IO", "System.Linq", "System.Threading", "System.Threading.Tasks",
-        "System.Numerics", "Ephir", "Ephir.Graphics", "Ephir.Render2D", "Ephir.Scenes", "Ephir.Scenes.Components", "Ephir.Scenes.Rendering",
+        "System.Numerics", "Ephir", "Ephir.Graphics", "Ephir.Render2D", "Ephir.Scenes", "Ephir.Scenes.Components", "Ephir.Scenes.Rendering", "Ephir.Physics",
     ];
 
     // Warnings that only add noise for scripts.

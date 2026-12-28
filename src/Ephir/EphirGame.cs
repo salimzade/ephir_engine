@@ -29,6 +29,9 @@ public abstract class EphirGame : IDisposable
     /// <summary>Mouse position relative to the game viewport's top-left corner.</summary>
     public Vector2 ViewportMouse => Input.MousePosition - Viewport.Position;
 
+    /// <summary>How far the frame is between the last fixed update and the next (0..1), for interpolating physics.</summary>
+    public float FixedAlpha { get; private set; } = 1f;
+
     /// <summary>Seconds per fixed update. Default 1/60.</summary>
     public double FixedTimeStep { get; set; } = 1.0 / 60.0;
 
@@ -108,6 +111,7 @@ public abstract class EphirGame : IDisposable
                     FixedUpdate((float)FixedTimeStep);
                     accumulator -= FixedTimeStep;
                 }
+                FixedAlpha = (float)(accumulator / FixedTimeStep);
                 Update(Time);
             }
 

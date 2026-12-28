@@ -456,7 +456,9 @@ sealed partial class SceneEditor : IDisposable
     void DrawOverlay(RenderContext ctx)
     {
         if (ctx.IsEditorView && _settings.ShowGrid) DrawGrid(ctx);
+        if (_settings.ShowColliders && (ctx.IsEditorView || !IsPlaying)) DrawColliders(ctx);
         if (GameGetsInput || Selected is not { } e || !e.ActiveInHierarchy) return;
+        DrawColliders(ctx, e);
 
         var accent = Linear(Theme.Accent, 1f);
         if (BoundsOf(e) is { } b)
@@ -471,6 +473,30 @@ sealed partial class SceneEditor : IDisposable
             ctx.DrawOverlayLine(p - Vector3.UnitX * s, p + Vector3.UnitX * s, accent);
             ctx.DrawOverlayLine(p - Vector3.UnitY * s, p + Vector3.UnitY * s, accent);
             ctx.DrawOverlayLine(p - Vector3.UnitZ * s, p + Vector3.UnitZ * s, accent);
+        }
+    }
+
+    static readonly Color ColliderColor = new(0.45f, 1f, 0.55f, 0.45f);
+    static readonly Color TriggerColor = new(1f, 0.75f, 0.3f, 0.45f);
+
+    /// <summary>Wireframes of every collider (faint, hidden behind geometry), or of one entity's (bright, on top).</summary>
+    void DrawColliders(RenderContext ctx, Entity? only = null)
+    {
+        var entities = only is null ? Scene.All() : only.SelfAndDescendants();
+        foreach (var e in entities)
+        {
+            if (!e.ActiveInHierarchy) continue;
+            foreach (var c in e.GetComponents<Ephir.Physics.Collider>())
+            {
+                if (!c.Enabled) continue;
+                var color = c.IsTrigger ? TriggerColor : ColliderColor;
+                if (only is null) c.DrawOutline((a, b) => ctx.DrawLine(a, b, color));
+                else
+                {
+                    var bright = color with { A = 1f };
+                    c.DrawOutline((a, b) => ctx.DrawOverlayLine(a, b, bright));
+                }
+            }
         }
     }
 

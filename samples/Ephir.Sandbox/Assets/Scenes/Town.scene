@@ -26,6 +26,140 @@
             "PathTexture": "Sprites/stone.png",
             "Crossroads": true
           }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [10, -0.5, 10],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [20, 1, 20]
+          }
+        }
+      ]
+    },
+    {
+      "id": "2218bcff9e814f338650839c21f07f01",
+      "name": "Walls",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "55fc6ccefe3d4f37bb8998760636df96",
+      "name": "North",
+      "parent": "2218bcff9e814f338650839c21f07f01",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 1, -0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [22, 2, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ddec7a6af6e546ebad6fb0097fcedb09",
+      "name": "South",
+      "parent": "2218bcff9e814f338650839c21f07f01",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 1, 20.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [22, 2, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "8d4a475dab3044a589cce319c33bc507",
+      "name": "West",
+      "parent": "2218bcff9e814f338650839c21f07f01",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.5, 1, 10],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 20]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cc84194e388f4197bab4a95b9f3fb385",
+      "name": "East",
+      "parent": "2218bcff9e814f338650839c21f07f01",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20.5, 1, 10],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 20]
+          }
         }
       ]
     },
@@ -43,13 +177,39 @@
           }
         },
         {
+          "type": "Ephir.Physics.Rigidbody",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 1,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.45, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Layer": 0,
+            "Radius": 0.25,
+            "Height": 0.9
+          }
+        },
+        {
           "type": "Ephir.Sandbox.HeroController",
           "data": {
             "Enabled": true,
             "Speed": 3.5,
-            "Radius": 0.25,
             "Body": "fe1d2f8365204222adc5a838c8acd13d",
-            "BobHeight": 0.06
+            "BobHeight": 0.06,
+            "JumpSpeed": 5
           }
         }
       ]
@@ -132,8 +292,7 @@
             "MaxHeight": 4,
             "HighlightHoveredTile": true,
             "Highlight": "Sprites/highlight.png",
-            "HighlightColor": [1, 0.85, 0.2, 0.6],
-            "KeepClear": "d7d590057d084a3d9da3540c17a3b3c7"
+            "HighlightColor": [1, 0.85, 0.2, 0.6]
           }
         }
       ]
@@ -150,6 +309,17 @@
             "LocalPosition": [3, 0, 3],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -177,6 +347,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -198,6 +379,17 @@
             "LocalPosition": [4, 0, 3],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -225,6 +417,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -246,6 +449,17 @@
             "LocalPosition": [5, 0, 3],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -273,6 +487,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -294,6 +519,17 @@
             "LocalPosition": [13, 0, 3],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
           }
         },
         {
@@ -321,6 +557,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -342,6 +589,17 @@
             "LocalPosition": [13, 0, 5],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
           }
         },
         {
@@ -369,6 +627,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -390,6 +659,17 @@
             "LocalPosition": [14, 0, 4],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
           }
         },
         {
@@ -417,6 +697,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -438,6 +729,17 @@
             "LocalPosition": [3, 0, 13],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
           }
         },
         {
@@ -465,6 +767,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -486,6 +799,17 @@
             "LocalPosition": [4, 0, 13],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
           }
         },
         {
@@ -513,6 +837,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -534,6 +869,17 @@
             "LocalPosition": [14, 0, 14],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -561,6 +907,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -582,6 +939,17 @@
             "LocalPosition": [14, 0, 16],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -609,6 +977,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -630,6 +1009,17 @@
             "LocalPosition": [15, 0, 15],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -657,6 +1047,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -678,6 +1079,17 @@
             "LocalPosition": [16, 0, 14],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -705,6 +1117,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -726,6 +1149,17 @@
             "LocalPosition": [16, 0, 16],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
           }
         },
         {
@@ -753,6 +1187,17 @@
           }
         },
         {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 2, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 4, 1]
+          }
+        },
+        {
           "type": "Ephir.Sandbox.BlockStack",
           "data": {
             "Enabled": true,
@@ -774,6 +1219,17 @@
             "LocalPosition": [15, 0, 9],
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
           }
         },
         {

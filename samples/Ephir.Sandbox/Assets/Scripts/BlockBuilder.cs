@@ -1,6 +1,7 @@
 using System.Numerics;
 using Ephir;
 using Ephir.Graphics;
+using Ephir.Physics;
 using Ephir.Render2D;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
@@ -8,7 +9,10 @@ using Ephir.Scenes.Rendering;
 
 namespace Ephir.Sandbox;
 
-/// <summary>Left click raises a block on the hovered tile, right click lowers it. New blocks become children of this entity.</summary>
+/// <summary>
+/// Left click raises a block on the hovered tile, right click lowers it. New blocks become children of this entity.
+/// The hovered tile comes from a physics raycast; tiles where a rigidbody stands (the hero) can't be built on.
+/// </summary>
 [ComponentMenu("Town/Block Builder")]
 public sealed class BlockBuilder : Component, IRenderer
 {
@@ -16,7 +20,6 @@ public sealed class BlockBuilder : Component, IRenderer
     public bool HighlightHoveredTile = true;
     [Asset(".png")] public string Highlight = "Sprites/highlight.png";
     public Color HighlightColor = new(1f, 0.85f, 0.2f, 0.6f);
-    [Tooltip("Entity whose tile can't be built on (usually the hero).")] public Entity? KeepClear;
 
     (int X, int Z)? _hovered;
     float _hoverTop;
@@ -27,19 +30,13 @@ public sealed class BlockBuilder : Component, IRenderer
         if (MouseRay() is not { } ray) return;
         var grid = TownGrid.Build(Scene);
 
-        float best = float.MaxValue;
-        foreach (var (cell, block) in grid.Blocks)
+        // Blocks and the ground both have colliders: the ray finds whichever is in front.
+        if (!Physics.Raycast(ray, out var hit)) return;
+        if (hit.Entity.GetComponent<BlockStack>() is { } hitBlock) _hovered = hitBlock.Cell;
+        else
         {
-            if (block.GetBounds() is { } box && box.Intersect(ray) is { } t && t < best)
-            {
-                best = t;
-                _hovered = cell;
-            }
-        }
-        if (_hovered is null && ray.IntersectPlaneY(0) is { } ground)
-        {
-            var cell = ((int)MathF.Floor(ground.X), (int)MathF.Floor(ground.Z));
-            if (grid.OnGround(cell.Item1, cell.Item2)) _hovered = cell;
+            var cell = ((int)MathF.Floor(hit.Point.X), (int)MathF.Floor(hit.Point.Z));
+            if (hit.Point.Y < 0.05f && grid.OnGround(cell.Item1, cell.Item2)) _hovered = cell;
         }
         if (_hovered is not { } tile) return;
 
@@ -52,6 +49,7 @@ public sealed class BlockBuilder : Component, IRenderer
             {
                 var e = Scene.CreateEntity($"Block {tile.X},{tile.Z}", Entity);
                 e.Transform.Position = new Vector3(tile.X, 0, tile.Z);
+                e.AddComponent<BoxCollider>();
                 e.AddComponent<BlockStack>();
             }
             else stack.Height = Math.Min(stack.Height + 1, MaxHeight);
@@ -63,11 +61,13 @@ public sealed class BlockBuilder : Component, IRenderer
         }
     }
 
+    /// <summary>True when a rigidbody (the hero, a crate) stands on the tile: building there would trap it.</summary>
     bool IsKeptClear((int X, int Z) tile)
     {
-        if (KeepClear is null) return false;
-        var p = KeepClear.Transform.Position;
-        return (int)MathF.Floor(p.X) == tile.X && (int)MathF.Floor(p.Z) == tile.Z;
+        var center = new Vector3(tile.X + 0.5f, 0.5f + _hoverTop, tile.Z + 0.5f);
+        foreach (var c in Physics.OverlapBox(center, new Vector3(0.9f, 0.9f, 0.9f)))
+            if (c.AttachedRigidbody is not null) return true;
+        return false;
     }
 
     public void Render(RenderContext ctx)

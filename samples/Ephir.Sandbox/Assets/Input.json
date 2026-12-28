@@ -4,14 +4,75 @@
     {
       "name": "Move",
       "type": "Vector2",
-      "bindings": ["Key/W,Key/S,Key/A,Key/D", "Key/Up,Key/Down,Key/Left,Key/Right", "Gamepad/LeftStick", "Gamepad/DPad"]
+      "bindings": [
+        "Key/W,Key/S,Key/A,Key/D",
+        "Key/Up,Key/Down,Key/Left,Key/Right",
+        "Gamepad/LeftStick",
+        "Gamepad/DPad"
+      ]
     },
-    { "name": "TurnLeft", "type": "Button", "bindings": ["Key/Q", "Gamepad/LeftBumper"] },
-    { "name": "TurnRight", "type": "Button", "bindings": ["Key/E", "Gamepad/RightBumper"] },
-    { "name": "Zoom", "type": "Axis", "bindings": ["Mouse/Wheel"] },
-    { "name": "CameraStyle", "type": "Button", "bindings": ["Key/Tab", "Gamepad/Y"] },
-    { "name": "Build", "type": "Button", "bindings": ["Mouse/Left", "Gamepad/A"] },
-    { "name": "Demolish", "type": "Button", "bindings": ["Mouse/Right", "Gamepad/B"] },
-    { "name": "Quit", "type": "Button", "bindings": ["Key/Escape", "Gamepad/Back"] }
+    {
+      "name": "Jump",
+      "type": "Button",
+      "bindings": [
+        "Key/Space",
+        "Gamepad/X"
+      ]
+    },
+    {
+      "name": "TurnLeft",
+      "type": "Button",
+      "bindings": [
+        "Key/Q",
+        "Gamepad/LeftBumper"
+      ]
+    },
+    {
+      "name": "TurnRight",
+      "type": "Button",
+      "bindings": [
+        "Key/E",
+        "Gamepad/RightBumper"
+      ]
+    },
+    {
+      "name": "Zoom",
+      "type": "Axis",
+      "bindings": [
+        "Mouse/Wheel"
+      ]
+    },
+    {
+      "name": "CameraStyle",
+      "type": "Button",
+      "bindings": [
+        "Key/Tab",
+        "Gamepad/Y"
+      ]
+    },
+    {
+      "name": "Build",
+      "type": "Button",
+      "bindings": [
+        "Mouse/Left",
+        "Gamepad/A"
+      ]
+    },
+    {
+      "name": "Demolish",
+      "type": "Button",
+      "bindings": [
+        "Mouse/Right",
+        "Gamepad/B"
+      ]
+    },
+    {
+      "name": "Quit",
+      "type": "Button",
+      "bindings": [
+        "Key/Escape",
+        "Gamepad/Back"
+      ]
+    }
   ]
 }

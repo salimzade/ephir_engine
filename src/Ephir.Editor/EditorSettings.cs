@@ -17,6 +17,7 @@ public sealed class EditorSettings
     public bool ShowSidePanel { get; set; } = true;
     public bool ShowHierarchy { get; set; } = true;
     public bool ShowGrid { get; set; } = true;
+    public bool ShowColliders { get; set; } = true;
     /// <summary>Viewport transform tool: 0 = move, 1 = rotate, 2 = scale.</summary>
     public int GizmoTool { get; set; }
     /// <summary>Move and rotate along the entity's own axes instead of the world's.</summary>
