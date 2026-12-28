@@ -4,6 +4,10 @@ using Silk.NET.Input;
 
 namespace Ephir.Editor.ImGuiBackend;
 
+// The editor UI reads raw Silk.NET events; Ephir.Key and Ephir.MouseButton are for game code.
+using Key = Silk.NET.Input.Key;
+using MouseButton = Silk.NET.Input.MouseButton;
+
 /// <summary>Feeds raw keyboard and mouse events into ImGui.</summary>
 public sealed class ImGuiInput : IDisposable
 {

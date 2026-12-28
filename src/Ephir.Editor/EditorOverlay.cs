@@ -19,11 +19,11 @@ namespace Ephir.Editor;
 /// </code></example>
 public sealed unsafe class EditorOverlay : IGameOverlay
 {
-    enum Page { Viewport, Assets, Console, Stats }
+    enum Page { Viewport, Assets, Console, Stats, Input }
 
     static readonly (Page Page, Icon Icon, string Name)[] Pages =
     [
-        (Page.Viewport, Icon.Monitor, "Viewport"), (Page.Assets, Icon.Folder, "Assets"),
+        (Page.Viewport, Icon.Monitor, "Viewport"), (Page.Assets, Icon.Folder, "Assets"), (Page.Input, Icon.Keyboard, "Input"),
         (Page.Console, Icon.Terminal, "Console"), (Page.Stats, Icon.Chart, "Stats"),
     ];
 
@@ -36,6 +36,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
     ConsolePanel _console = null!;
     StatsPanel _stats = null!;
     SettingsDialog _settingsDialog = null!;
+    InputPanel _inputPage = null!;
     SceneEditor? _scene;
     Action<string[]> _onDrop = null!;
 
@@ -67,6 +68,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         _renderer.RebuildFontAtlas();
         _input = new ImGuiInput(game.Input.Raw);
         _toasts = new Toasts { Muted = _settings.Toasts == 2 };
+        _inputPage = new InputPanel(game.Input, _toasts);
         _assets = new AssetBrowser(game.Graphics, _renderer, _settings, _toasts, Assets.Root);
         _console = new ConsolePanel();
         _stats = new StatsPanel();
@@ -525,6 +527,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
             case Page.Viewport: DrawViewportPage(); break;
             case Page.Assets: _assets.DrawPage(); break;
             case Page.Console: _console.DrawPage(); break;
+            case Page.Input: _inputPage.DrawPage(); break;
             case Page.Stats: _stats.DrawPage(_game, _viewportSize * ImGui.GetIO().DisplayFramebufferScale); break;
         }
         ImGui.EndChild();

@@ -5,7 +5,6 @@ using Ephir.Render2D;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
-using Silk.NET.Input;
 
 namespace Ephir.Sandbox;
 
@@ -47,7 +46,7 @@ public sealed class BlockBuilder : Component, IRenderer
         grid.Blocks.TryGetValue(tile, out var stack);
         _hoverTop = stack?.Height ?? 0;
 
-        if (Input.WasPressed(MouseButton.Left) && !grid.Obstacles.Contains(tile) && !IsKeptClear(tile))
+        if (Input.Action("Build").Pressed && !grid.Obstacles.Contains(tile) && !IsKeptClear(tile))
         {
             if (stack is null)
             {
@@ -57,7 +56,7 @@ public sealed class BlockBuilder : Component, IRenderer
             }
             else stack.Height = Math.Min(stack.Height + 1, MaxHeight);
         }
-        if (Input.WasPressed(MouseButton.Right) && stack is not null)
+        if (Input.Action("Demolish").Pressed && stack is not null)
         {
             if (stack.Height > 1) stack.Height--;
             else Destroy(stack.Entity);

@@ -4,7 +4,6 @@ using Ephir.Graphics;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
-using Silk.NET.Input;
 
 namespace Ephir.Sandbox;
 
@@ -26,11 +25,9 @@ public sealed class HeroController : Component
         var forward = Vector3.Normalize(camera.Forward with { Y = 0 });
         var right = Vector3.Normalize(camera.Right with { Y = 0 });
 
-        var move = Vector3.Zero;
-        if (Input.IsDown(Key.W)) move += forward;
-        if (Input.IsDown(Key.S)) move -= forward;
-        if (Input.IsDown(Key.D)) move += right;
-        if (Input.IsDown(Key.A)) move -= right;
+        // "Move" is WASD, the arrow keys, the left stick or the d-pad (see Assets/Input.json).
+        var input = Input.Axis2D("Move");
+        var move = forward * input.Y + right * input.X;
 
         var bodyTransform = Body?.Transform;
         if (move == Vector3.Zero)
@@ -40,7 +37,7 @@ public sealed class HeroController : Component
             return;
         }
 
-        move = Vector3.Normalize(move) * Speed * time.DeltaTime;
+        move *= Speed * time.DeltaTime; // a half-tilted stick walks at half speed
         _walkTime += time.DeltaTime;
         if (Body?.GetComponent<SpriteRenderer>() is { } sprite && MathF.Abs(Vector3.Dot(move, right)) > 1e-4f)
             sprite.FlipX = Vector3.Dot(move, right) < 0;
