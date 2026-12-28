@@ -34,6 +34,7 @@ public sealed class TestScript : Component
     }
 }
 
+[Collection("ComponentTypes")]
 public class SceneTests
 {
     static GameTime Frame => new(1f / 60f, 0, 0, 60);

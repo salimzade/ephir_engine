@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ephir.Scenes\Ephir.Scenes.csproj" />
+    <ProjectReference Include="..\..\src\Ephir.Editor\Ephir.Editor.csproj" />
   </ItemGroup>
 
 </Project>

@@ -63,6 +63,9 @@ public static partial class Members
     /// <summary>Saved members in declaration order, base classes first.</summary>
     public static IReadOnlyList<ComponentMember> Of(Type type) => Cache.GetOrAdd(type, Build);
 
+    /// <summary>Forget cached member lists (after scripts were reloaded, so old types can be unloaded).</summary>
+    public static void ClearCache() => Cache.Clear();
+
     static ComponentMember[] Build(Type type)
     {
         var chain = new List<Type>();
@@ -109,14 +112,41 @@ public static class ComponentTypes
 {
     static readonly ConcurrentDictionary<string, Type?> ByName = new();
     static Type[]? _all;
+    static Assembly? _scripts;
 
-    public static IReadOnlyList<Type> All => _all ??= AppDomain.CurrentDomain.GetAssemblies()
-        .Where(a => !a.IsDynamic)
-        .SelectMany(SafeTypes)
-        .Where(t => t.IsSubclassOf(typeof(Component)) && !t.IsAbstract && !t.IsGenericType &&
-                    t != typeof(Transform) && t != typeof(MissingComponent) && t.GetConstructor(Type.EmptyTypes) is not null)
-        .OrderBy(t => MenuPath(t), StringComparer.OrdinalIgnoreCase)
-        .ToArray();
+    /// <summary>
+    /// The hot-reloaded script assembly (set by the editor), or null. Its types replace compiled-in types with the
+    /// same full name, so a game's scripts can be built into the game and still be edited while the editor runs.
+    /// </summary>
+    public static Assembly? ScriptAssembly => _scripts;
+
+    /// <summary>Switches to a new script assembly (or back to the compiled-in types with null).</summary>
+    public static void UseScriptAssembly(Assembly? scripts)
+    {
+        _scripts = scripts;
+        Members.ClearCache();
+        Refresh();
+    }
+
+    public static IReadOnlyList<Type> All => _all ??= BuildAll();
+
+    static Type[] BuildAll()
+    {
+        static bool IsComponent(Type t) =>
+            t.IsSubclassOf(typeof(Component)) && !t.IsAbstract && !t.IsGenericType &&
+            t != typeof(Transform) && t != typeof(MissingComponent) && t.GetConstructor(Type.EmptyTypes) is not null;
+
+        var scripts = _scripts is null ? [] : SafeTypes(_scripts).Where(IsComponent).ToArray();
+        var replaced = scripts.Select(t => t.FullName).ToHashSet();
+        // Old script assemblies may linger until the GC unloads them: only non-collectible ones count.
+        var builtIn = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic && !a.IsCollectible)
+            .SelectMany(SafeTypes)
+            .Where(t => IsComponent(t) && !replaced.Contains(t.FullName));
+        return builtIn.Concat(scripts)
+            .OrderBy(t => MenuPath(t), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 
     /// <summary>Forget the cached list (after loading new assemblies).</summary>
     public static void Refresh()
@@ -124,6 +154,9 @@ public static class ComponentTypes
         _all = null;
         ByName.Clear();
     }
+
+    /// <summary>True when <paramref name="t"/> comes from the hot-reloaded script assembly.</summary>
+    public static bool IsScript(Type t) => _scripts is not null && t.Assembly == _scripts;
 
     static IEnumerable<Type> SafeTypes(Assembly a)
     {

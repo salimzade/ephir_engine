@@ -18,6 +18,9 @@ public static class Assets
         set => _root = value;
     }
 
+    /// <summary>True when assets are read from the game's source folder (development), so edits can hot-reload.</summary>
+    public static bool IsSourceFolder => Root != System.IO.Path.Combine(AppContext.BaseDirectory, "Assets");
+
     public static string Path(string relative) => System.IO.Path.Combine(Root, relative);
 
     public static string ReadText(string relative) => File.ReadAllText(Path(relative));
