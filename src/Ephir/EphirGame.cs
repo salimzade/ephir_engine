@@ -35,6 +35,8 @@ public abstract class EphirGame : IDisposable
     /// <summary>Background color used by the default <see cref="Render"/>.</summary>
     public Color ClearColor { get; set; } = Color.EphirNight;
 
+    FileWatcher? _inputWatcher;
+
     /// <summary>Largest frame time the loop will simulate, so a hitch doesn't cause a spiral of catch-up steps.</summary>
     const double MaxFrameTime = 0.25;
 
@@ -63,6 +65,7 @@ public abstract class EphirGame : IDisposable
 
         var (ww, wh) = Window.Size;
         Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
+        LoadInputActions();
         Init();
         Overlay?.Attach(this);
 
@@ -76,6 +79,7 @@ public abstract class EphirGame : IDisposable
         {
             Window.PollEvents();
             if (Window.IsClosing) break;
+            if (_inputWatcher?.PollChanged() == true) LoadInputActions(reload: true);
 
             double now = clock.Elapsed.TotalSeconds;
             double frameTime = Math.Min(now - previous, MaxFrameTime);
@@ -126,8 +130,31 @@ public abstract class EphirGame : IDisposable
         Log.Info("Ephir stopped");
     }
 
+    /// <summary>Loads <c>Assets/Input.json</c> (or default actions when the game has none) and watches it for edits.</summary>
+    void LoadInputActions(bool reload = false)
+    {
+        var path = Assets.Path(InputActionSet.DefaultFile);
+        try
+        {
+            if (File.Exists(path))
+            {
+                var json = File.ReadAllText(path);
+                if (reload && json == Input.Actions.ToJson()) return; // our own save (e.g. from the editor's Input page)
+                Input.Actions.Load(json);
+                if (reload) Log.Info($"Input actions reloaded ({Input.Actions.All.Count})");
+            }
+            else if (!reload) Input.Actions.AddDefaults();
+        }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            Log.Error($"{InputActionSet.DefaultFile} could not be read: {e.Message}");
+        }
+        if (_inputWatcher is null && Assets.IsSourceFolder && Directory.Exists(Assets.Root)) _inputWatcher = new FileWatcher(path);
+    }
+
     public virtual void Dispose()
     {
+        _inputWatcher?.Dispose();
         Overlay?.Dispose();
         Graphics?.Dispose();
         Window?.Dispose();

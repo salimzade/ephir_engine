@@ -4,7 +4,6 @@ using Ephir.Graphics;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
-using Silk.NET.Input;
 
 namespace Ephir.Sandbox;
 
@@ -48,14 +47,14 @@ public sealed class CameraController : Component
     {
         if (GetComponent<SceneCamera>() is not { } cam) return;
         float dt = time.DeltaTime;
-        if (Input.WasPressed(Key.Tab))
+        if (Input.Action("CameraStyle").Pressed)
         {
             Style = (CameraStyle)(((int)Style + 1) % 3);
             Log.Info($"Camera: {Members.Nicify(Style.ToString())}");
         }
-        if (Input.WasPressed(Key.Q)) _targetYaw -= 90f;
-        if (Input.WasPressed(Key.E)) _targetYaw += 90f;
-        if (Input.ScrollDelta != 0) Zoom = Math.Clamp(Zoom * MathF.Pow(0.88f, Input.ScrollDelta), 4f, 40f);
+        if (Input.Action("TurnLeft").Pressed) _targetYaw -= 90f;
+        if (Input.Action("TurnRight").Pressed) _targetYaw += 90f;
+        if (Input.Axis("Zoom") is var zoom and not 0) Zoom = Math.Clamp(Zoom * MathF.Pow(0.88f, zoom), 4f, 40f);
         cam.Yaw += (_targetYaw - cam.Yaw) * (1f - MathF.Exp(-12f * dt));
         Apply();
 

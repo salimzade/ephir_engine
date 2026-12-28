@@ -66,6 +66,22 @@ public sealed class Spinner : Component
 Hooks: `Awake`, `Start`, `Update`, `FixedUpdate`, `OnValidate` (after an Inspector edit), `OnDestroy`. Helpers:
 `GetComponent<T>()`, `Input`, `MainCamera`, `MouseRay()`, `Instantiate`, `Destroy`, `Scene.Find(...)`.
 
+### Input actions
+
+Scripts read named actions instead of keys, so players can rebind them and gamepads just work:
+
+```csharp
+var move = Input.Axis2D("Move");             // WASD, arrows, left stick or d-pad; x right, y forward
+if (Input.Action("Jump").Pressed) Jump();
+Zoom *= MathF.Pow(0.9f, Input.Axis("Zoom")); // mouse wheel
+```
+
+Actions live in `Assets/Input.json` and are edited on the editor's **Input** page: pick a type (Button, Axis,
+Vector2), add bindings by pressing the key or button, and watch each action's live value. Bindings are paths such as
+`Key/Space`, `Mouse/Left`, `Gamepad/A`, `Gamepad/LeftStick`, `Gamepad/RightTrigger`, `Mouse/Wheel`, `Key/A,Key/D`
+(an axis from two keys) or `Key/W,Key/S,Key/A,Key/D` (a direction from four). Raw `Input.IsDown(Key.W)`,
+`Input.LeftStick` and friends are still there; `Key`, `MouseButton` and `GamepadButton` are Ephir's own types.
+
 ### Prefabs
 
 A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
@@ -85,14 +101,14 @@ The trees are copies of `Assets/Prefabs/Tree.prefab`.
 
 Play mode in the sandbox:
 
-| Input | Action |
-|---|---|
-| WASD | Walk (relative to the camera) |
-| Q / E | Rotate the camera 90° |
-| Mouse wheel | Zoom |
-| Tab | Cycle camera: isometric 2:1, true isometric, perspective |
-| Left / right click | Raise / lower a block on the tile under the cursor |
-| Esc | Quit (without the editor) |
+| Keyboard / mouse | Gamepad | Action |
+|---|---|---|
+| WASD or arrows | Left stick or d-pad | Walk (relative to the camera) |
+| Q / E | LB / RB | Rotate the camera 90° |
+| Mouse wheel | | Zoom |
+| Tab | Y | Cycle camera: isometric 2:1, true isometric, perspective |
+| Left / right click | A / B | Raise / lower a block on the tile under the cursor |
+| Esc | Back | Quit (without the editor) |
 
 Edit `samples/Ephir.Sandbox/Assets/Shaders/blocks.wgsl` while it runs: the shader reloads on save,
 and a broken shader logs its error while the previous version keeps running.
@@ -146,7 +162,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs~~ — next: physics, input actions
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads~~ — next: physics
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

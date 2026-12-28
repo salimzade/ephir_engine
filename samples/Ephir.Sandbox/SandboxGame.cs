@@ -3,7 +3,6 @@ using Ephir.Platform;
 using Ephir.Render2D;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
-using Silk.NET.Input;
 
 namespace Ephir.Sandbox;
 
@@ -23,12 +22,12 @@ public sealed class SandboxGame : SceneGame
     protected override void OnInit()
     {
         Procedural.EnsureSprites();
-        Log.Info("Play mode: WASD move · Q/E rotate · scroll zoom · Tab camera style · LMB raise · RMB lower");
+        Log.Info("Play mode: WASD or left stick move · Q/E rotate · scroll zoom · Tab camera style · LMB raise · RMB lower (actions in Assets/Input.json)");
     }
 
     protected override void Update(GameTime time)
     {
-        if (Overlay is null && Input.WasPressed(Key.Escape)) Exit();
+        if (Overlay is null && Input.Action("Quit").Pressed) Exit();
         base.Update(time);
     }
 
