@@ -130,6 +130,8 @@ Mouse picking: `camera.ScreenPointToRay(mouse, width, height).IntersectPlaneY(0)
 
 ## Roadmap
 
+The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
+
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
 3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload~~ — next: prefabs, input actions
