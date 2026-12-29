@@ -35,6 +35,31 @@ public abstract class EphirGame : IDisposable
     /// <summary>Seconds per fixed update. Default 1/60.</summary>
     public double FixedTimeStep { get; set; } = 1.0 / 60.0;
 
+    /// <summary>
+    /// How fast game time runs: 1 normal, 0.5 slow motion, 0 paused (no fixed updates or physics; <c>Update</c> still runs
+    /// with a zero <see cref="GameTime.DeltaTime"/>, so menus keep working with <see cref="GameTime.UnscaledDeltaTime"/>).
+    /// </summary>
+    public float TimeScale
+    {
+        get => _timeScale;
+        set => _timeScale = Math.Max(0f, value);
+    }
+
+    float _timeScale = 1f;
+    double _freeze;
+
+    /// <summary>Stops game time for a moment of real time ("hitstop"), e.g. <c>Freeze(0.06f)</c> when a heavy blow lands.</summary>
+    public void Freeze(float seconds) => _freeze = Math.Max(_freeze, seconds);
+
+    /// <summary>Saves the next rendered frame as a PNG (the whole window, editor included).</summary>
+    public void Screenshot(string path)
+    {
+        Graphics.CanCapture = true;
+        _screenshotPath = path;
+    }
+
+    string? _screenshotPath;
+
     /// <summary>Background color used by the default <see cref="Render"/>.</summary>
     public Color ClearColor { get; set; } = Color.EphirNight;
 
@@ -54,6 +79,19 @@ public abstract class EphirGame : IDisposable
     }
 
     protected virtual void Shutdown() { }
+
+    /// <summary>
+    /// EPHIR_SCREENSHOT=path.png saves a frame after EPHIR_SCREENSHOT_FRAME frames (default 90) and, with
+    /// EPHIR_SCREENSHOT_EXIT=1, quits: for checking visuals from scripts and CI.
+    /// </summary>
+    void AutoScreenshot(long frame)
+    {
+        var path = Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT");
+        if (string.IsNullOrEmpty(path)) return;
+        int at = int.TryParse(Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_FRAME"), out var n) ? n : 90;
+        if (frame == at) Screenshot(path);
+        else if (frame == at + 2 && Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_EXIT") == "1") Exit();
+    }
 
     /// <summary>Requests the game to close at the end of the current frame.</summary>
     public void Exit() => Window.Close();
@@ -83,6 +121,7 @@ public abstract class EphirGame : IDisposable
             Window.PollEvents();
             if (Window.IsClosing) break;
             if (_inputWatcher?.PollChanged() == true) LoadInputActions(reload: true);
+            if (Input.WasPressed(Key.F12)) Screenshot(Path.Combine("Screenshots", $"ephir-{DateTime.Now:yyyyMMdd-HHmmss}.png"));
 
             double now = clock.Elapsed.TotalSeconds;
             double frameTime = Math.Min(now - previous, MaxFrameTime);
@@ -97,15 +136,18 @@ public abstract class EphirGame : IDisposable
                 fpsFrames = 0;
             }
 
-            Time = new GameTime((float)frameTime, now, frames, fps);
+            double scaled = _freeze > 0 ? 0 : frameTime * _timeScale;
+            _freeze = Math.Max(0, _freeze - frameTime);
+            var realTime = new GameTime((float)frameTime, now, frames, fps);
+            Time = realTime with { DeltaTime = (float)scaled, UnscaledDeltaTime = (float)frameTime };
 
             (ww, wh) = Window.Size;
             Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
-            Overlay?.BeginFrame(Time);
+            Overlay?.BeginFrame(realTime); // tools run in real time, paused or not
 
             if (Overlay?.ShouldUpdateGame() ?? true)
             {
-                accumulator += frameTime;
+                accumulator += scaled;
                 while (accumulator >= FixedTimeStep)
                 {
                     FixedUpdate((float)FixedTimeStep);
@@ -125,7 +167,18 @@ public abstract class EphirGame : IDisposable
             {
                 if (Overlay is null) Render(frame);
                 else Overlay.Render(frame, Render);
+                if (_screenshotPath is { } shot && Graphics.CanCapture)
+                {
+                    _screenshotPath = null;
+                    frame.Capture((w, h, rgba) =>
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(shot))!);
+                        Png.Write(shot, w, h, rgba);
+                        Log.Info($"Screenshot saved: {Path.GetFullPath(shot)}");
+                    });
+                }
                 Graphics.EndFrame();
+                AutoScreenshot(frames);
                 frames++;
             }
         }

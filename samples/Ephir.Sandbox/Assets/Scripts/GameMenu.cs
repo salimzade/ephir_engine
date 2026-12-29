@@ -1,0 +1,144 @@
+using Ephir;
+using Ephir.Scenes;
+using Ephir.Scenes.Components;
+using Ephir.Scenes.Ui;
+
+namespace Ephir.Sandbox;
+
+/// <summary>
+/// Main menu, pause menu (Esc / gamepad Start), options and the HUD block counter. Lives on the UI canvas entity;
+/// the screens are its children, and buttons are found by name.
+/// </summary>
+[ComponentMenu("Town/Game Menu")]
+public sealed class GameMenu : Component
+{
+    public Entity? MainMenu;
+    public Entity? PauseMenu;
+    public Entity? Options;
+    public Entity? Hud;
+    [Tooltip("The hero's floating name, renamed from the options screen.")]
+    public Entity? NameTag;
+    [Tooltip("Start on the main menu. Off: straight into the game (handy while editing).")]
+    public bool ShowMainMenuOnStart = true;
+
+    enum Screen { Main, Playing, Paused, Options }
+
+    Screen _screen;
+    Screen _optionsReturn;
+    bool _resumeNextFrame;
+    UiCanvas? _canvas;
+    UiText? _counter;
+    int _shownBlocks = -1;
+
+    protected override void Start()
+    {
+        _canvas = GetComponent<UiCanvas>();
+        _counter = Hud is null ? null : Named(Hud, "Count")?.GetComponent<UiText>();
+
+        OnClick("Play", () => Show(Screen.Playing));
+        OnClick("Resume", () => Show(Screen.Playing));
+        OnClick("Main Options", () => OpenOptions(Screen.Main));
+        OnClick("Pause Options", () => OpenOptions(Screen.Paused));
+        OnClick("Main Menu", () => Show(Screen.Main));
+        OnClick("Back", () => Show(_optionsReturn));
+        OnClick("Quit", Quit);
+
+        if (Options is not null && Named(Options, "Zoom")?.GetComponent<UiSlider>() is { } zoom)
+            zoom.ValueChanged += v => { foreach (var c in Scene.FindComponents<CameraController>()) c.Zoom = v; };
+        if (Options is not null && Named(Options, "Name")?.GetComponent<UiInputField>() is { } name)
+            name.Changed += text => { if (NameTag?.GetComponent<TextRenderer>() is { } tag) tag.Text = text; };
+
+        Show(ShowMainMenuOnStart ? Screen.Main : Screen.Playing);
+    }
+
+    protected override void Update(GameTime time)
+    {
+        if (_resumeNextFrame)
+        {
+            // A frame after closing the menu, so the click or gamepad A that closed it doesn't also build a block.
+            _resumeNextFrame = false;
+            SetGameplay(true);
+        }
+
+        if (Input.Action("Pause").Pressed)
+        {
+            switch (_screen)
+            {
+                case Screen.Playing: Show(Screen.Paused); break;
+                case Screen.Paused: Show(Screen.Playing); break;
+                case Screen.Options: Show(_optionsReturn); break;
+            }
+        }
+
+        if (_counter is not null)
+        {
+            int blocks = Scene.FindComponents<BlockStack>().Sum(b => b.Height);
+            if (blocks != _shownBlocks)
+            {
+                if (_shownBlocks >= 0) Ephir.Scenes.Animation.Tween.Value(_counter, 34f, 26f, 0.3f, v => _counter.FontSize = v).WithEase(Ephir.Scenes.Animation.Ease.OutQuad);
+                _shownBlocks = blocks;
+                _counter.Text = $"Blocks: {blocks}";
+            }
+        }
+    }
+
+    void Show(Screen screen)
+    {
+        _screen = screen;
+        SetActive(MainMenu, screen == Screen.Main);
+        SetActive(PauseMenu, screen == Screen.Paused);
+        SetActive(Options, screen == Screen.Options);
+        SetActive(Hud, screen == Screen.Playing);
+        if (Scene.Game is { } game) game.TimeScale = screen is Screen.Paused || (screen == Screen.Options && _optionsReturn == Screen.Paused) ? 0f : 1f;
+        _canvas?.Focus(null); // the new screen's first button gets focus
+
+        if (screen == Screen.Playing) _resumeNextFrame = true;
+        else SetGameplay(false);
+    }
+
+    void OpenOptions(Screen from)
+    {
+        _optionsReturn = from;
+        if (Options is not null && Named(Options, "Zoom")?.GetComponent<UiSlider>() is { } zoom &&
+            Scene.FindComponents<CameraController>().FirstOrDefault() is { } cam)
+            zoom.Value = cam.Zoom;
+        if (Options is not null && Named(Options, "Name")?.GetComponent<UiInputField>() is { } name &&
+            NameTag?.GetComponent<TextRenderer>() is { } tag)
+            name.Text = tag.Text;
+        Show(Screen.Options);
+    }
+
+    /// <summary>The hero and the builder only listen to input while playing.</summary>
+    void SetGameplay(bool on)
+    {
+        foreach (var hero in Scene.FindComponents<HeroController>()) hero.Enabled = on;
+        foreach (var builder in Scene.FindComponents<BlockBuilder>()) builder.Enabled = on;
+    }
+
+    void Quit()
+    {
+        if (Scene.Game is { Overlay: null } game) game.Exit();
+        else Log.Info("Quit pressed (ignored in the editor: press Stop instead).");
+    }
+
+    void OnClick(string name, Action action)
+    {
+        if (Named(Entity, name)?.GetComponent<UiButton>() is { } button) button.Clicked += action;
+        else Log.Warn($"GameMenu: no button named '{name}'.");
+    }
+
+    static void SetActive(Entity? e, bool active)
+    {
+        if (e is not null) e.Active = active;
+    }
+
+    static Entity? Named(Entity root, string name)
+    {
+        foreach (var child in root.Children)
+        {
+            if (child.Name == name) return child;
+            if (Named(child, name) is { } found) return found;
+        }
+        return null;
+    }
+}

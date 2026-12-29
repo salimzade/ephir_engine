@@ -7,6 +7,7 @@ using Ephir.Scenes;
 using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
+using Ephir.Scenes.Ui;
 
 namespace Ephir.Sandbox;
 
@@ -32,6 +33,7 @@ public sealed class BlockBuilder : Component, IRenderer
     protected override void Update(GameTime time)
     {
         _hovered = null;
+        if (UiCanvas.IsPointerOverUi(Scene)) return; // clicks on menus and the HUD aren't for the world
         if (MouseRay() is not { } ray) return;
         var grid = TownGrid.Build(Scene);
 
@@ -57,12 +59,14 @@ public sealed class BlockBuilder : Component, IRenderer
                 e.AddComponent<BoxCollider>();
                 Grow(e.AddComponent<BlockStack>(), 0f, 1f);
                 Spawn(BuildEffect, tile, 0f);
+                PopUp("+1", tile, 1f);
             }
             else if (stack.Height < MaxHeight)
             {
                 Spawn(BuildEffect, tile, stack.Height);
                 stack.Height++;
                 Grow(stack, stack.Height - 1, stack.Height);
+                PopUp("+1", tile, stack.Height);
             }
         }
         if (Input.Action("Demolish").Pressed && stack is not null)
@@ -85,6 +89,26 @@ public sealed class BlockBuilder : Component, IRenderer
         Tween.Value(stack, from, to, 0.35f, h => stack.ShownHeight = h)
             .WithEase(ease)
             .OnComplete(() => stack.ShownHeight = float.NaN);
+    }
+
+    /// <summary>Floating text that rises and fades above a tile, like a damage number.</summary>
+    void PopUp(string text, (int X, int Z) tile, float y)
+    {
+        var e = Scene.CreateEntity("PopUp");
+        e.Transform.Position = new Vector3(tile.X + 0.5f, y + 0.2f, tile.Z + 0.5f);
+        var label = e.AddComponent<TextRenderer>();
+        label.Text = text;
+        label.Size = 0.45f;
+        label.Color = Color.FromSrgb(255, 217, 77);
+        label.AlwaysOnTop = true;
+        Tween.MoveBy(e.Transform, new Vector3(0, 0.9f, 0), 0.8f).WithEase(Ease.OutCubic);
+        Tween.Value(label, 1f, 0f, 0.35f, a =>
+            {
+                label.Color = label.Color with { A = a };
+                label.OutlineColor = label.OutlineColor with { A = 0.85f * a };
+            })
+            .WithDelay(0.45f)
+            .OnComplete(() => Scene.Destroy(e));
     }
 
     void Spawn(Prefab? effect, (int X, int Z) tile, float y)

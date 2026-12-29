@@ -40,6 +40,7 @@ public sealed class RenderContext
 
     public GraphicsDevice Graphics => _renderer.Device;
     public TextureCache Textures => _renderer.Textures;
+    public FontCache Fonts => _renderer.Fonts;
     public Frame Frame { get; internal set; } = null!;
     public Camera Camera { get; internal set; } = null!;
     public Scene Scene { get; internal set; } = null!;
@@ -85,11 +86,13 @@ public sealed class SceneRenderer : IDisposable
     {
         Device = device;
         Textures = textures;
+        Fonts = new FontCache(device);
         _ctx = new RenderContext(this);
     }
 
     public GraphicsDevice Device { get; }
     public TextureCache Textures { get; }
+    public FontCache Fonts { get; }
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
@@ -133,5 +136,6 @@ public sealed class SceneRenderer : IDisposable
     {
         foreach (var f in _features.Values) f.Dispose();
         _features.Clear();
+        Fonts.Dispose();
     }
 }

@@ -38,6 +38,22 @@ public sealed unsafe class GraphicsDevice : IDisposable
     readonly Frame _frame;
     int _errorCount;
     bool _surfaceNeedsConfigure;
+    bool _canCapture;
+
+    /// <summary>
+    /// Lets frames be read back with <see cref="Frame.Capture"/> (screenshots). Off by default: it reconfigures the
+    /// swap chain so it can be copied from.
+    /// </summary>
+    public bool CanCapture
+    {
+        get => _canCapture;
+        set
+        {
+            if (_canCapture == value) return;
+            _canCapture = value;
+            _surfaceNeedsConfigure = true;
+        }
+    }
 
     public GraphicsDevice(EphirWindow window)
     {
@@ -148,7 +164,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         {
             Device = Device,
             Format = SurfaceFormat,
-            Usage = TextureUsage.RenderAttachment,
+            Usage = TextureUsage.RenderAttachment | (CanCapture ? TextureUsage.CopySrc : TextureUsage.None),
             AlphaMode = CompositeAlphaMode.Auto,
             Width = (uint)width,
             Height = (uint)height,

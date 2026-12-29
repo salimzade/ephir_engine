@@ -17,6 +17,8 @@ public sealed class Input : IDisposable
     readonly HashSet<Key> _down = [], _pressed = [], _released = [];
     readonly HashSet<MouseButton> _mouseDown = [], _mousePressed = [], _mouseReleased = [];
     readonly bool[] _padDown = new bool[GamepadButtonCount], _padWasDown = new bool[GamepadButtonCount];
+    readonly System.Text.StringBuilder _typed = new();
+    string _typedText = "";
     Vector2 _mouseAtFrameStart;
     Vector2 _mouseDelta;
     float _scrollDelta;
@@ -45,6 +47,7 @@ public sealed class Input : IDisposable
         {
             keyboard.KeyDown += (_, key, _) => { if (_down.Add((Key)(int)key)) _pressed.Add((Key)(int)key); };
             keyboard.KeyUp += (_, key, _) => { _down.Remove((Key)(int)key); _released.Add((Key)(int)key); };
+            keyboard.KeyChar += (_, c) => { if (!char.IsControl(c)) _typed.Append(c); };
         }
         foreach (var mouse in context.Mice)
         {
@@ -75,6 +78,8 @@ public sealed class Input : IDisposable
         else if (_mouseDown.Remove(button)) _mouseReleased.Add(button);
     }
 
+    internal void SimulateText(string text) => _typed.Append(text);
+
     internal void SimulateScroll(float steps) => _scrollDelta += steps;
     internal void SimulateGamepad(GamepadButton button, bool down) => _simPad[(int)button] = down;
 
@@ -82,6 +87,9 @@ public sealed class Input : IDisposable
         (_simLeft, _simRight, _simLT, _simRT) = (left, right, leftTrigger, rightTrigger);
 
     // ---------------------------------------------------------------- keyboard and mouse
+
+    /// <summary>Characters typed this frame, with the keyboard layout and Shift applied (for text fields).</summary>
+    public string TypedText => BlockKeyboard ? "" : _typedText;
 
     public bool IsDown(Key key) => !BlockKeyboard && _down.Contains(key);
     public bool WasPressed(Key key) => !BlockKeyboard && _pressed.Contains(key);
@@ -195,6 +203,7 @@ public sealed class Input : IDisposable
 
     internal void BeginFrame()
     {
+        _typed.Clear();
         _pressed.Clear();
         _released.Clear();
         _mousePressed.Clear();
@@ -205,6 +214,7 @@ public sealed class Input : IDisposable
 
     internal void EndFrame()
     {
+        _typedText = _typed.ToString(); // characters that arrived during this frame's events
         _mouseDelta = MousePosition - _mouseAtFrameStart;
         PollGamepads();
         Actions.Update();

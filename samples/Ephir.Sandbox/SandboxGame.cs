@@ -23,13 +23,7 @@ public sealed class SandboxGame : SceneGame
     protected override void OnInit()
     {
         Procedural.EnsureSprites();
-        Log.Info("Play mode: WASD or left stick move · Space jump · Q/E rotate · scroll zoom · Tab camera style · LMB raise · RMB lower (actions in Assets/Input.json)");
-    }
-
-    protected override void Update(GameTime time)
-    {
-        if (Overlay is null && Input.Action("Quit").Pressed) Exit();
-        base.Update(time);
+        Log.Info("Play mode: WASD or left stick move · Space jump · Q/E rotate · scroll zoom · Tab camera style · LMB raise · RMB lower · Esc pause (actions in Assets/Input.json)");
     }
 
     /// <summary>The town as it was in phase 2, built once and saved to Town.scene.</summary>

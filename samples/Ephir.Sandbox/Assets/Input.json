@@ -67,10 +67,11 @@
       ]
     },
     {
-      "name": "Quit",
+      "name": "Pause",
       "type": "Button",
       "bindings": [
         "Key/Escape",
+        "Gamepad/Start",
         "Gamepad/Back"
       ]
     }

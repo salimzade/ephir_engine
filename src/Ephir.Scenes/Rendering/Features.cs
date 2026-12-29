@@ -148,3 +148,24 @@ public sealed class OverlayLineFeature : LineFeatureBase
     public override int Order => 400;
     protected override bool DepthTest => false;
 }
+
+/// <summary>World-space text (<see cref="Components.TextRenderer"/>): depth-tested, sorted back to front, after particles.</summary>
+public class WorldTextFeature : RenderFeature
+{
+    public QuadBatch Batch { get; private set; } = null!;
+    public override int Order => 230;
+    protected virtual bool DepthTest => true;
+
+    protected internal override void Initialize(GraphicsDevice device) => Batch = new QuadBatch(device);
+    protected internal override void Begin(RenderContext ctx) =>
+        Batch.Begin(ctx.Frame, ctx.Camera.ViewProjection(ctx.AspectRatio), DepthTest, sortBackToFront: true);
+    protected internal override void Draw(RenderPass pass, RenderContext ctx) => Batch.End(pass);
+    public override void Dispose() => Batch?.Dispose();
+}
+
+/// <summary>World-space text drawn over everything (name tags, damage numbers).</summary>
+public sealed class OverlayTextFeature : WorldTextFeature
+{
+    public override int Order => 300;
+    protected override bool DepthTest => false;
+}
