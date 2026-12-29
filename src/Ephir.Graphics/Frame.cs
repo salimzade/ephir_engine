@@ -1,4 +1,5 @@
 using Silk.NET.WebGPU;
+using Silk.NET.WebGPU.Extensions.WGPU;
 using WgpuColor = Silk.NET.WebGPU.Color;
 
 namespace Ephir.Graphics;
@@ -31,6 +32,14 @@ public sealed unsafe class Frame
     public void SetTarget(RenderTarget? target) => _target = target;
 
     internal Frame(GraphicsDevice device) => _device = device;
+
+    Action<int, int, byte[]>? _capture;
+
+    /// <summary>
+    /// Reads this frame back once it's finished: <paramref name="done"/> gets the width, height and RGBA8 pixels
+    /// (for screenshots). Does nothing when <see cref="GraphicsDevice.CanCapture"/> is false.
+    /// </summary>
+    public void Capture(Action<int, int, byte[]> done) => _capture = done;
 
     internal bool Begin()
     {
@@ -100,9 +109,24 @@ public sealed unsafe class Frame
     internal void End()
     {
         var api = _device.Api;
+        Silk.NET.WebGPU.Buffer* readback = null;
+        uint w = (uint)_device.Width, h = (uint)_device.Height, rowBytes = (w * 4 + 255) / 256 * 256;
+        var capture = _capture;
+        _capture = null;
+        if (capture is not null && _device.CanCapture && w > 0 && h > 0)
+        {
+            var desc = new BufferDescriptor { Size = rowBytes * h, Usage = BufferUsage.MapRead | BufferUsage.CopyDst };
+            readback = api.DeviceCreateBuffer(_device.Device, &desc);
+            var src = new ImageCopyTexture { Texture = _texture, Aspect = TextureAspect.All };
+            var dst = new ImageCopyBuffer { Buffer = readback, Layout = new TextureDataLayout { BytesPerRow = rowBytes, RowsPerImage = h } };
+            var size = new Extent3D(w, h, 1);
+            api.CommandEncoderCopyTextureToBuffer(_encoder, &src, &dst, &size);
+        }
+
         var bufferDesc = new CommandBufferDescriptor();
         var commands = api.CommandEncoderFinish(_encoder, &bufferDesc);
         api.QueueSubmit(_device.Queue, 1, &commands);
+        if (readback is not null) ReadBack(readback, w, h, rowBytes, capture!);
         api.SurfacePresent(_device.Surface);
 
         api.CommandBufferRelease(commands);
@@ -112,5 +136,36 @@ public sealed unsafe class Frame
         _encoder = null;
         _view = null;
         _texture = null;
+    }
+
+    void ReadBack(Silk.NET.WebGPU.Buffer* buffer, uint w, uint h, uint rowBytes, Action<int, int, byte[]> done)
+    {
+        var api = _device.Api;
+        bool mapped = false;
+        var callback = new PfnBufferMapCallback((status, _) => mapped = status == BufferMapAsyncStatus.Success);
+        api.BufferMapAsync(buffer, MapMode.Read, 0, rowBytes * h, callback, null);
+        if (api.TryGetDeviceExtension<Wgpu>(_device.Device, out var wgpu)) wgpu.DevicePoll(_device.Device, true, (WrappedSubmissionIndex*)null);
+        if (mapped)
+        {
+            var src = (byte*)api.BufferGetConstMappedRange(buffer, 0, rowBytes * h);
+            var rgba = new byte[w * h * 4];
+            bool bgra = _device.SurfaceFormat is TextureFormat.Bgra8Unorm or TextureFormat.Bgra8UnormSrgb;
+            for (uint y = 0; y < h; y++)
+            for (uint x = 0; x < w; x++)
+            {
+                byte* p = src + y * rowBytes + x * 4;
+                uint o = (y * w + x) * 4;
+                rgba[o] = bgra ? p[2] : p[0];
+                rgba[o + 1] = p[1];
+                rgba[o + 2] = bgra ? p[0] : p[2];
+                rgba[o + 3] = 255;
+            }
+            api.BufferUnmap(buffer);
+            done((int)w, (int)h, rgba);
+        }
+        else Log.Warn("Frame capture failed: the readback buffer could not be mapped.");
+        api.BufferDestroy(buffer);
+        api.BufferRelease(buffer);
+        GC.KeepAlive(callback);
     }
 }

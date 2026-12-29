@@ -134,6 +134,7 @@ sealed partial class SceneEditor : IDisposable
         _dirtyBeforePlay = Dirty;
         _sceneViewBeforePlay = SceneView;
         SceneView = false;
+        _game.TimeScale = 1f;
         Scene.IsPlaying = true;
         Log.Info("Play mode: changes made now are undone when you stop.");
     }
@@ -141,6 +142,7 @@ sealed partial class SceneEditor : IDisposable
     public void Stop()
     {
         if (!IsPlaying || _playSnapshot is null) return;
+        _game.TimeScale = 1f; // a paused game shouldn't stay frozen for the next run
         Replace(SceneSerializer.FromJson(_playSnapshot, Scene.Path));
         _playSnapshot = null;
         Dirty = _dirtyBeforePlay;

@@ -143,6 +143,46 @@ sparks.Emit(20);            // a burst now
 sparks.Play(); sparks.Stop();
 ```
 
+### Text and UI
+
+**World text.** A **Text Renderer** draws text in the world: name tags, damage numbers, signs. Fonts are signed
+distance fields, so text stays sharp at any zoom and can have an outline. The built-in font is Noto Sans Bold
+(Latin, Cyrillic, common symbols); set **Font** to any `.ttf` in Assets for another. **Always On Top** draws it over
+walls.
+
+**Screen UI.** Put a **UI Canvas** on an entity; its children with UI parts form the menus and HUD. Each part has a
+**UI Transform**: an **Anchor** (a corner, an edge, the middle, or stretched along an axis), an **Offset** and a
+**Size** in canvas units. The canvas is 720 units tall by default whatever the window size (**Reference
+Resolution**, **Scale Mode**), and it draws only in the Game view.
+
+| Part | What it does |
+|---|---|
+| UI Panel | Color or texture rectangle; nine-slice with **Border**; blocks clicks to the game |
+| UI Image | A picture, aspect kept |
+| UI Text | Text with alignment, wrapping, outline; **Auto Size** in layouts |
+| UI Button | `Clicked` event; tints its panel for focus, press and disabled |
+| UI Slider | Drag or left/right; `ValueChanged` |
+| UI Input Field | One-line text box; `Changed`, `Submitted` |
+| UI Progress Bar | Fills with **Value** |
+| UI Layout | Places children in a column, row or grid; **Fit Content** grows to hold them |
+| UI Scroll View | Clips its children and scrolls with the wheel and with focus |
+
+Mouse, keyboard and gamepad all work: arrows, d-pad or the stick move focus, Enter / Space / gamepad A press,
+Esc / gamepad B raise `UiCanvas.Cancelled`. Games skip their own clicks with `UiCanvas.IsPointerOverUi(Scene)`.
+
+```csharp
+Scene.Find("Play")!.GetComponent<UiButton>()!.Clicked += () => Scene.Game!.TimeScale = 1;
+var hp = Scene.Find("Health")!.GetComponent<UiProgressBar>()!;
+hp.Value = health / maxHealth;
+```
+
+**Time.** `Game.TimeScale` slows or pauses game time (0 stops physics and fixed updates; `Update` still runs, and
+`time.UnscaledDeltaTime` keeps menus moving). `Game.Freeze(0.06f)` is a short hitstop. Typed characters are in
+`Input.TypedText`.
+
+**Screenshots.** F12 saves `Screenshots/ephir-<time>.png`. `EPHIR_SCREENSHOT=out.png` saves frame 90
+(`EPHIR_SCREENSHOT_FRAME`) and, with `EPHIR_SCREENSHOT_EXIT=1`, quits: handy for checking visuals from scripts.
+
 ### Animation
 
 **Sprite sheets.** A `SpriteRenderer` shows one frame of a sheet (`Columns`, `Rows`, `Frame`). A `.anim` file
@@ -197,11 +237,11 @@ Tween.Value(this, 0, 100, 1f, v => Score = (int)v);
 **Camera shake**: `ShakeCamera(0.3f)` from any component (or `Scene.MainCamera?.Shake(...)`). Shakes add up to 1 and
 fade at the camera's **Shake Recovery** rate; distance, angle and frequency are on the camera.
 
-Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
+Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
-is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
-`Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
-The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing. The hero is a capsule rigidbody; blocks, trees, the ground
+is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus four scripts in
+`Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder` and `GameMenu` (main menu, pause, options, HUD). Edit one while the editor runs.
+The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing; its name floats above it, and every raised block pops up a "+1". The game opens on a main menu; the HUD counts blocks. The hero is a capsule rigidbody; blocks, trees, the ground
 and invisible walls are colliders, and the builder aims with a physics raycast.
 
 Play mode in the sandbox:
@@ -214,7 +254,9 @@ Play mode in the sandbox:
 | Mouse wheel | | Zoom |
 | Tab | Y | Cycle camera: isometric 2:1, true isometric, perspective |
 | Left / right click | A / B | Raise / lower a block on the tile under the cursor |
-| Esc | Back | Quit (without the editor) |
+| Esc | Start / Back | Pause menu (Resume, Options, Main Menu) |
+| Arrows, Enter, Esc | D-pad, A, B | Move through menus, press, go back |
+| F12 | | Screenshot |
 
 Edit `samples/Ephir.Sandbox/Assets/Shaders/blocks.wgsl` while it runs: the shader reloads on save,
 and a broken shader logs its error while the previous version keeps running.
@@ -268,7 +310,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake~~ — next: text and UI, pathfinding, audio
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI~~ — next: pathfinding, audio
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

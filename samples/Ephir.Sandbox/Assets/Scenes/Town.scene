@@ -2758,6 +2758,1521 @@
           }
         }
       ]
+    },
+    {
+      "id": "6c7a2ca132ab40f1a006da04517c8485",
+      "name": "UI",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiCanvas",
+          "data": {
+            "Enabled": true,
+            "ReferenceResolution": [1280, 720],
+            "ScaleMode": "MatchHeight",
+            "SortOrder": 0,
+            "AutoFocus": true,
+            "Interactive": true
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.GameMenu",
+          "data": {
+            "Enabled": true,
+            "MainMenu": "2a6a111c81ec4d10a1ac2f64f76942ab",
+            "PauseMenu": "c97bdb4c61744f0a9912eda5a31e71a3",
+            "Options": "e39973a94725493391a7eeb0bd075316",
+            "Hud": "2a156595b9554b148bb23fa679c91fa2",
+            "NameTag": "30adf989428f4a8998fa01510461cd75",
+            "ShowMainMenuOnStart": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "2a156595b9554b148bb23fa679c91fa2",
+      "name": "HUD",
+      "parent": "6c7a2ca132ab40f1a006da04517c8485",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "5bbc58e792b842f8a833bab05301a024",
+      "name": "Block Counter",
+      "parent": "2a156595b9554b148bb23fa679c91fa2",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [20, 20],
+            "Size": [230, 56],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0049, 0.006, 0.0116, 0.8],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "35ad66eb1be14ca3aacda00bd1bdd0d9",
+      "name": "Count",
+      "parent": "5bbc58e792b842f8a833bab05301a024",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [18, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Blocks: 0",
+            "FontSize": 26,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "20f9528caeb2474384bc9e752b012820",
+      "name": "Hint",
+      "parent": "2a156595b9554b148bb23fa679c91fa2",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Bottom",
+            "Offset": [0, -14],
+            "Size": [1200, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "WASD move · Space jump · Q/E rotate · LMB build · RMB demolish · Esc pause",
+            "FontSize": 18,
+            "Color": [1.0, 1.0, 1.0, 0.85],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 1.5,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "2a6a111c81ec4d10a1ac2f64f76942ab",
+      "name": "Title Screen",
+      "parent": "6c7a2ca132ab40f1a006da04517c8485",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0023, 0.0031, 0.0072, 0.72],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "ea0b44d2664f4cb48b328838aa887018",
+      "name": "Title",
+      "parent": "2a6a111c81ec4d10a1ac2f64f76942ab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 110],
+            "Size": [1000, 110],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "EPHIR TOWN",
+            "FontSize": 84,
+            "Color": [1.0, 0.6383, 0.1005, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 5,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "14f680746d274de0b8cd8a336bf5e6ee",
+      "name": "Subtitle",
+      "parent": "2a6a111c81ec4d10a1ac2f64f76942ab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 215],
+            "Size": [1000, 36],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "build · explore · break things",
+            "FontSize": 24,
+            "Color": [1.0, 1.0, 1.0, 0.7],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "e7ba315e18b54719b07f35b686e0fbdb",
+      "name": "Buttons",
+      "parent": "2a6a111c81ec4d10a1ac2f64f76942ab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 90],
+            "Size": [320, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiLayout",
+          "data": {
+            "Enabled": true,
+            "Direction": "Column",
+            "Spacing": 14,
+            "Padding": [0, 0, 0, 0],
+            "Align": "Center",
+            "Expand": true,
+            "FitContent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0ecd881df6145aeb27013a31642d0ed",
+      "name": "Play",
+      "parent": "e7ba315e18b54719b07f35b686e0fbdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "31ea8b257f95439dbba167b842ff7865",
+      "name": "Label",
+      "parent": "a0ecd881df6145aeb27013a31642d0ed",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Play",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "4b2c0f23efe44e9bac18ed422b538516",
+      "name": "Main Options",
+      "parent": "e7ba315e18b54719b07f35b686e0fbdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "eb53d699d028415ca832f8928199c8a5",
+      "name": "Label",
+      "parent": "4b2c0f23efe44e9bac18ed422b538516",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Options",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "432fd010636e4d3b8f1c9e3625ac85d0",
+      "name": "Quit",
+      "parent": "e7ba315e18b54719b07f35b686e0fbdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "3755f251b2ce471187276c3b1cb0c255",
+      "name": "Label",
+      "parent": "432fd010636e4d3b8f1c9e3625ac85d0",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Quit",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "c97bdb4c61744f0a9912eda5a31e71a3",
+      "name": "Pause Menu",
+      "parent": "6c7a2ca132ab40f1a006da04517c8485",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0, 0.0, 0.0, 0.55],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c695868f175d4b9bab2b5da31ace0b2e",
+      "name": "Title",
+      "parent": "c97bdb4c61744f0a9912eda5a31e71a3",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 150],
+            "Size": [800, 90],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Paused",
+            "FontSize": 64,
+            "Color": [1.0, 0.6383, 0.1005, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 4,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "483bc267da3c48dc857f1b86d5502396",
+      "name": "Buttons",
+      "parent": "c97bdb4c61744f0a9912eda5a31e71a3",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 60],
+            "Size": [320, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiLayout",
+          "data": {
+            "Enabled": true,
+            "Direction": "Column",
+            "Spacing": 14,
+            "Padding": [0, 0, 0, 0],
+            "Align": "Center",
+            "Expand": true,
+            "FitContent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "37964fffe92e4d2999001e1278733f11",
+      "name": "Resume",
+      "parent": "483bc267da3c48dc857f1b86d5502396",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "83dffb4ee1ec49ed83d75e2f79214314",
+      "name": "Label",
+      "parent": "37964fffe92e4d2999001e1278733f11",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Resume",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "afe0d7bd17844ff3a24f860bf2ee3dbb",
+      "name": "Pause Options",
+      "parent": "483bc267da3c48dc857f1b86d5502396",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ff4955cb72e44660ad0c49b71a20416e",
+      "name": "Label",
+      "parent": "afe0d7bd17844ff3a24f860bf2ee3dbb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Options",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "8e863651628e45a594538e8f654f16fe",
+      "name": "Main Menu",
+      "parent": "483bc267da3c48dc857f1b86d5502396",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "15e4babd2c12466f8d221e0234a06482",
+      "name": "Label",
+      "parent": "8e863651628e45a594538e8f654f16fe",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Main Menu",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "e39973a94725493391a7eeb0bd075316",
+      "name": "Options",
+      "parent": "6c7a2ca132ab40f1a006da04517c8485",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0, 0.0, 0.0, 0.55],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "57a96bd25fdd4ce6917da9ca04123123",
+      "name": "Window",
+      "parent": "e39973a94725493391a7eeb0bd075316",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [580, 420],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0072, 0.0085, 0.0174, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "511efc578e4248d684a8bb8eda3f243d",
+      "name": "Title",
+      "parent": "57a96bd25fdd4ce6917da9ca04123123",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 22],
+            "Size": [520, 56],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Options",
+            "FontSize": 40,
+            "Color": [1.0, 0.6383, 0.1005, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 2,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "2855202b8b034d1693fa5d91ec7bfd10",
+      "name": "Rows",
+      "parent": "57a96bd25fdd4ce6917da9ca04123123",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 96],
+            "Size": [500, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiLayout",
+          "data": {
+            "Enabled": true,
+            "Direction": "Column",
+            "Spacing": 10,
+            "Padding": [0, 0, 0, 0],
+            "Align": "Center",
+            "Expand": true,
+            "FitContent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "52c58b23cc684d09b2161ae4c8d4ae2d",
+      "name": "Zoom Label",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Camera zoom",
+            "FontSize": 22,
+            "Color": [1.0, 1.0, 1.0, 0.8],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "2ba6fd3d6a2c45069c0dd5287b9248da",
+      "name": "Zoom",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 36],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiSlider",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.6038, 0.6038, 0.6038, 1],
+            "HighlightColor": [1, 1, 1, 1],
+            "PressedColor": [0.7106, 0.3185, 0.0397, 1],
+            "Value": 12,
+            "Min": 6,
+            "Max": 30,
+            "WholeNumbers": false,
+            "Step": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "6e4a86373ec9450eb0175738791eac20",
+      "name": "Spacer",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 8],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "e54dea1cab5e45f6a1b03fcfcdb49d94",
+      "name": "Name Label",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Hero name",
+            "FontSize": 22,
+            "Color": [1.0, 1.0, 1.0, 0.8],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "1317c3ea278c4be8a162298b96c0f96f",
+      "name": "Name",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.0015, 0.0015, 0.0031, 0.9],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiInputField",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "Text": "Hero",
+            "Placeholder": "Type a name…",
+            "MaxLength": 20,
+            "FontSize": 24,
+            "HighlightColor": [0.5225, 0.5225, 0.6038, 1],
+            "NormalColor": [0.1706, 0.1706, 0.214, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "40f4ad20a48244da8b7da1e8e0508f18",
+      "name": "Back",
+      "parent": "57a96bd25fdd4ce6917da9ca04123123",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Bottom",
+            "Offset": [0, -24],
+            "Size": [240, 56],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cdf535e7765b4aaba9772c8863a3d229",
+      "name": "Label",
+      "parent": "40f4ad20a48244da8b7da1e8e0508f18",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Back",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "30adf989428f4a8998fa01510461cd75",
+      "name": "Name Tag",
+      "parent": "d7d590057d084a3d9da3540c17a3b3c7",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1.3, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Hero",
+            "Font": "",
+            "Size": 0.3,
+            "Color": [1, 1, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.1,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
     }
   ]
 }
