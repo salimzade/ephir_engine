@@ -14,6 +14,9 @@ static class Procedural
         ("Sprites/tree.png", Tree),
         ("Sprites/shadow.png", Shadow),
         ("Sprites/highlight.png", Highlight),
+        ("Sprites/puff.png", Puff),
+        ("Sprites/chips.png", Chips),
+        ("Sprites/flame.png", Flame),
     ];
 
     public static void EnsureSprites()
@@ -86,4 +89,53 @@ static class Procedural
     /// <summary>A tile-sized frame for the hovered-tile highlight.</summary>
     static (int, int, byte[]) Highlight() => Make(16, 16, (x, y, _) =>
         Edge(x, y, 16) || x == 1 || y == 1 || x == 14 || y == 14 ? (255, 255, 255, 230) : (255, 255, 255, 70));
+
+    // ---------------------------------------------------------------- particle sheets (one row of frames each)
+
+    /// <summary>4 frames of a white cloud puff that swells and breaks up; tinted by the particle color.</summary>
+    static (int, int, byte[]) Puff() => Make(64, 16, (x, y, rng) =>
+    {
+        int frame = x / 16;
+        float fx = x % 16 - 7.5f, fy = y - 7.5f;
+        float r = 4.5f + frame * 0.9f;
+        // Three overlapping blobs make a lumpy cloud; later frames get holes.
+        float d = MathF.Min(MathF.Sqrt(fx * fx + fy * fy) / r,
+                  MathF.Min(MathF.Sqrt((fx + 2.5f) * (fx + 2.5f) + (fy - 1.5f) * (fy - 1.5f)) / (r * 0.7f),
+                            MathF.Sqrt((fx - 2.5f) * (fx - 2.5f) + (fy - 2f) * (fy - 2f)) / (r * 0.65f)));
+        if (d >= 1f || rng.NextDouble() < frame * 0.12) return (0, 0, 0, 0);
+        int shade = fy > 1 ? -28 : 0; // darker underside
+        return (255 + shade, 255 + shade, 255 + shade, (int)(255 * (1f - d * d)));
+    }, 11);
+
+    /// <summary>4 small stone chips, one per frame, for debris.</summary>
+    static (int, int, byte[]) Chips() => Make(32, 8, (x, y, rng) =>
+    {
+        int frame = x / 8;
+        int lx = x % 8, ly = y;
+        bool inside = frame switch
+        {
+            0 => lx is >= 2 and <= 5 && ly is >= 2 and <= 5,
+            1 => lx + ly is >= 4 and <= 9 && lx is >= 1 and <= 6 && ly is >= 2 and <= 6,
+            2 => lx is >= 1 and <= 6 && ly is >= 3 and <= 5,
+            _ => MathF.Abs(lx - 3.5f) + MathF.Abs(ly - 3.5f) <= 3f,
+        };
+        if (!inside) return (0, 0, 0, 0);
+        int n = rng.Next(-12, 13);
+        int light = lx + ly < 7 ? 20 : -10;
+        int v = 140 + n + light;
+        return (v + 4, v, v - 8, 255);
+    }, 5);
+
+    /// <summary>4 frames of a flame tongue that shrinks to an ember; white-hot core, tinted by the particle color.</summary>
+    static (int, int, byte[]) Flame() => Make(64, 16, (x, y, rng) =>
+    {
+        int frame = x / 16;
+        float fx = (x % 16 - 7.5f) / (6f - frame), fy = (y - 9f) / (7f - frame * 1.2f);
+        // A teardrop: round at the bottom, pointed at the top.
+        float width = fy < 0 ? 1f + fy * 0.85f : 1f;
+        float d = MathF.Sqrt(fx * fx / MathF.Max(width * width, 0.01f) + fy * fy);
+        if (d >= 1f) return (0, 0, 0, 0);
+        int core = (int)(255 * (1f - d));
+        return (255, 200 + core / 5, 120 + core / 2, (int)(255 * MathF.Min(1f, (1f - d) * 2.2f)));
+    }, 13);
 }

@@ -2569,6 +2569,183 @@
           }
         }
       ]
+    },
+    {
+      "id": "59cc34600e264c4baef178ae2978fb27",
+      "name": "Campfire",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9.5, 0, 9.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d106bff127fb49fe9c03c3944e9968aa",
+      "name": "Fire",
+      "parent": "59cc34600e264c4baef178ae2978fb27",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.02, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": true,
+            "Duration": 2,
+            "RateOverDistance": 0,
+            "Burst": 0,
+            "MaxParticles": 200,
+            "DestroyWhenDone": false,
+            "StartRotation": [0, 0],
+            "RotationSpeed": [0, 0],
+            "FadeIn": 0,
+            "Shape": "Cone",
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Facing": "Billboard",
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0,
+            "RateOverTime": 26,
+            "Lifetime": [0.45, 0.8],
+            "Speed": [0.5, 0.9],
+            "StartSize": [0.32, 0.48],
+            "EndSize": 0.35,
+            "Gravity": -1.2,
+            "Drag": 0.8,
+            "StartColor": [1, 0.62, 0.18, 1],
+            "EndColor": [0.9, 0.12, 0.04, 0],
+            "Radius": 0.16,
+            "ConeAngle": 12,
+            "Texture": "Sprites/flame.png",
+            "Blend": "Additive",
+            "SheetColumns": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "0642e415b0f645e3a36fe11ce1b49238",
+      "name": "Embers",
+      "parent": "59cc34600e264c4baef178ae2978fb27",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.2, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": true,
+            "Duration": 2,
+            "RateOverDistance": 0,
+            "Burst": 0,
+            "MaxParticles": 200,
+            "DestroyWhenDone": false,
+            "StartRotation": [0, 0],
+            "RotationSpeed": [0, 0],
+            "FadeIn": 0,
+            "Shape": "Cone",
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Facing": "Billboard",
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0,
+            "RateOverTime": 6,
+            "Lifetime": [0.8, 1.6],
+            "Speed": [0.8, 1.6],
+            "StartSize": [0.04, 0.07],
+            "EndSize": 0.4,
+            "Gravity": -0.4,
+            "Drag": 0.6,
+            "StartColor": [1, 0.7, 0.3, 1],
+            "EndColor": [1, 0.3, 0.05, 0],
+            "Radius": 0.15,
+            "ConeAngle": 30,
+            "Texture": "",
+            "Blend": "Additive",
+            "SheetColumns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "7a87a790f96a42d291bd26754b6325e2",
+      "name": "Smoke",
+      "parent": "59cc34600e264c4baef178ae2978fb27",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.55, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": true,
+            "Duration": 2,
+            "RateOverDistance": 0,
+            "Burst": 0,
+            "MaxParticles": 200,
+            "DestroyWhenDone": false,
+            "StartRotation": [0, 360],
+            "RotationSpeed": [-25, 25],
+            "FadeIn": 0.2,
+            "Shape": "Cone",
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Facing": "Billboard",
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0,
+            "RateOverTime": 5,
+            "Lifetime": [1.6, 2.6],
+            "Speed": [0.35, 0.6],
+            "StartSize": [0.3, 0.4],
+            "EndSize": 2.6,
+            "Gravity": -0.15,
+            "Drag": 0.3,
+            "StartColor": [0.32, 0.32, 0.34, 0.55],
+            "EndColor": [0.45, 0.45, 0.48, 0],
+            "Radius": 0.1,
+            "ConeAngle": 10,
+            "Texture": "Sprites/puff.png",
+            "Blend": "Alpha",
+            "SheetColumns": 4
+          }
+        }
+      ]
     }
   ]
 }
