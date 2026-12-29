@@ -49,11 +49,41 @@ public abstract class SceneGame : EphirGame
     public event Action<Scene>? SceneLoaded;
 
     readonly Camera _fallbackCamera = Camera.Isometric(Vector3.Zero, 12f);
+    double _settingsFlushAt;
+
+    protected SceneGame() => Scenes = new SceneManager(() => _scene);
+
+    /// <summary>Scene changes with fades, persistent entities and additive loading: <c>Scenes.Change("Scenes/Cave.scene")</c>.</summary>
+    public SceneManager Scenes { get; }
+
+    /// <summary>Progress and save slots (also reachable as the static <see cref="Saving.Save"/>).</summary>
+    public Saving.SaveGame Saves { get; private set; } = null!;
+
+    /// <summary>
+    /// Where saves and settings.json go: the user's application data folder, named after the window title
+    /// (~/.local/share/&lt;title&gt; on Linux, %LOCALAPPDATA%\&lt;title&gt; on Windows). <c>EPHIR_SAVE_DIR</c> overrides it.
+    /// </summary>
+    protected virtual string SaveFolder
+    {
+        get
+        {
+            if (Environment.GetEnvironmentVariable("EPHIR_SAVE_DIR") is { Length: > 0 } dir) return dir;
+            var name = string.Concat(ConfigureWindow().Title.Split(Path.GetInvalidFileNameChars())).Trim();
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), name.Length > 0 ? name : "Ephir Game");
+        }
+    }
+
+    internal void RaiseSceneLoaded(Scene scene) => SceneLoaded?.Invoke(scene);
 
     protected sealed override void Init()
     {
         Textures = new TextureCache(Graphics);
         Renderer = new SceneRenderer(Graphics, Textures);
+        var folder = SaveFolder;
+        Saving.Settings.Folder = folder;
+        Saves = new Saving.SaveGame(folder) { Scenes = Scenes, CurrentScene = () => _scene };
+        Scenes.Saves = Saves;
+        Saving.SaveGame.Current = Saves;
         OnInit();
         LoadStartScene();
         if (Overlay is null) Scene.IsPlaying = true; // the editor decides when to play
@@ -107,7 +137,13 @@ public abstract class SceneGame : EphirGame
     protected override void Update(GameTime time)
     {
         Textures.Poll(time.TotalTime);
+        Scenes.Update(time.UnscaledDeltaTime);
         _scene.Update(time);
+        if (time.TotalTime >= _settingsFlushAt)
+        {
+            _settingsFlushAt = time.TotalTime + 1;
+            Saving.Settings.Flush();
+        }
     }
 
     protected override void Render(Frame frame)
@@ -115,7 +151,12 @@ public abstract class SceneGame : EphirGame
         var main = _scene.MainCamera;
         var camera = EditorCamera ?? main?.Camera ?? _fallbackCamera;
         var clear = main?.Background ?? ClearColor;
-        Renderer.Render(frame, _scene, camera, clear, EditorCamera is not null, AfterSceneRender);
+        Renderer.Render(frame, _scene, camera, clear, EditorCamera is not null, ctx =>
+        {
+            AfterSceneRender?.Invoke(ctx);
+            if (Scenes.FadeAlpha > 0 && EditorCamera is null)
+                ctx.Feature<FadeFeature>().Color = Scenes.FadeColor with { A = Scenes.FadeColor.A * Scenes.FadeAlpha };
+        });
     }
 
     /// <summary>A ray from the main camera through the mouse, or null when the mouse is outside the game view.</summary>
@@ -128,7 +169,11 @@ public abstract class SceneGame : EphirGame
         return cam.Camera.ScreenPointToRay(mouse, (int)size.X, (int)size.Y);
     }
 
-    protected override void Shutdown() => _scene.Unload();
+    protected override void Shutdown()
+    {
+        _scene.Unload();
+        Saving.Settings.Flush();
+    }
 
     public override void Dispose()
     {

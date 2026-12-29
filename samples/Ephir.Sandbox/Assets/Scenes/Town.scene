@@ -211,6 +211,13 @@
             "BobHeight": 0.06,
             "JumpSpeed": 5
           }
+        },
+        {
+          "type": "Ephir.Scenes.Persistent",
+          "data": {
+            "Enabled": true,
+            "Key": ""
+          }
         }
       ]
     },
@@ -2579,6 +2586,13 @@
             "Style": "Isometric2To1",
             "Zoom": 12
           }
+        },
+        {
+          "type": "Ephir.Scenes.Persistent",
+          "data": {
+            "Enabled": true,
+            "Key": ""
+          }
         }
       ]
     },
@@ -2824,7 +2838,15 @@
             "Options": "e39973a94725493391a7eeb0bd075316",
             "Hud": "2a156595b9554b148bb23fa679c91fa2",
             "NameTag": "30adf989428f4a8998fa01510461cd75",
-            "ShowMainMenuOnStart": true
+            "ShowMainMenuOnStart": true,
+            "Notice": "a517c17b99c04dd5b07452d8179d97c4"
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Persistent",
+          "data": {
+            "Enabled": true,
+            "Key": ""
           }
         }
       ]
@@ -3144,8 +3166,100 @@
       ]
     },
     {
+      "id": "b903ae9d00e84913a2f0908b1a9939a5",
+      "name": "Continue",
+      "parent": "e7ba315e18b54719b07f35b686e0fbdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3861092231c457bbd89f0baac51b2b2",
+      "name": "Label",
+      "parent": "b903ae9d00e84913a2f0908b1a9939a5",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Continue",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
       "id": "a0ecd881df6145aeb27013a31642d0ed",
-      "name": "Play",
+      "name": "New Game",
       "parent": "e7ba315e18b54719b07f35b686e0fbdb",
       "components": [
         {
@@ -3221,7 +3335,7 @@
           "type": "Ephir.Scenes.Ui.UiText",
           "data": {
             "Enabled": true,
-            "Text": "Play",
+            "Text": "New Game",
             "FontSize": 28,
             "Color": [1.0, 1.0, 1.0, 1],
             "Align": "Center",
@@ -3619,6 +3733,190 @@
           "data": {
             "Enabled": true,
             "Text": "Resume",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "8f9ee73666ac4e2a9397bf84d04e757b",
+      "name": "Save Game",
+      "parent": "483bc267da3c48dc857f1b86d5502396",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "de106a31073b40cfb656984b1439c5be",
+      "name": "Label",
+      "parent": "8f9ee73666ac4e2a9397bf84d04e757b",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Save Game",
+            "FontSize": 28,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "1fa52df9cc58432889d3dcb99cb23a2e",
+      "name": "Load Game",
+      "parent": "483bc267da3c48dc857f1b86d5502396",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [320, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1.0, 1.0, 1.0, 1],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 3,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.0245, 0.0301, 0.0684, 0.96],
+            "HighlightColor": [0.7106, 0.3185, 0.0397, 1],
+            "PressedColor": [0.3185, 0.1329, 0.0174, 1],
+            "DisabledColor": [0.0732, 0.0732, 0.0732, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bff85ea9b8f54cd0b74065cb387d660e",
+      "name": "Label",
+      "parent": "1fa52df9cc58432889d3dcb99cb23a2e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [160, 48],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Load Game",
             "FontSize": 28,
             "Color": [1.0, 1.0, 1.0, 1],
             "Align": "Center",
@@ -4947,6 +5245,13 @@
             "FollowDistance": 1.3,
             "Body": "a54237737b004978bd2e10461a703d81"
           }
+        },
+        {
+          "type": "Ephir.Scenes.Persistent",
+          "data": {
+            "Enabled": true,
+            "Key": ""
+          }
         }
       ]
     },
@@ -5050,6 +5355,191 @@
             "Bus": "Music",
             "Stream": true,
             "FadeIn": 2
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Persistent",
+          "data": {
+            "Enabled": true,
+            "Key": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "a517c17b99c04dd5b07452d8179d97c4",
+      "name": "Notice",
+      "parent": "6c7a2ca132ab40f1a006da04517c8485",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 96],
+            "Size": [700, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Game saved",
+            "FontSize": 32,
+            "Color": [1, 0.85, 0.35, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.9],
+            "OutlineWidth": 0.15,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "521c7e4f2a0747809bb402af9844accc",
+      "name": "Portal to Meadow",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [18.6, 0, 10.0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Portal",
+          "data": {
+            "Enabled": true,
+            "TargetScene": "Scenes/Meadow.scene",
+            "Spawn": "From Town",
+            "Radius": 0.6,
+            "Ring": "Sprites/highlight.png",
+            "Color": [0.35, 0.75, 1, 0.85]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "071e11b9e1144b8fbf5293dea66379f5",
+      "name": "Sparks",
+      "parent": "521c7e4f2a0747809bb402af9844accc",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.05, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": true,
+            "Duration": 2,
+            "RateOverDistance": 0,
+            "Burst": 0,
+            "MaxParticles": 200,
+            "DestroyWhenDone": false,
+            "StartRotation": [0, 0],
+            "RotationSpeed": [0, 0],
+            "FadeIn": 0,
+            "Shape": "Cone",
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Facing": "Billboard",
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0,
+            "RateOverTime": 14,
+            "Lifetime": [0.8, 1.6],
+            "Speed": [0.4, 1.0],
+            "StartSize": [0.04, 0.07],
+            "EndSize": 0.4,
+            "Gravity": -0.2,
+            "Drag": 0.6,
+            "StartColor": [0.5, 0.85, 1, 1],
+            "EndColor": [0.2, 0.4, 1, 0],
+            "Radius": 0.45,
+            "ConeAngle": 10,
+            "Texture": "",
+            "Blend": "Additive",
+            "SheetColumns": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "1795e420f51343adbafaa4396f515930",
+      "name": "Label",
+      "parent": "521c7e4f2a0747809bb402af9844accc",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.1, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "To the Meadow",
+            "Font": "",
+            "Size": 0.28,
+            "Color": [0.75, 0.9, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.1,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "5ba426ce4cbd4b57a3b98f4093d2c25b",
+      "name": "From Meadow",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [16.2, 0, 10],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
           }
         }
       ]

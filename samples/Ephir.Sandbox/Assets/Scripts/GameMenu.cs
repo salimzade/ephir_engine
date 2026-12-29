@@ -1,13 +1,15 @@
 using Ephir;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
+using Ephir.Scenes.Saving;
 using Ephir.Scenes.Ui;
 
 namespace Ephir.Sandbox;
 
 /// <summary>
 /// Main menu, pause menu (Esc / gamepad Start), options and the HUD block counter. Lives on the UI canvas entity;
-/// the screens are its children, and buttons are found by name.
+/// the screens are its children, and buttons are found by name. Continue / Save Game / Load Game use the save slot,
+/// and the options (volumes, zoom, name) are kept in the player's settings.
 /// </summary>
 [ComponentMenu("Town/Game Menu")]
 public sealed class GameMenu : Component
@@ -20,6 +22,8 @@ public sealed class GameMenu : Component
     public Entity? NameTag;
     [Tooltip("Start on the main menu. Off: straight into the game (handy while editing).")]
     public bool ShowMainMenuOnStart = true;
+    [Tooltip("A text shown for a moment on top of everything (\"Game saved\").")]
+    public Entity? Notice;
 
     enum Screen { Main, Playing, Paused, Options }
 
@@ -29,28 +33,46 @@ public sealed class GameMenu : Component
     UiCanvas? _canvas;
     UiText? _counter;
     int _shownBlocks = -1;
+    bool _played;
+    float _noticeTime;
+    static bool _skipTitle; // a new game reloads the town: go straight into it
 
     protected override void Start()
     {
         _canvas = GetComponent<UiCanvas>();
         _counter = Hud is null ? null : Named(Hud, "Count")?.GetComponent<UiText>();
 
-        OnClick("Play", () => Show(Screen.Playing));
+        OnClick("Continue", Continue);
+        OnClick("New Game", NewGame);
         OnClick("Resume", () => Show(Screen.Playing));
+        OnClick("Save Game", WriteSave);
+        OnClick("Load Game", Continue);
         OnClick("Main Options", () => OpenOptions(Screen.Main));
         OnClick("Pause Options", () => OpenOptions(Screen.Paused));
         OnClick("Main Menu", () => Show(Screen.Main));
         OnClick("Back", () => Show(_optionsReturn));
         OnClick("Quit", Quit);
 
+        ApplySettings();
         if (Options is not null && Named(Options, "Zoom")?.GetComponent<UiSlider>() is { } zoom)
-            zoom.ValueChanged += v => { foreach (var c in Scene.FindComponents<CameraController>()) c.Zoom = v; };
+            zoom.ValueChanged += v =>
+            {
+                foreach (var c in Scene.FindComponents<CameraController>()) c.Zoom = v;
+                Settings.Set("zoom", v);
+            };
         BindVolume("Music Volume", "Music");
         BindVolume("Effects Volume", "Effects");
         if (Options is not null && Named(Options, "Name")?.GetComponent<UiInputField>() is { } name)
-            name.Changed += text => { if (NameTag?.GetComponent<TextRenderer>() is { } tag) tag.Text = text; };
+            name.Changed += text =>
+            {
+                if (NameTag?.GetComponent<TextRenderer>() is { } tag) tag.Text = text;
+                Settings.Set("heroName", text);
+            };
+        if (Notice is not null) Notice.Active = false;
 
-        Show(ShowMainMenuOnStart ? Screen.Main : Screen.Playing);
+        _played = _skipTitle;
+        Show(_skipTitle || !ShowMainMenuOnStart ? Screen.Playing : Screen.Main);
+        _skipTitle = false;
     }
 
     protected override void Update(GameTime time)
@@ -70,6 +92,13 @@ public sealed class GameMenu : Component
                 case Screen.Paused: Show(Screen.Playing); break;
                 case Screen.Options: Show(_optionsReturn); break;
             }
+        }
+
+        if (Notice is not null && Notice.Active)
+        {
+            _noticeTime += time.UnscaledDeltaTime; // also counts in the (frozen) pause menu
+            if (Notice.GetComponent<UiTransform>() is { } t) t.Opacity = Math.Clamp((2f - _noticeTime) / 0.5f, 0f, 1f);
+            if (_noticeTime > 2f) Notice.Active = false;
         }
 
         if (_counter is not null)
@@ -97,10 +126,66 @@ public sealed class GameMenu : Component
             game.TimeScale = paused ? 0f : 1f;
             game.Audio.Bus("Effects").Paused = paused; // the world goes quiet; music and menu clicks go on
         }
+        // Continue and Load Game need a save to load.
+        bool hasSave = Ephir.Scenes.Saving.SaveGame.Current?.Exists() == true;
+        if (MainMenu is not null) SetActive(Named(MainMenu, "Continue"), hasSave);
+        if (PauseMenu is not null && Named(PauseMenu, "Load Game")?.GetComponent<UiButton>() is { } load) load.Interactable = hasSave;
         _canvas?.Focus(null); // the new screen's first button gets focus
 
-        if (screen == Screen.Playing) _resumeNextFrame = true;
+        if (screen == Screen.Playing)
+        {
+            _resumeNextFrame = true;
+            _played = true;
+        }
         else SetGameplay(false);
+    }
+
+    void Continue()
+    {
+        if (!Save.Load()) return;
+        Show(Screen.Playing);
+    }
+
+    void NewGame()
+    {
+        Save.New();
+        if (!_played)
+        {
+            Show(Screen.Playing); // the town on screen is still untouched
+            return;
+        }
+        // Reload everything, the hero and this menu included, from the scene file.
+        _skipTitle = true;
+        SetActive(MainMenu, false);
+        Game.Scenes.Change(Game.StartScene, keepPersistent: false);
+    }
+
+    void WriteSave()
+    {
+        Save.Write();
+        ShowNotice("Game saved");
+        Show(_screen); // refreshes Load Game
+    }
+
+    void ShowNotice(string text)
+    {
+        if (Notice is null) return;
+        if (Notice.GetComponent<UiText>() is { } label) label.Text = text;
+        Notice.Active = true;
+        _noticeTime = 0;
+    }
+
+    /// <summary>Volumes, zoom and the hero's name as the player left them last time.</summary>
+    void ApplySettings()
+    {
+        if (Scene.Audio is { } audio)
+        {
+            audio.Bus("Music").Volume = Settings.Get("musicVolume", audio.Bus("Music").Volume);
+            audio.Bus("Effects").Volume = Settings.Get("effectsVolume", audio.Bus("Effects").Volume);
+        }
+        if (Settings.Has("zoom"))
+            foreach (var c in Scene.FindComponents<CameraController>()) c.Zoom = Settings.Get("zoom", c.Zoom);
+        if (Settings.Get("heroName", "") is { Length: > 0 } heroName && NameTag?.GetComponent<TextRenderer>() is { } tag) tag.Text = heroName;
     }
 
     void OpenOptions(Screen from)
@@ -120,7 +205,11 @@ public sealed class GameMenu : Component
     {
         if (Options is null || Named(Options, slider)?.GetComponent<UiSlider>() is not { } s || Scene.Audio is not { } audio) return;
         s.Value = audio.Bus(bus).Volume;
-        s.ValueChanged += v => audio.Bus(bus).Volume = v;
+        s.ValueChanged += v =>
+        {
+            audio.Bus(bus).Volume = v;
+            Settings.Set(bus.ToLowerInvariant() + "Volume", v);
+        };
     }
 
     /// <summary>The hero and the builder only listen to input while playing.</summary>

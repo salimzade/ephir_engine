@@ -24,6 +24,14 @@ public sealed class Pet : Component
         _sprite = Body?.GetComponent<SpriteRenderer>();
         _animator = Body?.GetComponent<SpriteAnimator>();
         if (_animator is not null) _animator.Event += name => { if (name == "Hop") PlaySound("Sounds/slime_hop.wav", 0.45f, pitchVariation: 0.12f); };
+        Refollow();
+    }
+
+    /// <summary>Starts following the owner again (after a teleport or a scene change, the old path is stale).</summary>
+    public void Refollow()
+    {
+        _agent ??= GetComponent<NavAgent>();
+        _agent?.Stop();
         var owner = Owner ?? Scene.FindComponents<HeroController>().FirstOrDefault()?.Entity;
         if (owner is not null) _agent?.Follow(owner, FollowDistance);
     }

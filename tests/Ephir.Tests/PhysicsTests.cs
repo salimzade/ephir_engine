@@ -50,6 +50,20 @@ public class PhysicsTests
     }
 
     [Fact]
+    public void Moving_a_body_from_a_script_is_not_undone_by_interpolation()
+    {
+        var scene = PlayingScene();
+        var crate = Crate(scene, new Vector3(0, 0.5f, 0));
+        Run(scene, 0.5f);
+        crate.Transform.Position = new Vector3(5, 0.5f, 5); // a teleport between fixed steps
+        scene.Update(new GameTime(Dt, 1, 1, 60));
+        Assert.Equal(new Vector3(5, 0.5f, 5), crate.Transform.Position);
+        Run(scene, 0.2f);
+        scene.Update(new GameTime(Dt, 2, 2, 60));
+        Assert.True(Vector3.Distance(new Vector3(5, 0.5f, 5), crate.Transform.Position) < 0.05f, $"{crate.Transform.Position}");
+    }
+
+    [Fact]
     public void A_crate_falls_lands_on_the_ground_and_reports_the_collision()
     {
         var scene = PlayingScene();

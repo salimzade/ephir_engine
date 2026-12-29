@@ -1,0 +1,1419 @@
+{
+  "ephirScene": 1,
+  "name": "Meadow",
+  "entities": [
+    {
+      "id": "c26ab72e03e945289504c54a1bdbcbcc",
+      "name": "Ground",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.TileGround",
+          "data": {
+            "Enabled": true,
+            "Width": 14,
+            "Depth": 14,
+            "Grass": "Sprites/grass_a.png",
+            "GrassVariant": "Sprites/grass_b.png",
+            "PathTexture": "Sprites/stone.png",
+            "Crossroads": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [7, -0.5, 7],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [14, 1, 14]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a1ab5c887f5b48e38bfff3fe1ae87fdb",
+      "name": "Walls",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b99d91c11ef54cbe8c36229c908a9a0f",
+      "name": "North",
+      "parent": "a1ab5c887f5b48e38bfff3fe1ae87fdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [7, 1, -0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [16, 2, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b34d37fe43dc4098a152879e352602a1",
+      "name": "South",
+      "parent": "a1ab5c887f5b48e38bfff3fe1ae87fdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [7, 1, 14.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [16, 2, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "1bff265918ab4b30a1fc405889ed381c",
+      "name": "West",
+      "parent": "a1ab5c887f5b48e38bfff3fe1ae87fdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.5, 1, 7],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 16]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a08c850562ab4e19b64f26a2f86ef367",
+      "name": "East",
+      "parent": "a1ab5c887f5b48e38bfff3fe1ae87fdb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [14.5, 1, 7],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 16]
+          }
+        }
+      ]
+    },
+    {
+      "id": "8b16898066c14c439c3dc30488ae99e1",
+      "name": "Trees",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "9838b9dae4e4408d97d23dcadbc33caa",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.5, 0, 1.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "a596bc01b4ae4ea2b7491bfd857d4d3f",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3.5, 0, 0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "cc82a855ad984d47a798441f8ea55190",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [6.5, 0, 1.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "ea318a0fbe3d4788bb8945f8e2588088",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9.5, 0, 0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "d7ee1e2ec1cc43df967228805b897bc0",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12.5, 0, 1.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "e77b74f0b0d848539382fe87a67b2a6a",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [13.5, 0, 4.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "1cb867808899473b815bd337627ce819",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12.5, 0, 8.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "a265395af35f409e899f734ae5864b34",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [13.5, 0, 12.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "8007bbf8e4b142b8b42796195c15fda5",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.5, 0, 13.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "be94567748f24ef39755491debf4a248",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [6.5, 0, 12.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0668e3367004dd2acd3e62ed9b0c0cc",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3.5, 0, 13.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "33c75669871f40aab6483e4da1f50b0c",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.5, 0, 11.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "1c4b9b6d879f4e0d9f6afc4c7998da40",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.5, 0, 3.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "b80e890f55d941918b3678442ff1ad50",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [8.5, 0, 9.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "bc61b7527e2349ea82ebb5dfd257a136",
+      "name": "Tree",
+      "parent": "8b16898066c14c439c3dc30488ae99e1",
+      "prefab": "Prefabs/Tree.prefab",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [4.5, 0, 5.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.7, 1.7, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "UprightBillboard",
+            "Size": [1.2, 1.8],
+            "Pivot": [0.5, 0],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.47, 0],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Radius": 0.18,
+            "Height": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "id": "0e70a2a813a0420992a3e7db55f89308",
+      "name": "Buildings",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockBuilder",
+          "data": {
+            "Enabled": true,
+            "MaxHeight": 4,
+            "HighlightHoveredTile": true,
+            "Highlight": "Sprites/highlight.png",
+            "HighlightColor": [1, 0.85, 0.2, 0.6],
+            "BuildEffect": "Prefabs/Dust.prefab",
+            "DemolishEffect": "Prefabs/Debris.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a6a84bfa9d13475ca1c033e9b135b6d6",
+      "name": "Block 9,4",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9, 0, 4],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 1,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "45b648990f9a4766b3743c6bab93eaeb",
+      "name": "Block 10,4",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 0, 4],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 2,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5af04087b273417b8e54c8a2fef7cee6",
+      "name": "Block 11,4",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11, 0, 4],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 1,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "874523adb0284536a720b097805955d0",
+      "name": "Block 9,5",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9, 0, 5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 1,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "01d22f74257e4301a3ab94bd94dd0c0f",
+      "name": "Block 11,5",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11, 0, 5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 3, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 3,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "769c68e18dcb4392ac2c396c6562307e",
+      "name": "Block 9,6",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9, 0, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 1, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 2, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 2,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "658f776dbad845d895e94d52e6c8af72",
+      "name": "Block 10,6",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 0, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 1,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "63fde1ec3e514c199b03dc7c23f1660c",
+      "name": "Block 11,6",
+      "parent": "0e70a2a813a0420992a3e7db55f89308",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11, 0, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0.5, 0.5, 0.5],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Layer": 0,
+            "Size": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.BlockStack",
+          "data": {
+            "Enabled": true,
+            "Height": 1,
+            "Tint": [0.7, 0.8, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6099900fe69a4221877a975e100afd90",
+      "name": "Navigation",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavGrid",
+          "data": {
+            "Enabled": true,
+            "Size": [14, 14],
+            "CellSize": 0.5,
+            "AgentRadius": 0.25,
+            "AgentHeight": 1.4,
+            "StepHeight": 0.4,
+            "MaxSlope": 45,
+            "ScanHeight": 20,
+            "LayerMask": -1,
+            "RebuildInterval": 0,
+            "AlwaysShow": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "b2ff92f0fe444bc09d015321fee7c171",
+      "name": "Portal to Town",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [4, 0, 2],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Portal",
+          "data": {
+            "Enabled": true,
+            "TargetScene": "Scenes/Town.scene",
+            "Spawn": "From Meadow",
+            "Radius": 0.6,
+            "Ring": "Sprites/highlight.png",
+            "Color": [0.35, 0.75, 1, 0.85]
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Obstacle",
+          "data": {
+            "Enabled": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "a074e56aef3848c0aabace895493353c",
+      "name": "Sparks",
+      "parent": "b2ff92f0fe444bc09d015321fee7c171",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.39999998, 0.05, -0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": true,
+            "Duration": 2,
+            "RateOverTime": 14,
+            "RateOverDistance": 0,
+            "Burst": 0,
+            "MaxParticles": 200,
+            "DestroyWhenDone": false,
+            "Lifetime": [0.8, 1.6],
+            "Speed": [0.4, 1],
+            "StartSize": [0.04, 0.07],
+            "EndSize": 0.4,
+            "StartRotation": [0, 0],
+            "RotationSpeed": [0, 0],
+            "Gravity": -0.2,
+            "Drag": 0.6,
+            "StartColor": [0.5, 0.85, 1, 1],
+            "EndColor": [0.2, 0.4, 1, 0],
+            "FadeIn": 0,
+            "Shape": "Cone",
+            "Radius": 0.45,
+            "ConeAngle": 10,
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Texture": "",
+            "Blend": "Additive",
+            "Facing": "Billboard",
+            "SheetColumns": 1,
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "82f550cddb3840208313df042b53da9a",
+      "name": "Label",
+      "parent": "b2ff92f0fe444bc09d015321fee7c171",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.1, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "To the Town",
+            "Font": "",
+            "Size": 0.28,
+            "Color": [0.75, 0.9, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.1,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "233aaec97e6449dfa27904378c104f1d",
+      "name": "From Town",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3.4, 0, 7],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    }
+  ]
+}
