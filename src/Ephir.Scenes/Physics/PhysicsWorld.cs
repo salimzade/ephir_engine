@@ -158,10 +158,36 @@ public sealed class PhysicsWorld : IDisposable
 
     long Frame => _scene.Game?.Time.FrameCount ?? -2;
 
+    int _batchDepth;
+    bool _batchSynced;
+
+    /// <summary>
+    /// Runs many queries against one snapshot of the scene (building a navigation grid, say): the scene is mirrored
+    /// once instead of before every query in edit mode. Dispose to end it.
+    /// </summary>
+    public QueryBatch BeginQueries()
+    {
+        if (_batchDepth++ == 0) _batchSynced = false; // a batch always starts from a fresh snapshot
+        return new QueryBatch(this);
+    }
+
+    public readonly struct QueryBatch(PhysicsWorld world) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (world._batchDepth > 0) world._batchDepth--;
+        }
+    }
+
     /// <summary>Makes queries see the scene as it is now (in edit mode, or after scripts moved things this frame).</summary>
     void SyncForQuery()
     {
-        if (_scene.IsPlaying && _sim is not null && _syncedFrame == Frame) return;
+        if (_batchDepth > 0)
+        {
+            if (_sim is not null && _batchSynced) return;
+        }
+        else if (_scene.IsPlaying && _sim is not null && _syncedFrame == Frame) return;
+        _batchSynced = _batchDepth > 0;
         Gather();
         Sync(0);
         _syncedFrame = Frame;
