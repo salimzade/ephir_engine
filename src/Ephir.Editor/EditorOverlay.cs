@@ -91,7 +91,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
             {
                 if (_scene.Selected is not null) _settings.SidePanelTab = 0;
             };
-            if (_scene.ScriptsEnabled) _assets.NewScriptHandler = () => _scene.RequestNewScript(null);
+            RegisterCreateItems(_scene);
             _assets.PlacePrefabHandler = path =>
             {
                 _scene.PlacePrefab(Path.GetRelativePath(Assets.Root, path).Replace('\\', '/'));
@@ -111,6 +111,36 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         Log.Info(_scene is null
             ? "Editor ready. F1 hides/shows the editor; click the game to control it."
             : "Editor ready. Press Play (Ctrl+P) to run the scene; edit it in the Hierarchy and Inspector.");
+    }
+
+    /// <summary>Scripts, scenes and prefabs in the Assets page's right-click › New menu (inserted before the built-in shader).</summary>
+    void RegisterCreateItems(SceneEditor scene)
+    {
+        var items = new List<AssetBrowser.CreateItem>();
+        if (scene.ScriptsEnabled)
+            items.Add(new("Script", Icon.Shader, Theme.Hex(0x4fbf8a), "NewScript",
+                f => scene.ScriptFolderFor(f) == Path.GetFullPath(f).TrimEnd(Path.DirectorySeparatorChar)
+                    ? "A C# component. It opens in your code editor; saving reloads it here."
+                    : "A C# component. Scripts compile from Assets/Scripts, so it is saved there.",
+                scene.CreateScriptAsset));
+        items.Add(new("Scene", Icon.Cube, Theme.Hex(0x4f8ef7), "NewScene",
+            _ => "An empty scene with a camera. It opens in the viewport (you'll be asked to save the current one).",
+            (folder, name) =>
+            {
+                var path = scene.CreateSceneAsset(folder, name);
+                GoTo(Page.Viewport);
+                return path;
+            }));
+        items.Add(new("Prefab", Icon.Cube, SceneEditor.PrefabColor, "NewPrefab",
+            _ => "A reusable entity, opened for editing. Add components to it, save, then place copies from + › Prefab. " +
+                 "You can also right-click an entity in the Hierarchy › Create prefab.",
+            (folder, name) =>
+            {
+                var path = scene.CreateEmptyPrefab(folder, name);
+                GoTo(Page.Viewport);
+                return path;
+            }));
+        _assets.CreateItems.InsertRange(0, items);
     }
 
     float ScaleSetting => EditorSettings.UiScales[Math.Clamp(_settings.UiScale, 0, EditorSettings.UiScales.Length - 1)];

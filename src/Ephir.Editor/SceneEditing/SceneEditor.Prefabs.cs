@@ -55,6 +55,23 @@ sealed partial class SceneEditor
         }
     }
 
+    /// <summary>
+    /// Creates a prefab with a single empty root entity in <paramref name="folder"/> (full path) and opens it for editing.
+    /// Throws <see cref="IOException"/> with a readable message.
+    /// </summary>
+    public string CreateEmptyPrefab(string folder, string name)
+    {
+        if (IsPlaying) throw new IOException("Stop the game first: prefab files can't change in play mode.");
+        if (name.EndsWith(Prefabs.Extension, StringComparison.OrdinalIgnoreCase)) name = name[..^Prefabs.Extension.Length];
+        var full = Path.Combine(folder, name + Prefabs.Extension);
+        if (File.Exists(full)) throw new IOException("A prefab with that name already exists.");
+        var path = Path.GetRelativePath(Assets.Root, full).Replace('\\', '/');
+        var root = new Scene(name).CreateEntity(name);
+        Prefabs.Save(root, path);
+        OpenPrefabAsset(path);
+        return full;
+    }
+
     /// <summary>Places a copy of a prefab (at the scene view's center unless given) and selects it.</summary>
     public Entity? PlacePrefab(string path, Vector3? position = null, Entity? parent = null)
     {

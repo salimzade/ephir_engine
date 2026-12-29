@@ -9,11 +9,18 @@ namespace Ephir.Editor.Panels;
 
 /// <summary>
 /// Manages the game's Assets folder: list and grid views grouped by type, a sidebar folder tree,
-/// an inspector with previews, drag-and-drop import, new folder, rename and move-to-trash.
+/// an inspector with previews, drag-and-drop import, creating new assets (right-click › New), rename and move-to-trash.
 /// Follows changes on disk.
 /// </summary>
 sealed class AssetBrowser : IDisposable
 {
+    /// <summary>
+    /// A kind of asset the "New" menu can create. <see cref="Create"/> gets the target folder (full path) and the
+    /// name typed by the user; it returns the created file to select (or null) and throws to show an error in the dialog.
+    /// </summary>
+    public sealed record CreateItem(string Label, Icon Icon, Vector4 Tint, string DefaultName, Func<string, string> Description,
+        Func<string, string, string?> Create);
+
     enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Text, Other }
 
     sealed class Thumbnail
@@ -52,14 +59,28 @@ sealed class AssetBrowser : IDisposable
 
     string? _renameTarget, _deleteTarget, _menuTarget;
     string _nameBuffer = "";
-    bool _requestRename, _requestDelete, _requestNewFolder, _requestMenu;
+    bool _requestRename, _requestDelete, _requestMenu, _requestCreateMenu, _requestCreate;
     string? _popupError;
+    CreateItem? _createItem;
+    string _createFolder = "";
 
     /// <summary>Gets first chance to open a double-clicked file (e.g. scenes). Return true when handled.</summary>
     public Func<string, bool>? OpenHandler { get; set; }
 
-    /// <summary>When set, the page shows a "New script" button that calls it.</summary>
-    public Action? NewScriptHandler { get; set; }
+    /// <summary>
+    /// What right-click › New offers, in menu order. Folder and shader are built in; the scene editor adds
+    /// scripts, scenes and prefabs.
+    /// </summary>
+    public List<CreateItem> CreateItems { get; } = [];
+
+    CreateItem FolderItem => new("Folder", Icon.Folder, TintOf(AssetKind.Folder), "New Folder",
+        f => $"Created inside {Relative(f)}.", (folder, name) =>
+        {
+            var path = Path.Combine(folder, name);
+            if (Directory.Exists(path) || File.Exists(path)) throw new IOException("Something with that name already exists.");
+            Directory.CreateDirectory(path);
+            return path;
+        });
 
     /// <summary>When set, prefab assets get an "Add to scene" action that calls it with the full path.</summary>
     public Action<string>? PlacePrefabHandler { get; set; }
@@ -89,7 +110,41 @@ sealed class AssetBrowser : IDisposable
         _watcher.Created += changed;
         _watcher.Deleted += changed;
         _watcher.Renamed += (_, _) => _dirty = true;
+
+        CreateItems.Add(new CreateItem("Shader", Icon.Shader, TintOf(AssetKind.Shader), "NewShader",
+            f => $"A WGSL shader (vs_main / fs_main) in {Relative(f)}.", (folder, name) =>
+            {
+                var path = Path.Combine(folder, Path.HasExtension(name) ? name : name + ".wgsl");
+                if (File.Exists(path)) throw new IOException("A file with that name already exists.");
+                File.WriteAllText(path, ShaderTemplate(Path.GetFileNameWithoutExtension(path)));
+                return path;
+            }));
     }
+
+    static string ShaderTemplate(string name) => $$"""
+        // {{name}}.wgsl — a starting point. Entry points are vs_main and fs_main.
+
+        struct VsOut {
+            @builtin(position) position: vec4<f32>,
+            @location(0) uv: vec2<f32>,
+        };
+
+        // A full-screen triangle; replace with your own vertex input.
+        @vertex
+        fn vs_main(@builtin(vertex_index) index: u32) -> VsOut {
+            let uv = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
+            var out: VsOut;
+            out.position = vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
+            out.uv = vec2<f32>(uv.x, 1.0 - uv.y);
+            return out;
+        }
+
+        @fragment
+        fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+            return vec4<f32>(in.uv, 0.5, 1.0);
+        }
+
+        """;
 
     public string Relative(string path) => path == _root ? "Assets" : Path.Combine("Assets", Path.GetRelativePath(_root, path));
 
@@ -280,6 +335,12 @@ sealed class AssetBrowser : IDisposable
         ImGui.PushID(folder);
         bool clicked = ImGui.InvisibleButton("##row", size);
         bool hovered = ImGui.IsItemHovered();
+        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+        {
+            Navigate(folder);
+            RequestCreateMenu(folder);
+            opened = true;
+        }
         bool current = folder == _current;
         if (current || hovered) dl.AddRectFilled(pos, pos + size, Theme.U32(current ? Theme.Selected : Theme.Hover), Theme.S(7));
 
@@ -323,17 +384,12 @@ sealed class AssetBrowser : IDisposable
 
         int view = _settings.AssetView;
         float right = (ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        float x = right - W.SegmentedWidth(ViewOptions) - Theme.S(8) - Theme.S(124) - Theme.S(8) - Theme.S(32);
-        if (NewScriptHandler is not null) x -= Theme.S(124) + Theme.S(8);
+        float x = right - W.SegmentedWidth(ViewOptions) - Theme.S(8) - Theme.S(100) - Theme.S(8) - Theme.S(32);
         ImGui.SetCursorPos(new Vector2(x, headerStart.Y));
         if (W.Segmented("##view", ViewOptions, ref view)) { _settings.AssetView = view; _settings.Save(); }
         ImGui.SameLine(0, Theme.S(8));
-        if (NewScriptHandler is { } newScript)
-        {
-            if (W.OutlineButton("##newscript", Icon.Shader, "New script", Theme.S(124))) newScript();
-            ImGui.SameLine(0, Theme.S(8));
-        }
-        if (W.OutlineButton("##newfolder", Icon.Plus, "New folder", Theme.S(124))) RequestNewFolder();
+        if (W.OutlineButton("##new", Icon.Plus, "New…", Theme.S(100))) RequestCreateMenu(_current);
+        if (ImGui.IsItemHovered()) W.Tooltip("Create a folder, script, scene, prefab… here (or right-click empty space)");
         ImGui.SameLine(0, Theme.S(8));
         ImGui.SetCursorPosY(headerStart.Y + Theme.S(2));
         if (W.IconButton("##openfolder", Icon.External, "Open this folder in your file manager")) OpenExternally(_current);
@@ -352,7 +408,13 @@ sealed class AssetBrowser : IDisposable
         ImGui.BeginChild("##assetlist", new Vector2(ImGui.GetContentRegionAvail().X - inspectorWidth - gap, 0));
         if (_settings.AssetView == 1) DrawGrid();
         else DrawList();
-        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.IsAnyItemHovered()) _selected = null;
+        // Pad the bottom so there is always empty space to right-click.
+        ImGui.Dummy(new Vector2(1, MathF.Max(Theme.S(40), ImGui.GetContentRegionAvail().Y)));
+        if (ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered())
+        {
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _selected = null;
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RequestCreateMenu(_current);
+        }
         ImGui.EndChild();
 
         if (showInspector)
@@ -569,8 +631,8 @@ sealed class AssetBrowser : IDisposable
         var text = _search.Length > 0 ? "No assets match your search." : "This folder is empty";
         W.Text(text, Theme.Text, Theme.Medium);
         if (_search.Length == 0)
-            W.Wrapped("Drag files or folders from your file manager onto the editor window to import them here.",
-                Theme.TextMuted, Theme.S(460));
+            W.Wrapped("Right-click here (or use New…) to create a script, scene, prefab or folder, or drag files from your " +
+                      "file manager onto the editor window to import them.", Theme.TextMuted, Theme.S(460));
     }
 
     static (Vector2, Vector2) Fit(Vector2 min, Vector2 max, int width, int height)
@@ -709,10 +771,29 @@ sealed class AssetBrowser : IDisposable
 
     // ================================================================ actions & popups
 
-    public void RequestNewFolder()
+    public void RequestNewFolder() => RequestCreate(FolderItem, _current);
+
+    /// <summary>Opens the "New" menu for <paramref name="folder"/> at the mouse.</summary>
+    public void RequestCreateMenu(string folder)
     {
-        _nameBuffer = "New Folder";
-        _requestNewFolder = true;
+        _createFolder = folder;
+        _requestCreateMenu = true;
+    }
+
+    /// <summary>Asks for a name, then creates <paramref name="item"/> in <paramref name="folder"/>.</summary>
+    public void RequestCreate(CreateItem item, string folder)
+    {
+        _createItem = item;
+        _createFolder = folder;
+        _nameBuffer = item.DefaultName;
+        _requestCreate = true;
+    }
+
+    /// <summary>The rows of the "New" menu; picking one opens the name dialog.</summary>
+    void CreateMenuRows(string folder)
+    {
+        foreach (var item in CreateItems.Prepend(FolderItem))
+            if (MenuRow(item.Icon, item.Label + "…", item.Tint)) RequestCreate(item, folder);
     }
 
     void RequestRename(string path)
@@ -744,7 +825,7 @@ sealed class AssetBrowser : IDisposable
     void DrawPopups()
     {
         if (_requestMenu) { ImGui.OpenPopup("##assetmenu"); _requestMenu = false; }
-        if (_requestNewFolder) { ImGui.OpenPopup("##newfolder"); _requestNewFolder = false; _popupError = null; }
+        if (_requestCreateMenu) { ImGui.OpenPopup("##createmenu"); _requestCreateMenu = false; }
         if (_requestRename) { ImGui.OpenPopup("##rename"); _requestRename = false; _popupError = null; }
         if (_requestDelete) { ImGui.OpenPopup("##delete"); _requestDelete = false; _popupError = null; }
 
@@ -759,28 +840,46 @@ sealed class AssetBrowser : IDisposable
                 if (MenuRow(Icon.Plus, "Add to scene")) place(target);
                 if (MenuRow(Icon.Pencil, "Edit prefab")) OpenHandler?.Invoke(target);
             }
+            if (ImGui.BeginMenu(kind == AssetKind.Folder ? "New in this folder" : "New"))
+            {
+                CreateMenuRows(kind == AssetKind.Folder ? target : Path.GetDirectoryName(target)!);
+                ImGui.EndMenu();
+            }
+            if (_requestCreate) ImGui.CloseCurrentPopup();
+            ImGui.Separator();
             if (kind != AssetKind.Folder && MenuRow(Icon.External, "Open externally")) OpenExternally(target);
             if (MenuRow(Icon.Folder, "Show in file manager")) OpenExternally(Path.GetDirectoryName(target)!);
             if (MenuRow(Icon.Pencil, "Rename…")) RequestRename(target);
             if (MenuRow(Icon.Trash, OperatingSystem.IsLinux() ? "Move to trash" : "Delete…", Theme.Danger)) RequestDelete(target);
             ImGui.EndPopup();
         }
+        if (ImGui.BeginPopup("##createmenu"))
+        {
+            ImGui.PushFont(Theme.Small);
+            W.Text($"  New in {Relative(_createFolder)}", Theme.TextMuted);
+            ImGui.PopFont();
+            CreateMenuRows(_createFolder);
+            ImGui.EndPopup();
+        }
         ImGui.PopStyleVar();
 
-        if (Dialog.Begin("##newfolder"))
+        // Opened after the menus so a pick from a menu shows the dialog on the same frame.
+        if (_requestCreate) { ImGui.OpenPopup("##create"); _requestCreate = false; _popupError = null; }
+        if (Dialog.Begin("##create"))
         {
-            W.Text("New folder", Theme.Text, Theme.Title);
-            W.Text($"Created inside {Relative(_current)}.", Theme.TextMuted);
+            var item = _createItem!;
+            W.Text($"New {item.Label.ToLowerInvariant()}", Theme.Text, Theme.Title);
+            W.Wrapped(item.Description(_createFolder), Theme.TextMuted, Theme.S(372));
             W.Spacing(8);
             bool submit = NameField();
             if (DialogButtons("Create", submit, null))
                 Try(() =>
                 {
-                    var path = Path.Combine(_current, ValidName(_nameBuffer));
-                    if (Directory.Exists(path) || File.Exists(path)) throw new IOException("Something with that name already exists.");
-                    Directory.CreateDirectory(path);
-                    _selected = path;
-                    _toasts.Push("Folder created", Relative(path), ToastKind.Success, 4);
+                    var created = item.Create(_createFolder, ValidName(_nameBuffer));
+                    if (created is null) return;
+                    _selected = created;
+                    if (Path.GetDirectoryName(created) is { } dir && Directory.Exists(dir) && dir != _current) Navigate(dir);
+                    _toasts.Push($"{item.Label} created", Relative(created), ToastKind.Success, 4);
                 });
             Dialog.End();
         }
