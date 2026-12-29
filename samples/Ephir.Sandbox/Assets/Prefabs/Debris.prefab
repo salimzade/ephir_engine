@@ -1,0 +1,100 @@
+{
+  "ephirPrefab": 1,
+  "name": "Debris",
+  "entities": [
+    {
+      "id": "b5fb2fb5a5b14077900cf786ac906382",
+      "name": "Debris",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [
+              0,
+              0,
+              0
+            ],
+            "LocalEulerAngles": [
+              0,
+              0,
+              0
+            ],
+            "LocalScale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": false,
+            "Duration": 0.1,
+            "RateOverTime": 0,
+            "RateOverDistance": 0,
+            "DestroyWhenDone": true,
+            "MaxParticles": 64,
+            "Burst": 16,
+            "Lifetime": [
+              0.6,
+              1.0
+            ],
+            "Speed": [
+              2.2,
+              4.2
+            ],
+            "StartSize": [
+              0.1,
+              0.17
+            ],
+            "EndSize": 0.7,
+            "StartRotation": [
+              0,
+              360
+            ],
+            "RotationSpeed": [
+              -720,
+              720
+            ],
+            "Gravity": 14,
+            "Drag": 0.4,
+            "StartColor": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "EndColor": [
+              1,
+              1,
+              1,
+              0.2
+            ],
+            "FadeIn": 0,
+            "Shape": "Hemisphere",
+            "Radius": 0.35,
+            "ConeAngle": 25,
+            "BoxSize": [
+              1,
+              1,
+              1
+            ],
+            "Space": "World",
+            "Texture": "Sprites/chips.png",
+            "Blend": "Alpha",
+            "Facing": "Billboard",
+            "SheetColumns": 4,
+            "SheetRows": 1,
+            "SheetMode": "RandomFrame",
+            "SheetCycles": 1,
+            "Seed": 0
+          }
+        }
+      ]
+    }
+  ]
+}

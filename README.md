@@ -117,11 +117,37 @@ copy updates. Values you change on a copy are overrides: shown with a blue bar i
 revert), kept when the prefab changes, and saved with the scene. The prefab strip in the Inspector has **Apply**
 (write the copy's changes into the prefab), **Revert** and **Unpack**. Position and rotation of a copy are its own.
 
-Built in: `SpriteRenderer`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
+### Particles
+
+A **Particle System** (Add component › Effects) emits 2D sprite particles into the 3D world: dust, sparks, smoke,
+fire, magic. Particles are textured quads that face the camera (or lie on the ground, or stand upright), play a sprite
+sheet over their life or show a random frame, and are drawn with one instanced draw call per texture. Alpha particles
+from every system are sorted back to front together; additive ones glow on top. Both are hidden behind walls.
+
+| Group | Settings |
+|---|---|
+| Emission | Play on start, looping, duration, rate over time, rate over distance (trails, footstep dust), burst, max particles, destroy when done |
+| Particles | Lifetime, speed, start size and end size, rotation and spin, gravity (negative rises), drag, start and end color, fade in |
+| Shape | Point, sphere, hemisphere, circle (flat on the ground), cone, box; world or local space |
+| Look | Texture or sheet (columns × rows, over lifetime or random frame), alpha or additive blend, facing |
+
+Select an entity in the editor and its particle systems (and its children's) play right there, without Play. For a
+one-shot effect make a prefab with Looping off and Destroy When Done on, then spawn it:
+
+```csharp
+public Prefab? HitEffect = new("Prefabs/Hit.prefab");
+Instantiate(HitEffect, enemy.Transform.Position);
+
+var sparks = GetComponent<ParticleSystem>()!;
+sparks.Emit(20);            // a burst now
+sparks.Play(); sparks.Stop();
+```
+
+Built in: `SpriteRenderer`, `ParticleSystem`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
 `Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
-The trees are copies of `Assets/Prefabs/Tree.prefab`. The hero is a capsule rigidbody; blocks, trees, the ground
+The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab`, lowering one throws `Prefabs/Debris.prefab`. The hero is a capsule rigidbody; blocks, trees, the ground
 and invisible walls are colliders, and the builder aims with a physics raycast.
 
 Play mode in the sandbox:
@@ -188,7 +214,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics~~ — next: 2D physics, audio
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles~~ — next: sprite animation, text and UI, audio
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

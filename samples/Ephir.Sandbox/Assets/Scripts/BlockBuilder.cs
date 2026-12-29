@@ -20,6 +20,10 @@ public sealed class BlockBuilder : Component, IRenderer
     public bool HighlightHoveredTile = true;
     [Asset(".png")] public string Highlight = "Sprites/highlight.png";
     public Color HighlightColor = new(1f, 0.85f, 0.2f, 0.6f);
+    [Tooltip("Spawned where a block is raised (a one-shot particle prefab).")]
+    public Prefab? BuildEffect = new("Prefabs/Dust.prefab");
+    [Tooltip("Spawned where a block is lowered or removed.")]
+    public Prefab? DemolishEffect = new("Prefabs/Debris.prefab");
 
     (int X, int Z)? _hovered;
     float _hoverTop;
@@ -51,14 +55,25 @@ public sealed class BlockBuilder : Component, IRenderer
                 e.Transform.Position = new Vector3(tile.X, 0, tile.Z);
                 e.AddComponent<BoxCollider>();
                 e.AddComponent<BlockStack>();
+                Spawn(BuildEffect, tile, 0f);
             }
-            else stack.Height = Math.Min(stack.Height + 1, MaxHeight);
+            else if (stack.Height < MaxHeight)
+            {
+                Spawn(BuildEffect, tile, stack.Height);
+                stack.Height++;
+            }
         }
         if (Input.Action("Demolish").Pressed && stack is not null)
         {
+            Spawn(DemolishEffect, tile, stack.Height - 0.5f);
             if (stack.Height > 1) stack.Height--;
             else Destroy(stack.Entity);
         }
+    }
+
+    void Spawn(Prefab? effect, (int X, int Z) tile, float y)
+    {
+        if (effect is not null) Instantiate(effect, new Vector3(tile.X + 0.5f, y, tile.Z + 0.5f));
     }
 
     /// <summary>True when a rigidbody (the hero, a crate) stands on the tile: building there would trap it.</summary>
