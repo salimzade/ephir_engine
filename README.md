@@ -183,6 +183,27 @@ hp.Value = health / maxHealth;
 **Screenshots.** F12 saves `Screenshots/ephir-<time>.png`. `EPHIR_SCREENSHOT=out.png` saves frame 90
 (`EPHIR_SCREENSHOT_FRAME`) and, with `EPHIR_SCREENSHOT_EXIT=1`, quits: handy for checking visuals from scripts.
 
+### Navigation
+
+Add a **Nav Grid** to an entity: from its position it covers **Size** (x, z) in cells of **Cell Size**, and it builds
+itself from the scene's colliders: a ray down finds each cell's floor, and a box checks an agent fits there. Steps up
+to **Step Height** connect; taller blocks become islands of their own. Rigidbodies and triggers don't block it.
+Select the grid in the editor to see its cells (green walkable, red blocked, blue cheaper, yellow dearer).
+
+A **Nav Area** box blocks cells (a campfire) or changes their **Cost** (0.5: a road agents prefer; 5: mud they go
+around). A **Nav Agent** walks its entity there, steering around walls and other agents. With a dynamic rigidbody it
+sets the body's velocity, otherwise it moves the transform along the floor.
+
+```csharp
+var agent = GetComponent<NavAgent>()!;
+agent.SetDestination(target);            // false: unreachable, but it still gets as close as it can
+agent.Arrived += () => StartIdle();
+agent.Follow(hero.Entity, distance: 1.3f);
+var grid = agent.Grid!;
+grid.RandomPoint(home, 5f, random, out var spot);   // somewhere reachable to wander to
+grid.MarkDirty();                         // walls changed: rebuild before the next path
+```
+
 ### Animation
 
 **Sprite sheets.** A `SpriteRenderer` shows one frame of a sheet (`Columns`, `Rows`, `Frame`). A `.anim` file
@@ -237,11 +258,11 @@ Tween.Value(this, 0, 100, 1f, v => Score = (int)v);
 **Camera shake**: `ShakeCamera(0.3f)` from any component (or `Scene.MainCamera?.Shake(...)`). Shakes add up to 1 and
 fade at the camera's **Shake Recovery** rate; distance, angle and frequency are on the camera.
 
-Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
+Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavAgent`, `NavArea`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
-is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus four scripts in
-`Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder` and `GameMenu` (main menu, pause, options, HUD). Edit one while the editor runs.
-The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing; its name floats above it, and every raised block pops up a "+1". The game opens on a main menu; the HUD counts blocks. The hero is a capsule rigidbody; blocks, trees, the ground
+is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus scripts in
+`Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder`, `GameMenu` (main menu, pause, options, HUD), `Villager` and `Pet`. Edit one while the editor runs.
+The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing; its name floats above it, and every raised block pops up a "+1". The game opens on a main menu; the HUD counts blocks. Two villagers stroll the town (preferring the roads, a cheaper Nav Area) and greet the hero; a slime follows the hero around obstacles, and building walls changes their paths. The hero is a capsule rigidbody; blocks, trees, the ground
 and invisible walls are colliders, and the builder aims with a physics raycast.
 
 Play mode in the sandbox:
@@ -310,7 +331,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI~~ — next: pathfinding, audio
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents~~ — next: audio, scene management and saves
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

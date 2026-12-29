@@ -7,6 +7,7 @@ using Ephir.Scenes;
 using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
+using Ephir.Scenes.Navigation;
 using Ephir.Scenes.Ui;
 
 namespace Ephir.Sandbox;
@@ -29,9 +30,16 @@ public sealed class BlockBuilder : Component, IRenderer
 
     (int X, int Z)? _hovered;
     float _hoverTop;
+    int _navDirtyFrames;
 
     protected override void Update(GameTime time)
     {
+        if (_navDirtyFrames > 0)
+        {
+            // Walls changed: villagers and the pet find new paths. Twice, since removed blocks go at the end of the frame.
+            _navDirtyFrames--;
+            foreach (var nav in Scene.FindComponents<NavGrid>()) nav.MarkDirty();
+        }
         _hovered = null;
         if (UiCanvas.IsPointerOverUi(Scene)) return; // clicks on menus and the HUD aren't for the world
         if (MouseRay() is not { } ray) return;
@@ -52,6 +60,7 @@ public sealed class BlockBuilder : Component, IRenderer
 
         if (Input.Action("Build").Pressed && !grid.Obstacles.Contains(tile) && !IsKeptClear(tile))
         {
+            _navDirtyFrames = 2;
             if (stack is null)
             {
                 var e = Scene.CreateEntity($"Block {tile.X},{tile.Z}", Entity);
@@ -71,6 +80,7 @@ public sealed class BlockBuilder : Component, IRenderer
         }
         if (Input.Action("Demolish").Pressed && stack is not null)
         {
+            _navDirtyFrames = 2;
             Spawn(DemolishEffect, tile, stack.Height - 0.5f);
             ShakeCamera(stack.Height > 1 ? 0.25f : 0.35f);
             if (stack.Height > 1)

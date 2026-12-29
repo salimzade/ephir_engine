@@ -1,0 +1,15 @@
+{
+  // The pet slime: 4 frames of 16 x 16. Squashes while idle, hops while moving.
+  "texture": "Sprites/slime_sheet.png",
+  "columns": 4,
+  "rows": 1,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1], "fps": 3 },
+    { "name": "Hop", "frames": [1, 2, 2, 3], "fps": 10 }
+  ],
+  "start": "Idle",
+  "transitions": [
+    { "from": "Idle", "to": "Hop", "when": "Speed > 0.2" },
+    { "from": "Hop", "to": "Idle", "when": "Speed <= 0.2" }
+  ]
+}

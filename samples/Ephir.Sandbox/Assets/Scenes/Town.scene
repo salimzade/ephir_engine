@@ -2594,6 +2594,16 @@
             "LocalEulerAngles": [0, 0, 0],
             "LocalScale": [1, 1, 1]
           }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavArea",
+          "data": {
+            "Enabled": true,
+            "Size": [1.2, 1, 1.2],
+            "Center": [0, 0.5, 0],
+            "Blocked": true,
+            "Cost": 1
+          }
         }
       ]
     },
@@ -4270,6 +4280,550 @@
             "MaxWidth": 0,
             "Pivot": [0.5, 0],
             "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "222960682896447a9f03738097c7d9f0",
+      "name": "Navigation",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavGrid",
+          "data": {
+            "Enabled": true,
+            "Size": [20, 20],
+            "CellSize": 0.5,
+            "AgentRadius": 0.25,
+            "AgentHeight": 1.4,
+            "StepHeight": 0.4,
+            "MaxSlope": 45,
+            "ScanHeight": 20,
+            "LayerMask": -1,
+            "RebuildInterval": 0,
+            "AlwaysShow": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ce935a13f5cc425290af64bd1d7e87d0",
+      "name": "Road North-South",
+      "parent": "222960682896447a9f03738097c7d9f0",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 0.5, 10],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavArea",
+          "data": {
+            "Enabled": true,
+            "Size": [2, 1, 20],
+            "Center": [0, 0, 0],
+            "Blocked": false,
+            "Cost": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "b8b0403d388b449290f9ffe8f5465a61",
+      "name": "Road East-West",
+      "parent": "222960682896447a9f03738097c7d9f0",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10, 0.5, 10],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavArea",
+          "data": {
+            "Enabled": true,
+            "Size": [20, 1, 2],
+            "Center": [0, 0, 0],
+            "Blocked": false,
+            "Cost": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "32299915a7224b698c53d5c874a900d5",
+      "name": "Villagers",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "35402eb06deb4fe8925d6166afa0822f",
+      "name": "Mira",
+      "parent": "32299915a7224b698c53d5c874a900d5",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.5, 0, 5.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody",
+          "data": {
+            "Enabled": true,
+            "Type": "Kinematic",
+            "Mass": 1,
+            "GravityScale": 1,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": false,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.45, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Layer": 0,
+            "Radius": 0.25,
+            "Height": 0.9
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavAgent",
+          "data": {
+            "Enabled": true,
+            "Speed": 1.4,
+            "Acceleration": 12,
+            "StoppingDistance": 0.15,
+            "Radius": 0.3,
+            "AvoidOthers": true,
+            "RepathInterval": 0.4,
+            "ShowPath": true
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Villager",
+          "data": {
+            "Enabled": true,
+            "DisplayName": "Mira",
+            "Greeting": "Nice day!",
+            "WanderRadius": 6,
+            "PauseTime": [1.5, 4],
+            "Body": "7ae410835f364684b882db00905d9c9d",
+            "NameTag": "6d86ff08964647e29b14a712beef666e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ae410835f364684b882db00905d9c9d",
+      "name": "Sprite",
+      "parent": "35402eb06deb4fe8925d6166afa0822f",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/villager_red.png",
+            "Facing": "Billboard",
+            "Size": [0.75, 1.125],
+            "Pivot": [0.5, 0],
+            "Columns": 4,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/villager_red.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ba8712751a534d6691a7a6a1f775b0e4",
+      "name": "Shadow",
+      "parent": "35402eb06deb4fe8925d6166afa0822f",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.01, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/shadow.png",
+            "Facing": "Ground",
+            "Size": [0.675, 0.3375],
+            "Pivot": [0.5, 0.5],
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "6d86ff08964647e29b14a712beef666e",
+      "name": "Name Tag",
+      "parent": "35402eb06deb4fe8925d6166afa0822f",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1.25, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Mira",
+            "Font": "",
+            "Size": 0.22,
+            "Color": [1, 0.93, 0.75, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.1,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "061319b53d2f4c7fa93973883ac1073c",
+      "name": "Tobin",
+      "parent": "32299915a7224b698c53d5c874a900d5",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [5.5, 0, 10.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody",
+          "data": {
+            "Enabled": true,
+            "Type": "Kinematic",
+            "Mass": 1,
+            "GravityScale": 1,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": false,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CapsuleCollider",
+          "data": {
+            "Enabled": true,
+            "Center": [0, 0.45, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Layer": 0,
+            "Radius": 0.25,
+            "Height": 0.9
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavAgent",
+          "data": {
+            "Enabled": true,
+            "Speed": 1.2,
+            "Acceleration": 12,
+            "StoppingDistance": 0.15,
+            "Radius": 0.3,
+            "AvoidOthers": true,
+            "RepathInterval": 0.4,
+            "ShowPath": true
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Villager",
+          "data": {
+            "Enabled": true,
+            "DisplayName": "Tobin",
+            "Greeting": "Hey there!",
+            "WanderRadius": 5,
+            "PauseTime": [2, 5],
+            "Body": "9bcc082c7df74977af659befd3ad6a5f",
+            "NameTag": "0fe7f16189e743d5a5be210cf219990d"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9bcc082c7df74977af659befd3ad6a5f",
+      "name": "Sprite",
+      "parent": "061319b53d2f4c7fa93973883ac1073c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/villager_green.png",
+            "Facing": "Billboard",
+            "Size": [0.75, 1.125],
+            "Pivot": [0.5, 0],
+            "Columns": 4,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/villager_green.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "1803745777ca44b69762dd76ed4fcaab",
+      "name": "Shadow",
+      "parent": "061319b53d2f4c7fa93973883ac1073c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.01, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/shadow.png",
+            "Facing": "Ground",
+            "Size": [0.675, 0.3375],
+            "Pivot": [0.5, 0.5],
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "0fe7f16189e743d5a5be210cf219990d",
+      "name": "Name Tag",
+      "parent": "061319b53d2f4c7fa93973883ac1073c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1.25, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Tobin",
+            "Font": "",
+            "Size": 0.22,
+            "Color": [1, 0.93, 0.75, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.1,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "1fe450abf4814fa8a8ed69932260fe06",
+      "name": "Slime",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.5, 0, 14.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Navigation.NavAgent",
+          "data": {
+            "Enabled": true,
+            "Speed": 3.2,
+            "Acceleration": 12,
+            "StoppingDistance": 0.15,
+            "Radius": 0.3,
+            "AvoidOthers": true,
+            "RepathInterval": 0.4,
+            "ShowPath": true
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Pet",
+          "data": {
+            "Enabled": true,
+            "FollowDistance": 1.3,
+            "Body": "a54237737b004978bd2e10461a703d81"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a54237737b004978bd2e10461a703d81",
+      "name": "Sprite",
+      "parent": "1fe450abf4814fa8a8ed69932260fe06",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/slime_sheet.png",
+            "Facing": "Billboard",
+            "Size": [0.55, 0.55],
+            "Pivot": [0.5, 0],
+            "Columns": 4,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/slime.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "8456a06f7a0a496b938a3dc8e7a1d17b",
+      "name": "Shadow",
+      "parent": "1fe450abf4814fa8a8ed69932260fe06",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.01, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/shadow.png",
+            "Facing": "Ground",
+            "Size": [0.49500000000000005, 0.24750000000000003],
+            "Pivot": [0.5, 0.5],
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
           }
         }
       ]
