@@ -117,24 +117,48 @@ sealed partial class SceneEditor
     public void CreateScript(string input, Entity? addTo)
     {
         if (_scripts is null) return;
-        if (ScriptClassName(input) is not { } name)
+        try
         {
-            _toasts.Push("Name needed", "Use letters and digits, e.g. Spinner or EnemyAI.", ToastKind.Warning, 4);
-            return;
+            var file = CreateScriptAsset(_scripts.Folder, input);
+            if (addTo is not null) _pendingAdd = (addTo.Id, $"{ScriptNamespace}.{Path.GetFileNameWithoutExtension(file)}");
+            _toasts.Push("Script created", $"{Path.GetRelativePath(Assets.Root, file)} · compiling…", ToastKind.Success, 4);
         }
-        var file = Path.Combine(_scripts.Folder, name + ".cs");
-        var ns = _game.GetType().Namespace ?? "Game";
+        catch (IOException e)
+        {
+            _toasts.Push("Could not create the script", e.Message, ToastKind.Warning, 5);
+        }
+    }
+
+    string ScriptNamespace => _game.GetType().Namespace ?? "Game";
+
+    /// <summary>Where a new script for <paramref name="folder"/> goes: that folder if it is inside Assets/Scripts, else Assets/Scripts.</summary>
+    public string? ScriptFolderFor(string folder)
+    {
+        if (_scripts is null) return null;
+        var root = Path.GetFullPath(_scripts.Folder).TrimEnd(Path.DirectorySeparatorChar);
+        var full = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
+        return full == root || full.StartsWith(root + Path.DirectorySeparatorChar) ? full : root;
+    }
+
+    /// <summary>
+    /// Writes a new script component from the template and opens it in the code editor. Scripts only compile from
+    /// Assets/Scripts, so a folder outside it falls back there. Throws <see cref="IOException"/> with a readable message.
+    /// </summary>
+    public string CreateScriptAsset(string folder, string input)
+    {
+        if (ScriptFolderFor(folder) is not { } dir)
+            throw new IOException("Scripts are off: assets don't come from the game's source folder.");
+        if (ScriptClassName(Path.GetFileNameWithoutExtension(input)) is not { } name)
+            throw new IOException("Use letters and digits, e.g. Spinner or EnemyAI.");
+        var file = Path.Combine(dir, name + ".cs");
+        var ns = ScriptNamespace;
         if (File.Exists(file) || ComponentTypes.Find($"{ns}.{name}") is not null)
-        {
-            _toasts.Push("Script exists", $"{name} is already a script; opening it.", ToastKind.Warning, 4);
-            if (File.Exists(file)) OpenScript(file);
-            return;
-        }
+            throw new IOException($"There is already a script called {name}.");
+        Directory.CreateDirectory(dir);
         File.WriteAllText(file, ScriptTemplate(ns, name));
-        if (addTo is not null) _pendingAdd = (addTo.Id, $"{ns}.{name}");
-        _scripts.MarkChanged();
-        _toasts.Push("Script created", $"Scripts/{name}.cs · compiling…", ToastKind.Success, 4);
+        _scripts!.MarkChanged();
         OpenScript(file, 18);
+        return file;
     }
 
     static string ScriptTemplate(string ns, string name) => $$"""

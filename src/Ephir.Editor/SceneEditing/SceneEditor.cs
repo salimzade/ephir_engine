@@ -205,17 +205,30 @@ sealed partial class SceneEditor : IDisposable
         return true;
     }
 
-    public void NewScene(string name)
+    /// <summary>
+    /// Creates a scene with a camera in <paramref name="folder"/> (full path), saves it and opens it (after asking to
+    /// save the current one). Returns the file it will be written to; throws <see cref="IOException"/> if it exists.
+    /// </summary>
+    public string CreateSceneAsset(string folder, string name)
+    {
+        if (name.EndsWith(".scene", StringComparison.OrdinalIgnoreCase)) name = name[..^".scene".Length];
+        var full = Path.Combine(folder, name + ".scene");
+        if (File.Exists(full)) throw new IOException("A scene with that name already exists.");
+        NewScene(name, Path.GetRelativePath(Assets.Root, folder).Replace('\\', '/'), toast: false);
+        return full;
+    }
+
+    public void NewScene(string name, string folder = "Scenes", bool toast = true)
     {
         if (InPrefabMode)
         {
-            LeavePrefabMode(() => NewScene(name));
+            LeavePrefabMode(() => NewScene(name, folder, toast));
             return;
         }
         WhenSaved(() =>
         {
             if (IsPlaying) Stop();
-            var path = $"Scenes/{name}.scene";
+            var path = folder is "" or "." ? $"{name}.scene" : $"{folder}/{name}.scene";
             if (File.Exists(Assets.Path(path)))
             {
                 _toasts.Push("A scene with that name exists", path, ToastKind.Warning, 5);
@@ -228,7 +241,7 @@ sealed partial class SceneEditor : IDisposable
             Scene.Name = name;
             _game.SaveScene(path);
             AfterSceneSwitch();
-            _toasts.Push("Scene created", path, ToastKind.Success, 4);
+            if (toast) _toasts.Push("Scene created", path, ToastKind.Success, 4);
         });
     }
 
