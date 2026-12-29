@@ -143,11 +143,65 @@ sparks.Emit(20);            // a burst now
 sparks.Play(); sparks.Stop();
 ```
 
-Built in: `SpriteRenderer`, `ParticleSystem`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
+### Animation
+
+**Sprite sheets.** A `SpriteRenderer` shows one frame of a sheet (`Columns`, `Rows`, `Frame`). A `.anim` file
+(Assets › New › Sprite Animation, with the sheet image selected) names clips and the transitions between them, and a
+**Sprite Animator** on the same entity plays it. Edit the file while the game runs and it reloads.
+
+```json
+{
+  "texture": "Sprites/hero_sheet.png", "columns": 4, "rows": 2,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1], "fps": 2 },
+    { "name": "Walk", "frames": [4, 5, 6, 7], "fps": 9, "events": [{ "frame": 0, "name": "Step" }] },
+    { "name": "Attack", "frames": [2, 3], "fps": 12, "loop": false, "events": [{ "frame": 1, "name": "Hit" }] }
+  ],
+  "start": "Idle",
+  "transitions": [
+    { "from": "*",      "to": "Attack", "when": "Attack" },
+    { "from": "Attack", "to": "Idle",   "afterClip": true },
+    { "from": "Idle",   "to": "Walk",   "when": "Speed > 0.1 && Grounded" },
+    { "from": "Walk",   "to": "Idle",   "when": "Speed <= 0.1" }
+  ]
+}
+```
+
+Transitions are checked in order; `from: "*"` means any clip, `when` joins conditions with `&&` (`Speed > 0.1`,
+`Grounded`, `!Grounded`, or a trigger name), and `afterClip` waits for the clip to end. Scripts set the parameters
+and listen for events:
+
+```csharp
+var anim = GetComponent<SpriteAnimator>()!;
+anim.SetFloat("Speed", velocity.Length());
+anim.SetBool("Grounded", grounded);
+if (Input.Action("Attack").Pressed) anim.SetTrigger("Attack");   // used up by the transition it fires
+anim.Event += name => { if (name == "Hit") DealDamage(); };
+```
+
+Selecting an entity in the editor plays its animator's start clip (or **Start Clip**) right there.
+
+**Tweens** animate any value in play mode, with easing, delays, loops and chains. They belong to an entity and stop
+when it's destroyed:
+
+```csharp
+Tween.Move(door.Transform, new Vector3(0, 3, 0), 1.2f).WithEase(Ease.InOutCubic).WithDelay(0.5f);
+Tween.Scale(Transform, Vector3.One * 1.3f, 0.08f)
+     .Then(Tween.Scale(Transform, Vector3.One, 0.3f).WithEase(Ease.OutBack))
+     .OnComplete(() => Log.Info("popped"));
+Tween.PunchScale(body, new Vector3(0.2f, -0.2f, 0), 0.3f);   // squash on landing
+Tween.Tint(sprite, Color.White, 0.05f).Loop(2, yoyo: true);    // hit flash
+Tween.Value(this, 0, 100, 1f, v => Score = (int)v);
+```
+
+**Camera shake**: `ShakeCamera(0.3f)` from any component (or `Scene.MainCamera?.Shake(...)`). Shakes add up to 1 and
+fade at the camera's **Shake Recovery** rate; distance, angle and frequency are on the camera.
+
+Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `SceneCamera`. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus three scripts in
 `Assets/Scripts`: `HeroController`, `CameraController` and `BlockBuilder`. Edit one while the editor runs.
-The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab`, lowering one throws `Prefabs/Debris.prefab`. The hero is a capsule rigidbody; blocks, trees, the ground
+The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing. The hero is a capsule rigidbody; blocks, trees, the ground
 and invisible walls are colliders, and the builder aims with a physics raycast.
 
 Play mode in the sandbox:
@@ -214,7 +268,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles~~ — next: sprite animation, text and UI, audio
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake~~ — next: text and UI, pathfinding, audio
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

@@ -58,6 +58,9 @@ public sealed class BlockStack : Component, IRenderer, IHasBounds
     [Tooltip("Multiplied with the color picked from the height. White keeps the default palette.")]
     public Color Tint = Color.White;
 
+    /// <summary>Height drawn while a tween animates the stack (NaN: draw <see cref="Height"/>). Not saved.</summary>
+    [NotSerialized] public float ShownHeight = float.NaN;
+
     public (int X, int Z) Cell => ((int)MathF.Floor(Transform.Position.X + 0.001f), (int)MathF.Floor(Transform.Position.Z + 0.001f));
 
     protected override void Awake() => FitCollider();
@@ -83,7 +86,7 @@ public sealed class BlockStack : Component, IRenderer, IHasBounds
             _ => new Vector4(0.86f, 0.84f, 0.80f, 1),
         } - new Vector4(variation, variation, variation, 0);
         color *= new Vector4(Tint.R, Tint.G, Tint.B, 1);
-        ctx.Feature<BlockFeature>().Add(Transform.Position, Height, color);
+        ctx.Feature<BlockFeature>().Add(Transform.Position, float.IsNaN(ShownHeight) ? Height : MathF.Max(0f, ShownHeight), color);
     }
 
     public Bounds? GetBounds()

@@ -232,13 +232,25 @@
           "type": "Ephir.Scenes.Components.SpriteRenderer",
           "data": {
             "Enabled": true,
-            "Texture": "Sprites/hero.png",
+            "Texture": "Sprites/hero_sheet.png",
             "Facing": "Billboard",
             "Size": [0.75, 1.125],
             "Pivot": [0.5, 0],
+            "Columns": 4,
+            "Rows": 2,
+            "Frame": 0,
             "Tint": [1, 1, 1, 1],
             "FlipX": false,
             "Transparent": false
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/hero.anim",
+            "StartClip": "",
+            "Speed": 1
           }
         }
       ]

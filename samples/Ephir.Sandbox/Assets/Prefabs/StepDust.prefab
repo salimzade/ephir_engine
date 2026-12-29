@@ -1,0 +1,100 @@
+{
+  "ephirPrefab": 1,
+  "name": "StepDust",
+  "entities": [
+    {
+      "id": "082e3c97bbc548e896de5a41362d481e",
+      "name": "StepDust",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [
+              0,
+              0,
+              0
+            ],
+            "LocalEulerAngles": [
+              0,
+              0,
+              0
+            ],
+            "LocalScale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": false,
+            "Duration": 0.1,
+            "RateOverTime": 0,
+            "RateOverDistance": 0,
+            "DestroyWhenDone": true,
+            "MaxParticles": 8,
+            "Burst": 3,
+            "Lifetime": [
+              0.3,
+              0.5
+            ],
+            "Speed": [
+              0.3,
+              0.6
+            ],
+            "StartSize": [
+              0.12,
+              0.18
+            ],
+            "EndSize": 1.8,
+            "StartRotation": [
+              0,
+              360
+            ],
+            "RotationSpeed": [
+              -60,
+              60
+            ],
+            "Gravity": -0.6,
+            "Drag": 3.5,
+            "StartColor": [
+              0.93,
+              0.86,
+              0.72,
+              0.6
+            ],
+            "EndColor": [
+              0.93,
+              0.86,
+              0.72,
+              0
+            ],
+            "FadeIn": 0,
+            "Shape": "Circle",
+            "Radius": 0.12,
+            "ConeAngle": 25,
+            "BoxSize": [
+              1,
+              1,
+              1
+            ],
+            "Space": "World",
+            "Texture": "Sprites/puff.png",
+            "Blend": "Alpha",
+            "Facing": "Billboard",
+            "SheetColumns": 4,
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0
+          }
+        }
+      ]
+    }
+  ]
+}

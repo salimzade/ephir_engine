@@ -4,6 +4,7 @@ using Ephir.Graphics;
 using Ephir.Physics;
 using Ephir.Render2D;
 using Ephir.Scenes;
+using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
 
@@ -54,21 +55,36 @@ public sealed class BlockBuilder : Component, IRenderer
                 var e = Scene.CreateEntity($"Block {tile.X},{tile.Z}", Entity);
                 e.Transform.Position = new Vector3(tile.X, 0, tile.Z);
                 e.AddComponent<BoxCollider>();
-                e.AddComponent<BlockStack>();
+                Grow(e.AddComponent<BlockStack>(), 0f, 1f);
                 Spawn(BuildEffect, tile, 0f);
             }
             else if (stack.Height < MaxHeight)
             {
                 Spawn(BuildEffect, tile, stack.Height);
                 stack.Height++;
+                Grow(stack, stack.Height - 1, stack.Height);
             }
         }
         if (Input.Action("Demolish").Pressed && stack is not null)
         {
             Spawn(DemolishEffect, tile, stack.Height - 0.5f);
-            if (stack.Height > 1) stack.Height--;
+            ShakeCamera(stack.Height > 1 ? 0.25f : 0.35f);
+            if (stack.Height > 1)
+            {
+                stack.Height--;
+                Grow(stack, stack.Height + 1, stack.Height, Ease.OutBounce);
+            }
             else Destroy(stack.Entity);
         }
+    }
+
+    /// <summary>Animates the drawn height (the collider changes at once): new blocks pop up with an overshoot.</summary>
+    static void Grow(BlockStack stack, float from, float to, Ease ease = Ease.OutBack)
+    {
+        Tween.KillAll(stack.Entity);
+        Tween.Value(stack, from, to, 0.35f, h => stack.ShownHeight = h)
+            .WithEase(ease)
+            .OnComplete(() => stack.ShownHeight = float.NaN);
     }
 
     void Spawn(Prefab? effect, (int X, int Z) tile, float y)

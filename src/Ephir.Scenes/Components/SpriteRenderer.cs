@@ -20,6 +20,14 @@ public sealed class SpriteRenderer : Component, IRenderer, IHasBounds
     [Tooltip("The point of the image at the entity's position: (0.5, 0) is bottom center (feet), (0.5, 0.5) the middle.")]
     public Vector2 Pivot = new(0.5f, 0f);
 
+    [Range(1, 64), Tooltip("The texture is a sprite sheet: a grid of frames, numbered left to right, top to bottom from 0.")]
+    public int Columns = 1;
+
+    [Range(1, 64)] public int Rows = 1;
+
+    [Tooltip("Which frame of the sheet to show. A Sprite Animator sets this while playing.")]
+    public int Frame;
+
     public Color Tint = Color.White;
     public bool FlipX;
 
@@ -34,8 +42,19 @@ public sealed class SpriteRenderer : Component, IRenderer, IHasBounds
         var scale = Transform.LossyScale;
         var size = Size * new Vector2(scale.X, Facing == SpriteFacing.Ground ? scale.Z : scale.Y);
         float rotation = -Transform.LocalEulerAngles.Z * MathF.PI / 180f;
-        if (Transparent) ctx.DrawTransparentSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX);
-        else ctx.DrawSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX);
+        var source = FrameRect(texture);
+        if (Transparent) ctx.DrawTransparentSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
+        else ctx.DrawSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
+    }
+
+    /// <summary>The pixel rectangle of <see cref="Frame"/> on a sheet, or null for a single image.</summary>
+    public SourceRect? FrameRect(Ephir.Graphics.Texture2D texture)
+    {
+        int cols = Math.Max(1, Columns), rows = Math.Max(1, Rows);
+        if (cols == 1 && rows == 1) return null;
+        int w = texture.Width / cols, h = texture.Height / rows;
+        int frame = ((Frame % (cols * rows)) + cols * rows) % (cols * rows);
+        return new SourceRect(frame % cols * w, frame / cols * h, w, h);
     }
 
     public Bounds? GetBounds()

@@ -32,7 +32,7 @@ sealed class AssetBrowser : IDisposable
     }
 
     static readonly HashSet<string> ImageExt = [".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif"];
-    static readonly HashSet<string> TextExt = [".txt", ".json", ".md", ".cs", ".xml", ".ini", ".csv", ".yaml", ".yml", ".glsl", ".hlsl", ".slang"];
+    static readonly HashSet<string> TextExt = [".txt", ".json", ".anim", ".md", ".cs", ".xml", ".ini", ".csv", ".yaml", ".yml", ".glsl", ".hlsl", ".slang"];
     static readonly string[] ViewOptions = ["List", "Grid"];
     const long MaxPreviewTextBytes = 512 * 1024;
 
@@ -117,6 +117,18 @@ sealed class AssetBrowser : IDisposable
                 var path = Path.Combine(folder, Path.HasExtension(name) ? name : name + ".wgsl");
                 if (File.Exists(path)) throw new IOException("A file with that name already exists.");
                 File.WriteAllText(path, ShaderTemplate(Path.GetFileNameWithoutExtension(path)));
+                return path;
+            }));
+        CreateItems.Add(new CreateItem("Sprite Animation", Icon.Play, TintOf(AssetKind.Image), "NewAnimation",
+            f => _selected is { } sel && KindOf(sel) == AssetKind.Image
+                ? $"Clips and transitions for {Path.GetFileName(sel)} (a .anim file) in {Relative(f)}. Play it with a Sprite Animator."
+                : $"Clips and transitions for a sprite sheet (a .anim file) in {Relative(f)}. Select the sheet image first to fill it in.",
+            (folder, name) =>
+            {
+                var path = Path.Combine(folder, Path.HasExtension(name) ? name : name + ".anim");
+                if (File.Exists(path)) throw new IOException("A file with that name already exists.");
+                var texture = _selected is { } sel && KindOf(sel) == AssetKind.Image ? Path.GetRelativePath(_root, sel).Replace('\\', '/') : "";
+                File.WriteAllText(path, Ephir.Scenes.Animation.SpriteAnimation.Template(texture) + "\n");
                 return path;
             }));
     }
