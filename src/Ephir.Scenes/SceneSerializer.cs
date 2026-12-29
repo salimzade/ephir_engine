@@ -97,15 +97,22 @@ public static partial class SceneSerializer
     /// With <paramref name="newIds"/>, ids are regenerated and references between the new entities are remapped.
     /// Returns the top-level entities that were created.
     /// </summary>
-    public static List<Entity> DeserializeEntities(Scene scene, JsonArray data, Entity? parent, bool newIds)
+    /// <param name="skipPersistent">
+    /// Skip root entities with a <see cref="Persistent"/> key the scene already has (and their children); references to
+    /// them point at the surviving entity instead. Used when another scene loads.
+    /// </param>
+    public static List<Entity> DeserializeEntities(Scene scene, JsonArray data, Entity? parent, bool newIds, bool skipPersistent = false)
     {
         var idMap = new Dictionary<Guid, Guid>();
         var created = new List<Entity>();
         var tops = new List<Entity>();
         var references = new List<(Component Component, ComponentMember Member, Guid Id)>();
+        var survivors = skipPersistent ? Persistent.Roots(scene) : null;
+        var skipped = new Dictionary<Guid, Entity?>(); // skipped data id -> the surviving entity it stands for
 
         foreach (var node in data.OfType<JsonObject>())
         {
+            if (survivors is { Count: > 0 } && SkipPersistent(node, survivors, skipped, idMap)) continue;
             var oldId = ParseGuid(node["id"]) ?? Guid.NewGuid();
             var id = newIds || scene.FindById(oldId) is not null ? Guid.NewGuid() : oldId;
             idMap[oldId] = id;
@@ -165,6 +172,31 @@ public static partial class SceneSerializer
 
         scene.AwakeAll(created);
         return tops;
+    }
+
+    /// <summary>True when <paramref name="node"/> is a persistent copy (or a child of one) of an entity the scene keeps.</summary>
+    static bool SkipPersistent(JsonObject node, Dictionary<string, Entity> survivors, Dictionary<Guid, Entity?> skipped, Dictionary<Guid, Guid> idMap)
+    {
+        if (ParseGuid(node["id"]) is not { } id) return false;
+        var name = node["name"]?.GetValue<string>() ?? "Entity";
+        Entity? survivor;
+        if (ParseGuid(node["parent"]) is { } parentId)
+        {
+            if (!skipped.TryGetValue(parentId, out var parentSurvivor)) return false;
+            survivor = parentSurvivor?.Children.FirstOrDefault(c => c.Name == name); // the matching child, if any
+        }
+        else
+        {
+            var persistent = (node["components"] as JsonArray)?.OfType<JsonObject>()
+                .FirstOrDefault(c => c["type"]?.GetValue<string>() == typeof(Persistent).FullName);
+            if (persistent is null) return false;
+            var key = (persistent["data"] as JsonObject)?["Key"]?.GetValue<string>();
+            if (!survivors.TryGetValue(string.IsNullOrWhiteSpace(key) ? name : key, out survivor)) return false;
+        }
+        skipped[id] = survivor;
+        if (survivor is not null) idMap[id] = survivor.Id;
+        else idMap[id] = Guid.Empty; // references to it become null
+        return true;
     }
 
     // ---------------------------------------------------------------- components

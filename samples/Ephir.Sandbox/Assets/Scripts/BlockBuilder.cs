@@ -8,6 +8,7 @@ using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
 using Ephir.Scenes.Navigation;
+using Ephir.Scenes.Saving;
 using Ephir.Scenes.Ui;
 
 namespace Ephir.Sandbox;
@@ -17,7 +18,7 @@ namespace Ephir.Sandbox;
 /// The hovered tile comes from a physics raycast; tiles where a rigidbody stands (the hero) can't be built on.
 /// </summary>
 [ComponentMenu("Town/Block Builder")]
-public sealed class BlockBuilder : Component, IRenderer
+public sealed class BlockBuilder : Component, IRenderer, ISaveable
 {
     [Range(1, 8)] public int MaxHeight = 4;
     public bool HighlightHoveredTile = true;
@@ -150,5 +151,33 @@ public sealed class BlockBuilder : Component, IRenderer
         if (!HighlightHoveredTile || !Scene.IsPlaying || ctx.IsEditorView || _hovered is not { } t) return;
         var tex = ctx.Textures.Get(Highlight) ?? ctx.Textures.White;
         ctx.DrawTransparentSprite(tex, new Vector3(t.X + 0.5f, _hoverTop + 0.02f, t.Z + 0.5f), Vector2.One, SpriteFacing.Ground, HighlightColor);
+    }
+
+    // Saves: every column of blocks under this builder, as [x, z, height, r, g, b, a].
+    public void OnSave(SaveData data)
+    {
+        var blocks = new List<float[]>();
+        foreach (var child in Entity.Children)
+            if (child.GetComponent<BlockStack>() is { } s)
+                blocks.Add([s.Cell.X, s.Cell.Z, s.Height, s.Tint.R, s.Tint.G, s.Tint.B, s.Tint.A]);
+        data.Set("blocks", blocks);
+    }
+
+    public void OnLoad(SaveData data)
+    {
+        if (data.Get<List<float[]>?>("blocks", null) is not { } blocks) return;
+        foreach (var child in Entity.Children.ToArray())
+            if (child.GetComponent<BlockStack>() is not null) Scene.Destroy(child);
+        foreach (var b in blocks)
+        {
+            if (b.Length < 3) continue;
+            var e = Scene.CreateEntity($"Block {(int)b[0]},{(int)b[1]}", Entity);
+            e.Transform.Position = new Vector3(b[0], 0, b[1]);
+            e.AddComponent<BoxCollider>();
+            var stack = e.AddComponent<BlockStack>();
+            stack.Height = (int)b[2];
+            if (b.Length >= 7) stack.Tint = new Color(b[3], b[4], b[5], b[6]);
+        }
+        _navDirtyFrames = 2;
     }
 }

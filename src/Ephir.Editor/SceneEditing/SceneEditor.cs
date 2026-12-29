@@ -20,7 +20,7 @@ sealed partial class SceneEditor : IDisposable
     readonly Toasts _toasts;
     UndoStack _undo = new();
 
-    string? _playSnapshot;
+    string? _playSnapshot, _pathBeforePlay, _nameBeforePlay;
     bool _dirtyBeforePlay, _sceneViewBeforePlay;
 
     readonly Camera _viewCamera = Camera.Isometric(Vector3.Zero, 12f);
@@ -131,6 +131,8 @@ sealed partial class SceneEditor : IDisposable
             return;
         }
         _playSnapshot = SceneSerializer.ToJson(Scene);
+        _pathBeforePlay = Scene.Path;
+        _nameBeforePlay = Scene.Name;
         _dirtyBeforePlay = Dirty;
         _sceneViewBeforePlay = SceneView;
         SceneView = false;
@@ -145,7 +147,11 @@ sealed partial class SceneEditor : IDisposable
         _game.TimeScale = 1f; // a paused game shouldn't stay frozen for the next run
         _game.Audio.StopAll(); // sounds of the run end with it
         foreach (var bus in _game.Audio.Mixer.Buses) bus.Paused = false;
-        Replace(SceneSerializer.FromJson(_playSnapshot, Scene.Path));
+        _game.Scenes.Cancel(); // a fade or scene change of the run ends with it
+        // The run may have changed scenes: go back to the one that was open before Play.
+        var scene = SceneSerializer.FromJson(_playSnapshot, _pathBeforePlay);
+        Replace(scene);
+        scene.Name = _nameBeforePlay ?? scene.Name;
         _playSnapshot = null;
         Dirty = _dirtyBeforePlay;
         SceneView = _sceneViewBeforePlay;

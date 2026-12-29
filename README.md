@@ -204,6 +204,30 @@ grid.RandomPoint(home, 5f, random, out var spot);   // somewhere reachable to wa
 grid.MarkDirty();                         // walls changed: rebuild before the next path
 ```
 
+### Scenes and saves
+
+`Game.Scenes.Change("Scenes/Cave.scene")` fades out, reads the file in the background, swaps the scene and fades back
+in. Entities with a **Persistent** component (or `DontDestroyOnLoad(entity)`) come along: the hero, the camera, the UI,
+the music. If the new scene has its own persistent copy with the same key (so it can be played on its own), that copy is
+skipped and references to it point at the one that came along. `LoadAdditive` adds another scene's entities to the
+current one and gives back a handle to `Unload` them.
+
+```csharp
+Game.Scenes.Change("Scenes/Cave.scene", scene =>
+    hero.Transform.Position = scene.Find("Entrance")!.Transform.Position);   // once the new entities exist
+
+Save.Set("coins", 12);                    // progress: numbers, text, vectors, lists, records
+int coins = Save.Get("coins", 0);
+Save.Write();                             // slot "save" (or Save.Write("slot2")); Save.Load() goes back to it
+Settings.Set("musicVolume", 0.6f);        // player settings, kept apart from saves
+```
+
+A component that implements `ISaveable` (`OnSave(SaveData)` / `OnLoad(SaveData)`) has its state saved. While the game
+runs, each scene's state is kept when you leave it, so coming back finds it as it was; `Save.Write` puts everything in
+the slot file. Saves and settings.json go to the user's application data folder, named after the window title
+(`EPHIR_SAVE_DIR` overrides it). In the editor, the scene menu shows that folder or deletes its saves, and Stop always
+goes back to the scene that was open before Play.
+
 ### Audio
 
 Put `.wav` files in Assets (the asset browser plays them: select one, or double-click). An **Audio Source** plays its
@@ -319,7 +343,7 @@ dotnet test
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
 | `Ephir.Audio` | Mixer (buses, 3D voices, streaming), WAV clips, OpenAL output loaded at run time |
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
-| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D physics (BepuPhysics) |
+| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D physics (BepuPhysics), scene changes, saves and settings |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `tests/Ephir.Tests` | Unit tests |
@@ -353,7 +377,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio~~ — next: scene management and saves
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio; scene changes and saves~~ — next: building the game for players
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

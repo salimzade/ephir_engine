@@ -149,6 +149,9 @@ public sealed class PhysicsWorld : IDisposable
         foreach (var st in _bodies.Values)
         {
             if (st.Kinematic || !st.Rigidbody.Interpolate || st.Rigidbody.Entity.IsDestroyed) continue;
+            // A script moved it since physics last wrote it (a teleport): keep that; the next step moves the body there.
+            var t = st.Rigidbody.Transform;
+            if (t.Position != st.LastPosition || t.Rotation != st.LastRotation) continue;
             var pose = new RigidPose(
                 Vector3.Lerp(st.Previous.Position, st.Current.Position, alpha),
                 Quaternion.Slerp(st.Previous.Orientation, st.Current.Orientation, alpha));

@@ -256,9 +256,35 @@ sealed partial class SceneEditor
                 _openNewScene = true;
             }
             if (MenuRow(Icon.External, "Show scene file")) Panels.AssetBrowser.OpenExternally(Path.GetDirectoryName(Assets.Path(Scene.Path ?? "Scenes"))!);
+            ImGui.Separator();
+            if (MenuRow(Icon.Folder, "Show save folder"))
+            {
+                Directory.CreateDirectory(_game.Saves.Folder);
+                Panels.AssetBrowser.OpenExternally(_game.Saves.Folder);
+            }
+            if (MenuRow(Icon.Trash, "Delete saves and settings")) DeleteSaves();
             ImGui.EndPopup();
         }
         ImGui.PopStyleVar();
+    }
+
+    /// <summary>Removes the game's save slots and settings.json, so the next run starts fresh.</summary>
+    void DeleteSaves()
+    {
+        int count = 0;
+        foreach (var slot in _game.Saves.Slots())
+        {
+            _game.Saves.Delete(slot.Name);
+            count++;
+        }
+        var settings = Ephir.Scenes.Saving.Settings.FilePath;
+        if (File.Exists(settings))
+        {
+            File.Delete(settings);
+            count++;
+        }
+        Ephir.Scenes.Saving.Settings.Reload(); // forget the values in memory too
+        _toasts.Push(count == 0 ? "No saves to delete" : "Saves deleted", _game.Saves.Folder, ToastKind.Success, 3);
     }
 
     void DrawEntityMenu()

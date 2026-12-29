@@ -108,6 +108,14 @@ public abstract class Component
         });
     }
 
+    /// <summary>Keeps <paramref name="entity"/>'s root alive when the scene changes (adds a <see cref="Persistent"/> to it).</summary>
+    protected void DontDestroyOnLoad(Entity entity)
+    {
+        var root = entity;
+        while (root.Parent is not null) root = root.Parent;
+        if (root.GetComponent<Persistent>() is null) root.AddComponent<Persistent>();
+    }
+
     protected Entity Instantiate(Entity original, Entity? parent = null) => Scene.Instantiate(original, parent);
 
     /// <summary>Creates an instance of a prefab, e.g. <c>Instantiate(Enemy, new Vector3(3, 0, 5))</c>.</summary>

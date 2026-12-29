@@ -3,6 +3,7 @@ using Ephir;
 using Ephir.Graphics;
 using Ephir.Physics;
 using Ephir.Scenes;
+using Ephir.Scenes.Saving;
 using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
@@ -15,7 +16,7 @@ namespace Ephir.Sandbox;
 /// Feeds the body's <see cref="SpriteAnimator"/> (Speed, Grounded) and squashes the sprite on landing.
 /// </summary>
 [ComponentMenu("Town/Hero Controller")]
-public sealed class HeroController : Component
+public sealed class HeroController : Component, ISaveable
 {
     [Range(0.5f, 12f)] public float Speed = 3.5f;
     [Range(0f, 12f), Tooltip("Upward speed of a jump. 0 turns jumping off.")] public float JumpSpeed = 5f;
@@ -114,5 +115,14 @@ public sealed class HeroController : Component
             sprite.FlipX = Vector3.Dot(_move, right) < 0;
         if (bodyTransform is not null && _animator is null)
             bodyTransform.LocalPosition = bodyTransform.LocalPosition with { Y = MathF.Abs(MathF.Sin(_walkTime * 12f)) * BobHeight };
+    }
+
+    // Saves: where the hero stands (and in which direction it was going).
+    public void OnSave(SaveData data) => data.Set("position", Transform.Position);
+
+    public void OnLoad(SaveData data)
+    {
+        Transform.Position = data.Get("position", Transform.Position);
+        if (GetComponent<Rigidbody>() is { } body) body.Velocity = Vector3.Zero;
     }
 }

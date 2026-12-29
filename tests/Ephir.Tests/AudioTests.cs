@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Ephir.Tests;
 
+[Collection("ComponentTypes")] // one test changes Assets.Root
 public class AudioTests
 {
     const int Rate = AudioMixer.SampleRate;
