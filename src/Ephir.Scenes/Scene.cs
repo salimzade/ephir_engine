@@ -34,6 +34,14 @@ public sealed class Scene
     public int Version { get; private set; }
 
     PhysicsWorld? _physics;
+    Ephir.Audio.AudioEngine? _audio;
+
+    /// <summary>The sound engine: the game's, or one set directly (tests, tools). Null without either.</summary>
+    public Ephir.Audio.AudioEngine? Audio
+    {
+        get => _audio ?? Game?.Audio;
+        set => _audio = value;
+    }
 
     /// <summary>The scene's 3D physics: raycasts, overlap queries, gravity, layers. Created the first time it's needed.</summary>
     public PhysicsWorld Physics => _physics ??= new PhysicsWorld(this);
@@ -167,6 +175,18 @@ public sealed class Scene
         Tweens.Update(time.DeltaTime);
         _updating = false;
         FlushDestroyed();
+        UpdateListener();
+    }
+
+    /// <summary>Puts the audio listener at the AudioListener entity, or the main camera's focus point.</summary>
+    void UpdateListener()
+    {
+        if (Audio is not { } audio) return;
+        var listener = FindComponents<Ephir.Scenes.Audio.AudioListener>().FirstOrDefault(l => l.IsActive);
+        var camera = MainCamera;
+        var right = camera?.Camera.Right ?? System.Numerics.Vector3.UnitX;
+        var position = listener?.Transform.Position ?? camera?.Transform.Position;
+        if (position is { } p) audio.SetListener(p, right);
     }
 
     internal void FixedUpdate(float dt)

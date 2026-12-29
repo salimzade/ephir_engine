@@ -83,10 +83,15 @@ public sealed class UiButton : UiSelectable
     /// <summary>Clicked, or pressed with Enter/Space/gamepad A while focused.</summary>
     public event Action? Clicked;
 
+    [Asset(".wav"), Tooltip("Played when pressed. Empty: the canvas's Click Sound.")]
+    public string ClickSound = "";
+
     /// <summary>Presses the button from code.</summary>
     public void Click()
     {
-        if (Interactable) Clicked?.Invoke();
+        if (!Interactable) return;
+        Canvas?.PlayUiSound(string.IsNullOrWhiteSpace(ClickSound) ? Canvas.ClickSound : ClickSound);
+        Clicked?.Invoke();
     }
 
     protected internal override void OnSubmit() => Click();

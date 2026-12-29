@@ -2604,6 +2604,25 @@
             "Blocked": true,
             "Cost": 1
           }
+        },
+        {
+          "type": "Ephir.Scenes.Audio.AudioSource",
+          "data": {
+            "Enabled": true,
+            "Clip": "Sounds/campfire.wav",
+            "Volume": 0.8,
+            "Pitch": 1,
+            "PitchVariation": 0,
+            "Loop": true,
+            "PlayOnStart": true,
+            "Spatial": true,
+            "MinDistance": 1.5,
+            "MaxDistance": 14,
+            "Rolloff": "Inverse",
+            "Bus": "Effects",
+            "Stream": false,
+            "FadeIn": 1
+          }
         }
       ]
     },
@@ -2790,7 +2809,10 @@
             "ScaleMode": "MatchHeight",
             "SortOrder": 0,
             "AutoFocus": true,
-            "Interactive": true
+            "Interactive": true,
+            "ClickSound": "Sounds/ui_click.wav",
+            "FocusSound": "Sounds/ui_focus.wav",
+            "SoundVolume": 0.8
           }
         },
         {
@@ -2944,7 +2966,7 @@
           "type": "Ephir.Scenes.Ui.UiText",
           "data": {
             "Enabled": true,
-            "Text": "WASD move · Space jump · Q/E rotate · LMB build · RMB demolish · Esc pause",
+            "Text": "WASD move \u00b7 Space jump \u00b7 Q/E rotate \u00b7 LMB build \u00b7 RMB demolish \u00b7 Esc pause",
             "FontSize": 18,
             "Color": [1.0, 1.0, 1.0, 0.85],
             "Align": "Center",
@@ -3068,7 +3090,7 @@
           "type": "Ephir.Scenes.Ui.UiText",
           "data": {
             "Enabled": true,
-            "Text": "build · explore · break things",
+            "Text": "build \u00b7 explore \u00b7 break things",
             "FontSize": 24,
             "Color": [1.0, 1.0, 1.0, 0.7],
             "Align": "Center",
@@ -3853,7 +3875,7 @@
             "Enabled": true,
             "Anchor": "Center",
             "Offset": [0, 0],
-            "Size": [580, 420],
+            "Size": [580, 560],
             "Margin": [0, 0, 0, 0],
             "Opacity": 1
           }
@@ -4039,6 +4061,176 @@
       ]
     },
     {
+      "id": "9bbffb3365284fdbaa5af1920c8a527c",
+      "name": "Music Volume Label",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Music volume",
+            "FontSize": 22,
+            "Color": [1.0, 1.0, 1.0, 0.8],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "86e571bc19694dd79f971762120414fb",
+      "name": "Music Volume",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 36],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiSlider",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.6038, 0.6038, 0.6038, 1],
+            "HighlightColor": [1, 1, 1, 1],
+            "PressedColor": [0.7106, 0.3185, 0.0397, 1],
+            "Value": 1,
+            "Min": 0,
+            "Max": 1,
+            "WholeNumbers": false,
+            "Step": 0.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "9fce8f86fb3d4391b4fd3e0a8fc0281f",
+      "name": "Effects Volume Label",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Effects volume",
+            "FontSize": 22,
+            "Color": [1.0, 1.0, 1.0, 0.8],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "OutlineColor": [0, 0, 0, 0.8],
+            "OutlineWidth": 0,
+            "Wrap": false,
+            "AutoSize": false,
+            "Font": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "cdfa530002394f4cafc2565f94b0a4b4",
+      "name": "Effects Volume",
+      "parent": "2855202b8b034d1693fa5d91ec7bfd10",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [500, 36],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiSlider",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [0.6038, 0.6038, 0.6038, 1],
+            "HighlightColor": [1, 1, 1, 1],
+            "PressedColor": [0.7106, 0.3185, 0.0397, 1],
+            "Value": 1,
+            "Min": 0,
+            "Max": 1,
+            "WholeNumbers": false,
+            "Step": 0.05
+          }
+        }
+      ]
+    },
+    {
       "id": "6e4a86373ec9450eb0175738791eac20",
       "name": "Spacer",
       "parent": "2855202b8b034d1693fa5d91ec7bfd10",
@@ -4150,7 +4342,7 @@
             "Enabled": true,
             "Interactable": true,
             "Text": "Hero",
-            "Placeholder": "Type a name…",
+            "Placeholder": "Type a name\u2026",
             "MaxLength": 20,
             "FontSize": 24,
             "HighlightColor": [0.5225, 0.5225, 0.6038, 1],
@@ -4824,6 +5016,40 @@
             "Tint": [1, 1, 1, 1],
             "FlipX": false,
             "Transparent": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "513b05676c5c4965be3cbc7e3b05903d",
+      "name": "Music",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Audio.AudioSource",
+          "data": {
+            "Enabled": true,
+            "Clip": "Sounds/music_town.wav",
+            "Volume": 0.45,
+            "Pitch": 1,
+            "PitchVariation": 0,
+            "Loop": true,
+            "PlayOnStart": true,
+            "Spatial": false,
+            "MinDistance": 2,
+            "MaxDistance": 25,
+            "Rolloff": "Inverse",
+            "Bus": "Music",
+            "Stream": true,
+            "FadeIn": 2
           }
         }
       ]

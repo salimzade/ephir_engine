@@ -91,6 +91,23 @@ public abstract class Component
     /// <summary>Shakes the main camera (see <see cref="Components.SceneCamera.Shake"/>): 0.2 for a hit, 0.5 for an explosion.</summary>
     protected void ShakeCamera(float amount) => Scene.MainCamera?.Shake(amount);
 
+    /// <summary>
+    /// Plays a sound file once at a world position (this entity's by default), with a little random pitch so repeats
+    /// differ: <c>PlaySound("Sounds/hit.wav")</c>. Pass <paramref name="spatial"/> false for flat UI sounds.
+    /// </summary>
+    protected Ephir.Audio.AudioVoice? PlaySound(string clip, float volume = 1f, float pitchVariation = 0.06f,
+        Vector3? position = null, bool spatial = true, string bus = "Effects")
+    {
+        if (Scene.Audio is not { } audio || Audio.AudioClips.Get(clip) is not { } c) return null;
+        return audio.Play(c, new Ephir.Audio.SoundOptions
+        {
+            Volume = volume,
+            Pitch = 1f + (Random.Shared.NextSingle() * 2f - 1f) * pitchVariation,
+            Position = spatial ? position ?? Transform.Position : null,
+            Bus = bus,
+        });
+    }
+
     protected Entity Instantiate(Entity original, Entity? parent = null) => Scene.Instantiate(original, parent);
 
     /// <summary>Creates an instance of a prefab, e.g. <c>Instantiate(Enemy, new Vector3(3, 0, 5))</c>.</summary>

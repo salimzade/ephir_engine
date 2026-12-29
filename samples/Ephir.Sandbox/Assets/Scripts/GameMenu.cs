@@ -45,6 +45,8 @@ public sealed class GameMenu : Component
 
         if (Options is not null && Named(Options, "Zoom")?.GetComponent<UiSlider>() is { } zoom)
             zoom.ValueChanged += v => { foreach (var c in Scene.FindComponents<CameraController>()) c.Zoom = v; };
+        BindVolume("Music Volume", "Music");
+        BindVolume("Effects Volume", "Effects");
         if (Options is not null && Named(Options, "Name")?.GetComponent<UiInputField>() is { } name)
             name.Changed += text => { if (NameTag?.GetComponent<TextRenderer>() is { } tag) tag.Text = text; };
 
@@ -89,7 +91,12 @@ public sealed class GameMenu : Component
         SetActive(PauseMenu, screen == Screen.Paused);
         SetActive(Options, screen == Screen.Options);
         SetActive(Hud, screen == Screen.Playing);
-        if (Scene.Game is { } game) game.TimeScale = screen is Screen.Paused || (screen == Screen.Options && _optionsReturn == Screen.Paused) ? 0f : 1f;
+        bool paused = screen is Screen.Paused || (screen == Screen.Options && _optionsReturn == Screen.Paused);
+        if (Scene.Game is { } game)
+        {
+            game.TimeScale = paused ? 0f : 1f;
+            game.Audio.Bus("Effects").Paused = paused; // the world goes quiet; music and menu clicks go on
+        }
         _canvas?.Focus(null); // the new screen's first button gets focus
 
         if (screen == Screen.Playing) _resumeNextFrame = true;
@@ -106,6 +113,14 @@ public sealed class GameMenu : Component
             NameTag?.GetComponent<TextRenderer>() is { } tag)
             name.Text = tag.Text;
         Show(Screen.Options);
+    }
+
+    /// <summary>A slider in the options that sets a mixer bus's volume.</summary>
+    void BindVolume(string slider, string bus)
+    {
+        if (Options is null || Named(Options, slider)?.GetComponent<UiSlider>() is not { } s || Scene.Audio is not { } audio) return;
+        s.Value = audio.Bus(bus).Volume;
+        s.ValueChanged += v => audio.Bus(bus).Volume = v;
     }
 
     /// <summary>The hero and the builder only listen to input while playing.</summary>

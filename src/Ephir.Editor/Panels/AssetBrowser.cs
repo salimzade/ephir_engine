@@ -21,7 +21,7 @@ sealed class AssetBrowser : IDisposable
     public sealed record CreateItem(string Label, Icon Icon, Vector4 Tint, string DefaultName, Func<string, string> Description,
         Func<string, string, string?> Create);
 
-    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Text, Other }
+    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Sound, Text, Other }
 
     sealed class Thumbnail
     {
@@ -32,6 +32,7 @@ sealed class AssetBrowser : IDisposable
     }
 
     static readonly HashSet<string> ImageExt = [".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif"];
+    static readonly HashSet<string> SoundExt = [".wav", ".ogg", ".mp3", ".flac"];
     static readonly HashSet<string> TextExt = [".txt", ".json", ".anim", ".md", ".cs", ".xml", ".ini", ".csv", ".yaml", ".yml", ".glsl", ".hlsl", ".slang"];
     static readonly string[] ViewOptions = ["List", "Grid"];
     const long MaxPreviewTextBytes = 512 * 1024;
@@ -165,6 +166,7 @@ sealed class AssetBrowser : IDisposable
         if (Directory.Exists(path)) return AssetKind.Folder;
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ImageExt.Contains(ext)) return AssetKind.Image;
+        if (SoundExt.Contains(ext)) return AssetKind.Sound;
         if (ext == ".wgsl") return AssetKind.Shader;
         if (ext == ".cs") return AssetKind.Script;
         if (ext == ".scene") return AssetKind.Scene;
@@ -181,6 +183,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Script => Icon.Shader,
         AssetKind.Scene => Icon.Cube,
         AssetKind.Prefab => Icon.Cube,
+        AssetKind.Sound => Icon.Sound,
         _ => Icon.File,
     };
 
@@ -193,6 +196,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Scene => Theme.Hex(0x4f8ef7),
         AssetKind.Prefab => Theme.Hex(0x6aa6ff),
         AssetKind.Text => Theme.Hex(0x5b9bd5),
+        AssetKind.Sound => Theme.Hex(0xe0798a),
         _ => Theme.TextSecondary,
     };
 
@@ -312,6 +316,7 @@ sealed class AssetBrowser : IDisposable
                 AssetKind.Scene => $"Scene · {size} · double-click to open",
                 AssetKind.Prefab => $"Prefab · {size} · double-click to edit",
                 AssetKind.Image => $"{ext} image · {size}",
+                AssetKind.Sound => SoundInfo(path) is { } clip ? $"{ext} sound · {clip.Duration:0.0} s · {size} · double-click to play" : $"{ext} sound · {size}",
                 _ => $"{(ext.Length > 0 ? ext : "File")} · {size}",
             };
         }
@@ -497,6 +502,7 @@ sealed class AssetBrowser : IDisposable
             ("Prefabs", "Reusable entities. Double-click to edit; every copy in your scenes follows.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Prefab).ToArray()),
             ("Scripts", "C# components. Saved edits reload in the editor.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Script).ToArray()),
             ("Shaders", "WGSL shaders. Saved edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Shader).ToArray()),
+            ("Sounds", "Music and effects (WAV). Double-click to listen; edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Sound).ToArray()),
             ("Other files", "Data, text and anything else the game reads.", Filtered(_files).Where(f => KindOf(f) is AssetKind.Text or AssetKind.Other).ToArray()),
         };
 
@@ -632,6 +638,7 @@ sealed class AssetBrowser : IDisposable
         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
             if (kind == AssetKind.Folder) Navigate(path);
+            else if (kind == AssetKind.Sound && Audio is not null) TogglePreview(path);
             else if (OpenHandler?.Invoke(path) != true) OpenExternally(path);
         }
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) OpenMenu(path);
@@ -744,6 +751,8 @@ sealed class AssetBrowser : IDisposable
             ImGui.Image(thumb.Id, size);
         }
 
+        if (kind == AssetKind.Sound) DrawSoundPreview(path);
+
         if (kind is AssetKind.Shader or AssetKind.Script or AssetKind.Text)
         {
             W.SectionTitle(kind == AssetKind.Text ? "Contents" : "Source", kind switch
@@ -767,6 +776,98 @@ sealed class AssetBrowser : IDisposable
             ImGui.PopFont();
             ImGui.PopStyleColor();
         }
+    }
+
+    // ================================================================ sounds
+
+    /// <summary>Plays sound previews (set by the editor). Null: no preview buttons.</summary>
+    public Ephir.Audio.AudioEngine? Audio { get; set; }
+
+    readonly Dictionary<string, (DateTime Stamp, Ephir.Audio.AudioClip? Clip, float[]? Peaks, string? Error)> _sounds = [];
+    Ephir.Audio.AudioVoice? _preview;
+    string? _previewPath;
+
+    (DateTime Stamp, Ephir.Audio.AudioClip? Clip, float[]? Peaks, string? Error) SoundEntry(string path)
+    {
+        var stamp = File.GetLastWriteTimeUtc(path);
+        if (_sounds.TryGetValue(path, out var entry) && entry.Stamp == stamp) return entry;
+        try
+        {
+            var clip = Ephir.Audio.AudioClip.Load(path);
+            entry = (stamp, clip, Peaks(clip, 160), null);
+        }
+        catch (Exception e) when (e is FormatException or IOException)
+        {
+            entry = (stamp, null, null, e.Message);
+        }
+        return _sounds[path] = entry;
+    }
+
+    Ephir.Audio.AudioClip? SoundInfo(string path) => SoundEntry(path).Clip;
+
+    static float[] Peaks(Ephir.Audio.AudioClip clip, int columns)
+    {
+        var peaks = new float[columns];
+        var samples = clip.Samples!;
+        int perColumn = Math.Max(1, samples.Length / columns);
+        for (int c = 0; c < columns; c++)
+        {
+            float max = 0;
+            for (int i = c * perColumn; i < Math.Min(samples.Length, (c + 1) * perColumn); i++) max = MathF.Max(max, MathF.Abs(samples[i]));
+            peaks[c] = max;
+        }
+        return peaks;
+    }
+
+    /// <summary>Plays (or stops) a sound file on the UI bus.</summary>
+    void TogglePreview(string path)
+    {
+        if (_preview is { IsPlaying: true } && _previewPath == path)
+        {
+            _preview.Stop(0.05f);
+            _preview = null;
+            return;
+        }
+        _preview?.Stop(0.05f);
+        if (Audio is null || SoundInfo(path) is not { } clip) return;
+        _preview = Audio.Play(clip, new Ephir.Audio.SoundOptions { Bus = "UI" });
+        _previewPath = path;
+    }
+
+    void DrawSoundPreview(string path)
+    {
+        var (_, clip, peaks, error) = SoundEntry(path);
+        W.SectionTitle("Sound", error ?? (Audio?.HasDevice == false ? "No audio device: previews are silent." : null));
+        if (clip is null || peaks is null) return;
+        W.Spacing(4);
+        W.BeginRows();
+        W.Row("Length", $"{clip.Duration:0.00} s", Vector2.Zero, () => { });
+        W.Row("Format", $"{(clip.Channels == 1 ? "Mono" : "Stereo")} · {clip.SampleRate} Hz", Vector2.Zero, () => { });
+        W.EndRows();
+        W.Spacing(6);
+
+        // Waveform, with the play position while previewing.
+        var dl = ImGui.GetWindowDrawList();
+        float width = ImGui.GetContentRegionAvail().X, height = Theme.S(64);
+        var min = ImGui.GetCursorScreenPos();
+        dl.AddRectFilled(min, min + new Vector2(width, height), Theme.U32(Theme.Canvas), Theme.S(6));
+        uint wave = Theme.U32(TintOf(AssetKind.Sound));
+        float mid = min.Y + height / 2, column = width / peaks.Length;
+        for (int i = 0; i < peaks.Length; i++)
+        {
+            float h = MathF.Max(1, peaks[i] * (height / 2 - Theme.S(4)));
+            dl.AddRectFilled(new Vector2(min.X + i * column, mid - h), new Vector2(min.X + (i + 1) * column - 1, mid + h), wave);
+        }
+        bool playing = _preview is { IsPlaying: true } && _previewPath == path;
+        if (playing && clip.Duration > 0)
+        {
+            float x = min.X + width * (float)Math.Clamp(_preview!.Time / clip.Duration, 0, 1);
+            dl.AddLine(new Vector2(x, min.Y), new Vector2(x, min.Y + height), Theme.U32(Theme.Text), 2);
+        }
+        ImGui.Dummy(new Vector2(width, height));
+        W.Spacing(6);
+        if (Audio is not null && W.OutlineButton("##playsound", playing ? Icon.Stop : Icon.Play, playing ? "Stop" : "Play", width))
+            TogglePreview(path);
     }
 
     static void DrawChecker(Vector2 min, Vector2 max)

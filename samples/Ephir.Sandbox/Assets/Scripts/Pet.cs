@@ -23,6 +23,7 @@ public sealed class Pet : Component
         _agent = GetComponent<NavAgent>();
         _sprite = Body?.GetComponent<SpriteRenderer>();
         _animator = Body?.GetComponent<SpriteAnimator>();
+        if (_animator is not null) _animator.Event += name => { if (name == "Hop") PlaySound("Sounds/slime_hop.wav", 0.45f, pitchVariation: 0.12f); };
         var owner = Owner ?? Scene.FindComponents<HeroController>().FirstOrDefault()?.Entity;
         if (owner is not null) _agent?.Follow(owner, FollowDistance);
     }

@@ -42,7 +42,9 @@ public sealed class HeroController : Component
 
     void OnAnimationEvent(string name)
     {
-        if (name == "Step" && StepDust is not null) Instantiate(StepDust, Transform.Position);
+        if (name != "Step") return;
+        if (StepDust is not null) Instantiate(StepDust, Transform.Position);
+        PlaySound($"Sounds/step_{Random.Shared.Next(1, 4)}.wav", 0.55f, pitchVariation: 0.1f);
     }
 
     protected override void Update(GameTime time)
@@ -59,6 +61,7 @@ public sealed class HeroController : Component
         if (Input.Action("Jump").Pressed && JumpSpeed > 0 && grounded)
         {
             body.Velocity = body.Velocity with { Y = JumpSpeed };
+            PlaySound("Sounds/jump.wav", 0.5f);
             grounded = false;
         }
         // Ignore tiny hops (walking over a seam) so the jump clip only plays for real airtime.
@@ -67,6 +70,7 @@ public sealed class HeroController : Component
         {
             Tween.KillAll(Body, complete: true); // a new squash starts from the resting scale
             Tween.PunchScale(Body.Transform, new Vector3(0.18f, -0.18f, 0), 0.3f, wobbles: 1);
+            PlaySound("Sounds/land.wav", 0.6f);
         }
         _grounded = grounded || _airTime < 0.08f;
         if (_animator is not null)

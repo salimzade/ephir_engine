@@ -69,7 +69,7 @@ public sealed unsafe class EditorOverlay : IGameOverlay
         _input = new ImGuiInput(game.Input.Raw);
         _toasts = new Toasts { Muted = _settings.Toasts == 2 };
         _inputPage = new InputPanel(game.Input, _toasts);
-        _assets = new AssetBrowser(game.Graphics, _renderer, _settings, _toasts, Assets.Root);
+        _assets = new AssetBrowser(game.Graphics, _renderer, _settings, _toasts, Assets.Root) { Audio = game.Audio };
         _console = new ConsolePanel();
         _stats = new StatsPanel();
         _settingsDialog = new SettingsDialog(_settings, _toasts,

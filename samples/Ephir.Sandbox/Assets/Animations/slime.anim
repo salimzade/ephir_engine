@@ -5,7 +5,7 @@
   "rows": 1,
   "clips": [
     { "name": "Idle", "frames": [0, 1], "fps": 3 },
-    { "name": "Hop", "frames": [1, 2, 2, 3], "fps": 10 }
+    { "name": "Hop", "frames": [1, 2, 2, 3], "fps": 10, "events": [{ "frame": 1, "name": "Hop" }] }
   ],
   "start": "Idle",
   "transitions": [
