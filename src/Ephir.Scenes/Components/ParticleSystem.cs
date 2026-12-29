@@ -70,7 +70,7 @@ public struct Particle
 /// <c>Instantiate(HitEffect, position)</c>.
 /// </remarks>
 [ComponentMenu("Effects/Particle System")]
-public sealed class ParticleSystem : Component, IRenderer, IHasBounds
+public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPreview
 {
     // ---------------------------------------------------------------- emission
 
@@ -289,6 +289,8 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds
         }
         Simulate(dt);
     }
+
+    void IEditorPreview.StopPreview() => Stop(clear: true);
 
     // ---------------------------------------------------------------- lifecycle
 

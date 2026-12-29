@@ -86,24 +86,27 @@ sealed partial class SceneEditor : IDisposable
         EnsureCamera();
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
-        PreviewParticles(dt);
+        PreviewSelection(dt);
     }
 
-    HashSet<ParticleSystem> _previewing = [], _previewNext = [];
+    HashSet<IEditorPreview> _previewing = [], _previewNext = [];
 
-    /// <summary>In edit mode, the selected entity's particle systems (and its children's) play so effects can be tuned.</summary>
-    void PreviewParticles(float dt)
+    /// <summary>
+    /// In edit mode, the selected entity's previewable components (and its children's) play so effects can be tuned:
+    /// particles emit, sprite animations run.
+    /// </summary>
+    void PreviewSelection(float dt)
     {
         _previewNext.Clear();
         if (!IsPlaying && Selected is { ActiveInHierarchy: true } selected)
             foreach (var e in selected.SelfAndDescendants())
-            foreach (var ps in e.GetComponents<ParticleSystem>())
-                if (ps.IsActive) _previewNext.Add(ps);
+            foreach (var c in e.Components)
+                if (c is IEditorPreview p && c.IsActive) _previewNext.Add(p);
 
-        foreach (var ps in _previewing)
-            if (!_previewNext.Contains(ps)) ps.Stop(clear: true);
+        foreach (var p in _previewing)
+            if (!_previewNext.Contains(p)) Scene.SafeCall((Component)p, p.StopPreview, "StopPreview");
         (_previewing, _previewNext) = (_previewNext, _previewing);
-        foreach (var ps in _previewing) ps.Preview(dt);
+        foreach (var p in _previewing) Scene.SafeCall((Component)p, () => p.Preview(dt), "Preview");
     }
 
     public void EndFrame() => _undo.EndFrame();

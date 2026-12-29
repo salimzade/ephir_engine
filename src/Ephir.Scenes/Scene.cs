@@ -38,6 +38,9 @@ public sealed class Scene
     /// <summary>The scene's 3D physics: raycasts, overlap queries, gravity, layers. Created the first time it's needed.</summary>
     public PhysicsWorld Physics => _physics ??= new PhysicsWorld(this);
 
+    /// <summary>The scene's running tweens (see <see cref="Animation.Tween"/>), advanced in play mode after Update.</summary>
+    public Animation.TweenRunner Tweens { get; } = new();
+
     public IReadOnlyList<Entity> Roots => RootList;
     public int EntityCount => _byId.Count;
 
@@ -161,6 +164,7 @@ public sealed class Scene
             }
             SafeCall(c, () => c.Update(time), "Update");
         }
+        Tweens.Update(time.DeltaTime);
         _updating = false;
         FlushDestroyed();
     }
@@ -201,6 +205,7 @@ public sealed class Scene
     public void Unload()
     {
         foreach (var root in RootList.ToArray()) Destroy(root);
+        Tweens.Clear();
         _physics?.Dispose();
         _physics = null;
     }

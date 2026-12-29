@@ -88,6 +88,9 @@ public abstract class Component
     /// <summary>A ray from the main camera through the mouse cursor, or null when the cursor is outside the game view.</summary>
     protected Ray? MouseRay() => Game.MouseRay();
 
+    /// <summary>Shakes the main camera (see <see cref="Components.SceneCamera.Shake"/>): 0.2 for a hit, 0.5 for an explosion.</summary>
+    protected void ShakeCamera(float amount) => Scene.MainCamera?.Shake(amount);
+
     protected Entity Instantiate(Entity original, Entity? parent = null) => Scene.Instantiate(original, parent);
 
     /// <summary>Creates an instance of a prefab, e.g. <c>Instantiate(Enemy, new Vector3(3, 0, 5))</c>.</summary>

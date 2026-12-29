@@ -3,6 +3,7 @@ using Ephir;
 using Ephir.Graphics;
 using Ephir.Physics;
 using Ephir.Scenes;
+using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
 
@@ -11,6 +12,7 @@ namespace Ephir.Sandbox;
 /// <summary>
 /// Walks the hero relative to the camera through physics: the rigidbody's velocity follows the "Move" action,
 /// gravity and collisions do the rest. "Jump" hops onto low blocks.
+/// Feeds the body's <see cref="SpriteAnimator"/> (Speed, Grounded) and squashes the sprite on landing.
 /// </summary>
 [ComponentMenu("Town/Hero Controller")]
 public sealed class HeroController : Component
@@ -18,12 +20,30 @@ public sealed class HeroController : Component
     [Range(0.5f, 12f)] public float Speed = 3.5f;
     [Range(0f, 12f), Tooltip("Upward speed of a jump. 0 turns jumping off.")] public float JumpSpeed = 5f;
     [Tooltip("Child that bobs while walking and flips to face the direction of travel.")] public Entity? Body;
-    [Range(0f, 0.3f)] public float BobHeight = 0.06f;
+    [Range(0f, 0.3f), Tooltip("Bob while walking, when the body has no Sprite Animator.")] public float BobHeight = 0.06f;
+    [Tooltip("Small puff at each footstep (the walk clip's Step events).")] public Prefab? StepDust = new("Prefabs/StepDust.prefab");
 
     Vector3 _move, _spawn;
-    float _walkTime;
+    float _walkTime, _airTime;
+    bool _grounded = true;
+    SpriteAnimator? _animator;
 
-    protected override void Start() => _spawn = Transform.Position;
+    protected override void Start()
+    {
+        _spawn = Transform.Position;
+        _animator = Body?.GetComponent<SpriteAnimator>();
+        if (_animator is not null) _animator.Event += OnAnimationEvent;
+    }
+
+    protected override void OnDestroy()
+    {
+        if (_animator is not null) _animator.Event -= OnAnimationEvent;
+    }
+
+    void OnAnimationEvent(string name)
+    {
+        if (name == "Step" && StepDust is not null) Instantiate(StepDust, Transform.Position);
+    }
 
     protected override void Update(GameTime time)
     {
@@ -35,8 +55,25 @@ public sealed class HeroController : Component
         var input = Input.Axis2D("Move");
         _move = forward * input.Y + right * input.X; // a half-tilted stick walks at half speed
 
-        if (Input.Action("Jump").Pressed && JumpSpeed > 0 && IsGrounded())
+        bool grounded = IsGrounded();
+        if (Input.Action("Jump").Pressed && JumpSpeed > 0 && grounded)
+        {
             body.Velocity = body.Velocity with { Y = JumpSpeed };
+            grounded = false;
+        }
+        // Ignore tiny hops (walking over a seam) so the jump clip only plays for real airtime.
+        _airTime = grounded ? 0 : _airTime + time.DeltaTime;
+        if (grounded && !_grounded && Body is not null)
+        {
+            Tween.KillAll(Body, complete: true); // a new squash starts from the resting scale
+            Tween.PunchScale(Body.Transform, new Vector3(0.18f, -0.18f, 0), 0.3f, wobbles: 1);
+        }
+        _grounded = grounded || _airTime < 0.08f;
+        if (_animator is not null)
+        {
+            _animator.SetFloat("Speed", _move.Length() * Speed);
+            _animator.SetBool("Grounded", _grounded);
+        }
 
         // Fell off the world? Start again.
         if (Transform.Position.Y < -10) Transform.Position = _spawn;
@@ -71,7 +108,7 @@ public sealed class HeroController : Component
         _walkTime += time.DeltaTime;
         if (Body?.GetComponent<SpriteRenderer>() is { } sprite && MathF.Abs(Vector3.Dot(_move, right)) > 1e-4f)
             sprite.FlipX = Vector3.Dot(_move, right) < 0;
-        if (bodyTransform is not null)
+        if (bodyTransform is not null && _animator is null)
             bodyTransform.LocalPosition = bodyTransform.LocalPosition with { Y = MathF.Abs(MathF.Sin(_walkTime * 12f)) * BobHeight };
     }
 }
