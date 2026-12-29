@@ -20,6 +20,9 @@ public abstract class EphirGame : IDisposable
     public Input Input => Window.Input;
     public GameTime Time { get; private set; }
 
+    /// <summary>Sound: music, effects, 3D voices and volume buses. Silent (but working) when there's no audio device.</summary>
+    public Audio.AudioEngine Audio { get; private set; } = null!;
+
     /// <summary>Optional wrapper such as the editor. Set before <see cref="Run"/>.</summary>
     public IGameOverlay? Overlay { get; set; }
 
@@ -103,6 +106,7 @@ public abstract class EphirGame : IDisposable
         Window = new EphirWindow(ConfigureWindow());
         Window.Initialize();
         Graphics = new GraphicsDevice(Window);
+        Audio = new Audio.AudioEngine(useDevice: Environment.GetEnvironmentVariable("EPHIR_NO_AUDIO") != "1");
 
         var (ww, wh) = Window.Size;
         Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
@@ -140,6 +144,8 @@ public abstract class EphirGame : IDisposable
             _freeze = Math.Max(0, _freeze - frameTime);
             var realTime = new GameTime((float)frameTime, now, frames, fps);
             Time = realTime with { DeltaTime = (float)scaled, UnscaledDeltaTime = (float)frameTime };
+
+            Audio.Update((float)frameTime);
 
             (ww, wh) = Window.Size;
             Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
@@ -213,6 +219,7 @@ public abstract class EphirGame : IDisposable
     {
         _inputWatcher?.Dispose();
         Overlay?.Dispose();
+        Audio?.Dispose();
         Graphics?.Dispose();
         Window?.Dispose();
         GC.SuppressFinalize(this);

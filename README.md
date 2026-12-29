@@ -204,6 +204,27 @@ grid.RandomPoint(home, 5f, random, out var spot);   // somewhere reachable to wa
 grid.MarkDirty();                         // walls changed: rebuild before the next path
 ```
 
+### Audio
+
+Put `.wav` files in Assets (the asset browser plays them: select one, or double-click). An **Audio Source** plays its
+**Clip** from the entity: in 3D by default, full volume up to **Min Distance** and silent past **Max Distance**,
+panned to its side of the listener. Turn **Spatial** off for music and UI, and **Stream** on for long music. Each
+sound goes through a **Bus** (Master, Music, Effects, UI, or your own) with its own volume, mute and pause. The
+listener is an **Audio Listener** entity, or else the point the main camera looks at. Edit a sound and it reloads.
+
+```csharp
+PlaySound("Sounds/hit.wav");                                  // once, here, with a little random pitch
+PlaySound("Sounds/click.wav", spatial: false, bus: "UI");
+var audio = Game.Audio;
+audio.PlayMusic(AudioClips.Get("Sounds/boss.wav", stream: true)!, fade: 2f);   // crossfades
+audio.Bus("Music").Volume = 0.5f;
+audio.Bus("Effects").Paused = true;                           // pause menu: the world goes quiet
+```
+
+A **UI Canvas** has a **Click Sound** and **Focus Sound** for its buttons (a button can override its click). Sound
+goes out through OpenAL Soft (`libopenal1` on Linux, `soft_oal.dll` on Windows, built into macOS); without it the game
+runs silently. `EPHIR_NO_AUDIO=1` turns sound off. OGG isn't decoded yet: convert to WAV.
+
 ### Animation
 
 **Sprite sheets.** A `SpriteRenderer` shows one frame of a sheet (`Columns`, `Rows`, `Frame`). A `.anim` file
@@ -296,6 +317,7 @@ dotnet test
 | `Ephir.Platform` | Window and input (Silk.NET / GLFW) |
 | `Ephir.Graphics` | WebGPU device, frames, passes, shaders, pipelines, buffers, textures, cameras |
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
+| `Ephir.Audio` | Mixer (buses, 3D voices, streaming), WAV clips, OpenAL output loaded at run time |
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
 | `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D physics (BepuPhysics) |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
@@ -331,7 +353,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents~~ — next: audio, scene management and saves
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio~~ — next: scene management and saves
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

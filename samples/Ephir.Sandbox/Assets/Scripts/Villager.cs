@@ -69,6 +69,7 @@ public sealed class Villager : Component
         if (_greetCooldown > 0 || Scene.FindComponents<HeroController>().FirstOrDefault() is not { } hero) return;
         if (Vector3.Distance(hero.Transform.Position, Transform.Position) > 1.8f) return;
         _tag.Text = Greeting;
+        PlaySound("Sounds/greet.wav", 0.7f, pitchVariation: 0.15f);
         _greetTimer = 2.5f;
         _greetCooldown = 10f;
     }

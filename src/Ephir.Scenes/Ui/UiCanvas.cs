@@ -60,6 +60,21 @@ public sealed class UiCanvas : Component, IRenderer
     [Tooltip("Handle mouse, keyboard and gamepad input. Off for HUDs that only show things.")]
     public bool Interactive = true;
 
+    [Asset(".wav"), Tooltip("Played when a button is pressed (buttons can override it).")]
+    public string ClickSound = "";
+
+    [Asset(".wav"), Tooltip("Played when focus moves to another element.")]
+    public string FocusSound = "";
+
+    [Range(0f, 2f)] public float SoundVolume = 1f;
+
+    /// <summary>Plays a UI sound on the UI bus (flat, not 3D).</summary>
+    internal void PlayUiSound(string clip)
+    {
+        if (string.IsNullOrWhiteSpace(clip) || Scene.Audio is not { } audio || Audio.AudioClips.Get(clip) is not { } c) return;
+        audio.Play(c, new Ephir.Audio.SoundOptions { Bus = "UI", Volume = SoundVolume });
+    }
+
     readonly List<(UiSelectable Item, UiRect Clip, UiScrollView? Scroll)> _selectables = [];
     readonly List<(UiRect Rect, UiRect Clip)> _blockers = [];
     readonly List<(UiScrollView View, UiRect Clip)> _scrollViews = [];
@@ -326,6 +341,7 @@ public sealed class UiCanvas : Component, IRenderer
     /// <summary>Applies one frame of input: hover, clicks, drags, wheel scrolling, navigation, typing. Uses the last layout.</summary>
     public void HandleInput(UiInput input)
     {
+        var focusedBefore = Focused;
         PointerOverUi = false;
         if (Focused is null && AutoFocus) Focus(DefaultSelectable());
 
@@ -391,6 +407,8 @@ public sealed class UiCanvas : Component, IRenderer
         if (input.Cancel) Cancelled?.Invoke();
 
         foreach (var (s, _, _) in _selectables) s.UpdateVisual(input.DeltaTime);
+        // A tick when the player moves focus (not when a screen opens and focuses its first button).
+        if (Focused is not null && focusedBefore is not null && Focused != focusedBefore) PlayUiSound(FocusSound);
     }
 }
 

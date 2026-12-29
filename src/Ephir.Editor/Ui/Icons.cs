@@ -7,7 +7,7 @@ public enum Icon
 {
     Plus, Gear, Play, Pause, Step, Grid, List, Terminal, Chart, Folder, Image, File, Shader, Search, Close,
     Sidebar, ChevronRight, ChevronDown, Cube, Import, Trash, Pencil, External, Bell, Keyboard, Palette,
-    Layout, Compact, Info, Sliders, Monitor, More, Up, Stop, Move, Rotate, Scale, Magnet, Globe, Pivot, Collider,
+    Layout, Compact, Info, Sliders, Monitor, More, Up, Stop, Move, Rotate, Scale, Magnet, Globe, Pivot, Collider, Sound,
 }
 
 /// <summary>Line icons drawn with ImGui's draw list, so the editor needs no icon font or image files.</summary>
@@ -123,6 +123,14 @@ static class Icons
                 Loop(P(0, -0.9f), P(0.8f, -0.45f), P(0.8f, 0.45f), P(0, 0.9f), P(-0.8f, 0.45f), P(-0.8f, -0.45f));
                 Line(P(-0.8f, -0.45f), P(0, 0), P(0.8f, -0.45f));
                 Line(P(0, 0), P(0, 0.9f));
+                break;
+            case Icon.Sound:
+                // A speaker with two sound waves.
+                Loop(P(-0.85f, -0.3f), P(-0.45f, -0.3f), P(0.05f, -0.75f), P(0.05f, 0.75f), P(-0.45f, 0.3f), P(-0.85f, 0.3f));
+                dl.PathArcTo(P(0.05f, 0), s * 0.45f, -0.9f, 0.9f, 10);
+                dl.PathStroke(color, ImDrawFlags.None, t);
+                dl.PathArcTo(P(0.05f, 0), s * 0.8f, -0.9f, 0.9f, 12);
+                dl.PathStroke(color, ImDrawFlags.None, t);
                 break;
             case Icon.Import:
                 dl.AddLine(P(0, -0.85f), P(0, 0.25f), color, t);

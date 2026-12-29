@@ -68,11 +68,13 @@ public sealed class BlockBuilder : Component, IRenderer
                 e.AddComponent<BoxCollider>();
                 Grow(e.AddComponent<BlockStack>(), 0f, 1f);
                 Spawn(BuildEffect, tile, 0f);
+                BuildSound(tile, 1);
                 PopUp("+1", tile, 1f);
             }
             else if (stack.Height < MaxHeight)
             {
                 Spawn(BuildEffect, tile, stack.Height);
+                BuildSound(tile, stack.Height + 1);
                 stack.Height++;
                 Grow(stack, stack.Height - 1, stack.Height);
                 PopUp("+1", tile, stack.Height);
@@ -82,6 +84,7 @@ public sealed class BlockBuilder : Component, IRenderer
         {
             _navDirtyFrames = 2;
             Spawn(DemolishEffect, tile, stack.Height - 0.5f);
+            PlaySound("Sounds/demolish.wav", 0.8f, position: new Vector3(tile.X + 0.5f, stack.Height - 0.5f, tile.Z + 0.5f));
             ShakeCamera(stack.Height > 1 ? 0.25f : 0.35f);
             if (stack.Height > 1)
             {
@@ -99,6 +102,13 @@ public sealed class BlockBuilder : Component, IRenderer
         Tween.Value(stack, from, to, 0.35f, h => stack.ShownHeight = h)
             .WithEase(ease)
             .OnComplete(() => stack.ShownHeight = float.NaN);
+    }
+
+    /// <summary>The knock of a new block, a step higher in pitch for each level.</summary>
+    void BuildSound((int X, int Z) tile, int level)
+    {
+        var voice = PlaySound("Sounds/build.wav", 0.8f, position: new Vector3(tile.X + 0.5f, level - 0.5f, tile.Z + 0.5f));
+        if (voice is not null) voice.Pitch *= MathF.Pow(2f, (level - 1) * 2 / 12f); // whole tones up
     }
 
     /// <summary>Floating text that rises and fades above a tile, like a damage number.</summary>

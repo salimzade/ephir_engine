@@ -143,6 +143,8 @@ sealed partial class SceneEditor : IDisposable
     {
         if (!IsPlaying || _playSnapshot is null) return;
         _game.TimeScale = 1f; // a paused game shouldn't stay frozen for the next run
+        _game.Audio.StopAll(); // sounds of the run end with it
+        foreach (var bus in _game.Audio.Mixer.Buses) bus.Paused = false;
         Replace(SceneSerializer.FromJson(_playSnapshot, Scene.Path));
         _playSnapshot = null;
         Dirty = _dirtyBeforePlay;
