@@ -94,7 +94,7 @@ internal sealed unsafe class OpenAlOutput : IDisposable
         error = null;
         nint library = 0;
         foreach (var name in LibraryNames)
-            if (NativeLibrary.TryLoad(name, out library)) break;
+            if (NativeLibrary.TryLoad(name, typeof(OpenAlOutput).Assembly, null, out library)) break;
         if (library == 0)
         {
             error = "OpenAL not found (install OpenAL Soft: libopenal1 on Linux, soft_oal.dll / OpenAL32.dll on Windows)";

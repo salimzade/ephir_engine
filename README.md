@@ -307,8 +307,8 @@ audio.Bus("Effects").Paused = true;                           // pause menu: the
 ```
 
 A **UI Canvas** has a **Click Sound** and **Focus Sound** for its buttons (a button can override its click). Sound
-goes out through OpenAL Soft (`libopenal1` on Linux, `soft_oal.dll` on Windows, built into macOS); without it the game
-runs silently. `EPHIR_NO_AUDIO=1` turns sound off. MP3, FLAC and Opus
+goes out through OpenAL Soft, which comes with the engine (on Linux an installed `libopenal1` is used first); without an
+audio device the game runs silently. `EPHIR_NO_AUDIO=1` turns sound off. MP3, FLAC and Opus
 aren't decoded: convert them to OGG or WAV.
 
 ### Animation
