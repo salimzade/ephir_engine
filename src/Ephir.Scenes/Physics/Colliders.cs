@@ -21,7 +21,10 @@ public abstract class Collider : Component
     [Range(0f, 2f), Tooltip("0 = ice, 0.6 = wood, 1+ = rubber.")]
     public float Friction = 0.6f;
 
-    [Range(0, 31), Tooltip("Collision layer. Layers can ignore each other with Physics.IgnoreLayerCollision, and queries can filter by layer.")]
+    [Range(0f, 1f), Tooltip("0 = lands dead, 1 = keeps all its speed. The bouncier of the two colliders counts.")]
+    public float Bounciness;
+
+    [Range(0, 31), Layer, Tooltip("Collision layer. Which layers collide is set in the editor's Physics settings (Assets/Physics.json); queries can filter by layer.")]
     public int Layer;
 
     /// <summary>The enabled rigidbody this collider moves with (on this entity or a parent), or null when it is static.</summary>

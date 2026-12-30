@@ -155,6 +155,25 @@ public sealed class UiCanvas : Component, IRenderer
 
     // ---------------------------------------------------------------- layout
 
+    /// <summary>The topmost visible element at a point (canvas units), whatever it does with clicks. For tools.</summary>
+    public UiTransform? ElementAt(Vector2 point)
+    {
+        UiTransform? found = null;
+        void Visit(Entity e, UiRect clip)
+        {
+            if (!e.ActiveInHierarchy || e.GetComponent<UiCanvas>() is not null) return;
+            if (e.GetComponent<UiTransform>() is { } ui)
+            {
+                // Bare containers have nothing to see, so they don't get in the way of what's behind them.
+                if (clip.Contains(point) && ui.Rect.Contains(point) && e.Components.Any(c => c is UiComponent && c.Enabled)) found = ui;
+                if (e.GetComponent<UiScrollView>() is { Enabled: true }) clip = clip.Intersect(ui.Rect);
+            }
+            foreach (var child in e.Children) Visit(child, clip);
+        }
+        foreach (var child in Entity.Children) Visit(child, Bounds);
+        return found;
+    }
+
     float ScaleFor(Vector2 frame) => ScaleMode switch
     {
         UiScaleMode.MatchWidth => frame.X / MathF.Max(1, ReferenceResolution.X),
@@ -198,6 +217,8 @@ public sealed class UiCanvas : Component, IRenderer
             }
             else if (fit is { } f)
                 ui.Rect = layout!.Direction == UiLayoutDirection.Row ? ui.Rect with { Width = f.X } : ui.Rect with { Height = f.Y };
+            ui.InLayout = ui.PlacedByLayout;
+            ui.ParentRect = parent;
             ui.PlacedByLayout = false;
             rect = ui.Rect;
 
@@ -244,7 +265,7 @@ public sealed class UiCanvas : Component, IRenderer
 
     static void Shift(Entity e, Vector2 by)
     {
-        if (e.GetComponent<UiTransform>() is { } ui) ui.Rect = ui.Rect.Offset(by);
+        if (e.GetComponent<UiTransform>() is { } ui) (ui.Rect, ui.ParentRect) = (ui.Rect.Offset(by), ui.ParentRect.Offset(by));
         foreach (var c in e.Children) Shift(c, by);
     }
 

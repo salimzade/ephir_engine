@@ -58,6 +58,164 @@ public class InputTests
     }
 
     [Fact]
+    public void One_key_of_a_direction_can_be_rebound()
+    {
+        var input = new Input();
+        input.Actions.AddDefaults();
+        var move = input.Action("Move");
+        Assert.Equal(["Key/W", "Key/S", "Key/A", "Key/D"], input.Actions.Parts(move));
+
+        Assert.True(input.Actions.ReplacePart(move, 0, "Key/Z"));
+        Frame(input, () => input.SimulateKey(Key.Z, true));
+        Assert.Equal(Vector2.UnitY, move.Vector);
+        Frame(input, () => { input.SimulateKey(Key.Z, false); input.SimulateKey(Key.W, true); });
+        Assert.Equal(Vector2.Zero, move.Vector);
+        Assert.Contains("Key/Up,Key/Down,Key/Left,Key/Right", move.ActiveBindings); // the arrows still work
+
+        // Picking a key of the same set swaps the two, so no direction is lost.
+        Assert.True(input.Actions.ReplacePart(move, 2, "Key/D"));
+        Assert.Equal(["Key/Z", "Key/S", "Key/D", "Key/A"], input.Actions.Parts(move));
+
+        Assert.False(input.Actions.ReplacePart(move, 4, "Key/P"));
+        Assert.False(input.Actions.ReplacePart(move, 0, "Gamepad/A")); // no set of buttons on the gamepad
+        Assert.False(input.Actions.ReplacePart(input.Action("Jump"), 0, "Key/P"));
+        input.Actions.ResetPlayerBindings(move);
+        Assert.Equal("Key/W", input.Actions.Parts(move)[0]);
+    }
+
+    [Fact]
+    public void Players_have_their_own_gamepads()
+    {
+        var input = new Input();
+        input.Actions.AddDefaults();
+        var (one, two) = (input.Player(0), input.Player(1));
+
+        Frame(input, () => { input.SimulateGamepad(GamepadButton.A, true, slot: 1); input.SimulateSticks(new Vector2(1, 0), slot: 0); });
+        Assert.False(one.Action("Jump").Down);
+        Assert.True(two.Action("Jump").Pressed);
+        Assert.Equal(Vector2.UnitX, one.Axis2D("Move"));
+        Assert.Equal(Vector2.Zero, two.Axis2D("Move"));
+        Assert.True(input.Action("Jump").Pressed); // everyone together
+        Assert.True(input.Gamepads[1].WasPressed(GamepadButton.A) && !input.Gamepads[0].AnyPressed);
+
+        // The keyboard is player one's until the game says otherwise.
+        Frame(input, () => input.SimulateKey(Key.Space, true));
+        Assert.True(one.Action("Jump").Pressed);
+        Assert.False(two.Action("Jump").Pressed);
+        Assert.True(two.Action("Jump").Down);
+        (one.UsesKeyboard, two.UsesKeyboard, two.GamepadIndex) = (false, true, -1);
+        Frame(input);
+        Assert.True(one.Action("Jump").Released);
+        Assert.True(two.Action("Jump").Down);
+        Assert.Null(two.Gamepad);
+
+        input.BlockKeyboard = true;
+        Frame(input);
+        Assert.False(two.Action("Jump").Down);
+    }
+
+    [Fact]
+    public void A_players_action_follows_rebinding_and_reloading()
+    {
+        var input = new Input();
+        input.Actions.AddDefaults();
+        var player = input.Player(0);
+        var jump = player.Action("Jump");
+        input.Actions.ReplaceControl(input.Action("Jump"), "Key/J");
+        Assert.Contains("Key/J", jump.ActiveBindings);
+        Frame(input, () => input.SimulateKey(Key.J, true));
+        Assert.True(jump.Pressed);
+
+        input.Actions.Load(input.Actions.ToJson());
+        Frame(input);
+        Assert.True(player.Action("Jump").Down);
+    }
+
+    [Fact]
+    public void Two_pads_do_not_hide_each_others_presses_and_slots_are_reused()
+    {
+        var input = new Input();
+        Frame(input, () => input.SimulateGamepad(GamepadButton.A, true, slot: 0));
+        Assert.True(input.WasPressed(GamepadButton.A) && input.UsingGamepad);
+        Frame(input, () => input.SimulateGamepad(GamepadButton.B, true, slot: 1));
+        Assert.True(input.IsDown(GamepadButton.A) && input.WasPressed(GamepadButton.B));
+        Assert.Same(input.Gamepads[1], input.LastGamepad);
+        Frame(input, () => input.SimulateDisconnect(1));
+        Assert.False(input.Gamepads[1].IsConnected);
+        Assert.True(input.WasReleased(GamepadButton.B));
+        Assert.Same(input.Gamepads[0], input.LastGamepad);
+        Frame(input, () => input.SimulateKey(Key.W, true));
+        Assert.False(input.UsingGamepad);
+    }
+
+    sealed class FakeMotors : IRumble
+    {
+        public (float, float) Now;
+        public void Set(float low, float high) => Now = (low, high);
+        public void Dispose() => Now = default;
+    }
+
+    [Fact]
+    public void Vibration_stops_by_itself()
+    {
+        var pad = new Input().Gamepads[0];
+        var motors = new FakeMotors();
+        pad.Connect(0, "Xbox Controller", motors);
+        pad.Vibrate(0.5f, 2f, 0.3f);
+        Assert.Equal((0.5f, 1f), motors.Now);
+        pad.UpdateVibration(0.2f);
+        Assert.Equal((0.5f, 1f), motors.Now);
+        pad.UpdateVibration(0.2f);
+        Assert.Equal((0f, 0f), motors.Now);
+    }
+
+    [Fact]
+    public void Linux_finds_the_event_device_of_a_pad()
+    {
+        // An Xbox 360 pad's identifier: bus 3, vendor 045e, product 028e, version 0110.
+        var ids = Rumble.Ids("030000005e0400008e02000010010000");
+        Assert.Equal((3, 0x45e, 0x28e, 0x110), ids);
+        Assert.Equal(48, System.Runtime.InteropServices.Marshal.SizeOf<EvdevRumble.Effect>());
+        Assert.Equal(24, System.Runtime.InteropServices.Marshal.SizeOf<EvdevRumble.InputEvent>());
+
+        var root = Directory.CreateTempSubdirectory("ephir-pads").FullName;
+        try
+        {
+            void Device(string name, string vendor, string ff)
+            {
+                var id = Directory.CreateDirectory(Path.Combine(root, name, "device", "id")).FullName;
+                foreach (var (file, value) in new[] { ("bustype", "0003"), ("vendor", vendor), ("product", "028e"), ("version", "0110") })
+                    File.WriteAllText(Path.Combine(id, file), value + "\n");
+                var caps = Directory.CreateDirectory(Path.Combine(root, name, "device", "capabilities")).FullName;
+                File.WriteAllText(Path.Combine(caps, "ff"), ff + "\n");
+            }
+            Device("event3", "046d", "0");
+            Device("event5", "045e", "0"); // a part without motors
+            Device("event7", "045e", "107030000 0");
+            Device("event8", "045e", "107030000 0");
+            Assert.Equal("event7", EvdevRumble.FindDevice(root, ids!.Value, 0));
+            Assert.Equal("event8", EvdevRumble.FindDevice(root, ids.Value, 1));
+            Assert.Null(EvdevRumble.FindDevice(root, ids.Value, 2));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Theory]
+    [InlineData("Gamepad/A", "Xbox Controller", "A")]
+    [InlineData("Gamepad/A", "Sony DualSense", "Cross")]
+    [InlineData("Gamepad/A", "Nintendo Switch Pro Controller", "B")]
+    [InlineData("Gamepad/LeftTrigger", "PS4 Controller", "L2")]
+    [InlineData("Gamepad/DPadUp", "", "D-pad Up")]
+    [InlineData("Gamepad/LeftStick", "", "Left Stick")]
+    [InlineData("Key/W,Key/S", "", "W/S")]
+    [InlineData("Key/Number1", "", "1")]
+    [InlineData("Key/LeftBracket", "", "[")]
+    [InlineData("Key/LeftShift", "", "Left Shift")]
+    [InlineData("Mouse/Left", "", "Mouse Left")]
+    public void Controls_have_names_for_the_players_own_pad(string binding, string pad, string expected) =>
+        Assert.Equal(expected, ControlNames.Of(binding, Gamepad.StyleOf(pad)));
+
+    [Fact]
     public void Axis_from_two_keys_and_the_wheel()
     {
         var input = new Input();

@@ -15,7 +15,7 @@ namespace Ephir.Physics;
 /// components: each fixed step it picks up added, removed, moved and resized ones, simulates, writes the bodies'
 /// new positions back to their transforms and reports collisions. Scripts reach it as <c>Physics</c>.
 /// </summary>
-public sealed class PhysicsWorld : IDisposable
+public sealed partial class PhysicsWorld : IDisposable
 {
     /// <summary>Contacts closer than this count as touching (speculative contacts further apart don't).</summary>
     const float TouchSlop = 0.01f;
@@ -28,7 +28,11 @@ public sealed class PhysicsWorld : IDisposable
     int _generation;
     long _syncedFrame = -1;
 
-    internal PhysicsWorld(Scene scene) => _scene = scene;
+    internal PhysicsWorld(Scene scene)
+    {
+        _scene = scene;
+        PhysicsSettings.Current.ApplyTo(this);
+    }
 
     /// <summary>Meters per second squared. Default: earth gravity, down.</summary>
     public Vector3 Gravity { get; set; } = new(0, -9.81f, 0);
@@ -127,9 +131,12 @@ public sealed class PhysicsWorld : IDisposable
         Gather();
         if (_sim is null && _gatheredBodies.Count == 0 && _gatheredStatics.Count == 0 && _contacts.Count == 0) return;
         Sync(dt);
+        SyncJoints();
+        _bounces.Clear();
         (_previousContacts, _contacts) = (_contacts, _previousContacts);
         _contacts.Clear();
         _sim!.Timestep(dt);
+        ApplyBounces();
         KeepSleepingContacts();
         foreach (var st in _bodies.Values)
         {
@@ -464,6 +471,7 @@ public sealed class PhysicsWorld : IDisposable
     void RemoveBody(Rigidbody rb)
     {
         if (!_bodies.Remove(rb, out var st)) return;
+        RemoveJointsOf(st);
         _sim!.Bodies.Remove(st.Handle);
         if (st.IsCompound) _sim.Shapes.RecursivelyRemoveAndDispose(st.Shape, _pool!);
         else _sim.Shapes.Remove(st.Shape);
@@ -585,6 +593,7 @@ public sealed class PhysicsWorld : IDisposable
 
     bool AllowPair(CollidableReference a, CollidableReference b)
     {
+        if (JointsForbid(a, b)) return false;
         // Static and kinematic things don't push each other; they only meet through triggers.
         if (a.Mobility != CollidableMobility.Dynamic && b.Mobility != CollidableMobility.Dynamic && !HasTrigger(a) && !HasTrigger(b))
             return false;
@@ -614,6 +623,7 @@ public sealed class PhysicsWorld : IDisposable
         // Pairs involving a body with several colliders are reported per child in ConfigureChild.
         if (ca is null || cb is null || !IsConvex(pair.A) || !IsConvex(pair.B)) return true;
         bool trigger = ca.IsTrigger || cb.IsTrigger;
+        if (!trigger) RecordBounce(pair, ca, cb, ref manifold, Vector3.Zero);
         Record(pair, ca, cb, ref manifold, Vector3.Zero, trigger);
         return !trigger;
     }
@@ -627,6 +637,7 @@ public sealed class PhysicsWorld : IDisposable
         if (pair.A.Mobility != CollidableMobility.Static && BodyOf(pair.A.BodyHandle) is { } st && (uint)childA < (uint)st.ChildOffsets.Count)
             offset = Vector3.Transform(st.ChildOffsets[childA], PoseOf(pair.A).Orientation);
         bool trigger = ca.IsTrigger || cb.IsTrigger;
+        if (!trigger) RecordBounce(pair, ca, cb, ref manifold, offset);
         Record(pair, ca, cb, ref manifold, offset, trigger);
         return !trigger;
     }
@@ -899,6 +910,10 @@ public sealed class PhysicsWorld : IDisposable
         foreach (var rb in _bodies.Keys)
             if (rb.World == this) rb.World = null;
         _bodies.Clear();
+        _joints.Clear();
+        _jointed.Clear();
+        _bounces.Clear();
+        _anchor = null;
         _statics.Clear();
         _contacts.Clear();
         _previousContacts.Clear();

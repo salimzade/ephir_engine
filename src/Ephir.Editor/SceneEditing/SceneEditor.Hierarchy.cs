@@ -8,7 +8,7 @@ namespace Ephir.Editor.SceneEditing;
 
 sealed partial class SceneEditor
 {
-    const string EntityPayload = "EPHIR_ENTITY";
+    internal const string EntityPayload = "EPHIR_ENTITY";
 
     readonly HashSet<Guid> _expanded = [];
     Guid? _draggedEntity;
@@ -50,7 +50,7 @@ sealed partial class SceneEditor
         // Right side: transform tools, grid toggle, then the view switch.
         string[] views = ["Scene", "Game"];
         float x = start.X + avail - W.SegmentedWidth(views);
-        float toolsWidth = Theme.S(28) * 5 + Theme.S(2) * 3 + Theme.S(8);
+        float toolsWidth = Theme.S(28) * 6 + Theme.S(2) * 4 + Theme.S(8);
         if (avail > Theme.S(520) && SceneView)
         {
             ImGui.SetCursorPos(new Vector2(x - Theme.S(68) - Theme.S(18) - toolsWidth, start.Y));
@@ -108,6 +108,7 @@ sealed partial class SceneEditor
         if (ImGui.BeginDragDropTarget())
         {
             if (AcceptEntity() is { } dropped) Reparent(dropped, null);
+            if (AcceptPrefab() is { } prefab) PlacePrefab(prefab);
             ImGui.EndDragDropTarget();
         }
         if (ImGui.BeginPopupContextItem("##emptymenu"))
@@ -172,7 +173,7 @@ sealed partial class SceneEditor
             _draggedEntity = e.Id;
             ImGui.SetDragDropPayload(EntityPayload, IntPtr.Zero, 0);
             W.Text(e.Name, Theme.Text, Theme.Regular);
-            W.Text("Drop on an entity to parent it, or on a reference field", Theme.TextMuted, Theme.Small);
+            W.Text("Drop on an entity to parent it, on a reference field, or on Assets to make a prefab", Theme.TextMuted, Theme.Small);
             ImGui.EndDragDropSource();
         }
         bool dropHover = false;
@@ -180,6 +181,7 @@ sealed partial class SceneEditor
         {
             dropHover = true;
             if (AcceptEntity() is { } dropped && dropped != e) Reparent(dropped, e);
+            if (AcceptPrefab() is { } prefab) PlacePrefab(prefab, e.Transform.Position, e);
             ImGui.EndDragDropTarget();
         }
 
@@ -192,7 +194,7 @@ sealed partial class SceneEditor
 
         var textColor = e.ActiveInHierarchy ? (selected ? Theme.Text : Theme.TextSecondary) : Theme.TextMuted with { W = 0.6f };
         if (e.PrefabRoot is not null) textColor = Theme.Mix(textColor, PrefabColor, e.ActiveInHierarchy ? 0.75f : 0.35f);
-        var icon = e.IsPrefabRoot ? Icon.Prefab
+        var icon = Prefabs.PathOf(e) is not null ? Icon.Prefab
             : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
@@ -204,7 +206,7 @@ sealed partial class SceneEditor
         ImGui.PopID();
     }
 
-    Entity? AcceptEntity()
+    internal Entity? AcceptEntity()
     {
         var payload = ImGui.AcceptDragDropPayload(EntityPayload);
         unsafe

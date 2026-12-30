@@ -27,7 +27,8 @@ public enum InputActionType
 public sealed class InputAction
 {
     readonly List<string> _bindings = [];
-    internal readonly List<Func<Vector2>> Sources = [];
+    internal readonly List<Func<InputView, Vector2>> Sources = [];
+    readonly InputAction? _shared;
     bool _wasDown;
 
     internal InputAction(string name, InputActionType type)
@@ -36,17 +37,24 @@ public sealed class InputAction
         Type = type;
     }
 
-    public string Name { get; internal set; }
-    public InputActionType Type { get; internal set; }
+    /// <summary>One player's state of an action: the bindings are those of <paramref name="shared"/>.</summary>
+    internal InputAction(InputAction shared)
+    {
+        _shared = shared;
+        Sources = shared.Sources;
+    }
+
+    public string Name { get => _shared?.Name ?? field; internal set; } = "";
+    public InputActionType Type { get => _shared?.Type ?? field; internal set; }
 
     /// <summary>The game's own bindings, as in <c>Assets/Input.json</c>.</summary>
-    public IReadOnlyList<string> Bindings => _bindings;
+    public IReadOnlyList<string> Bindings => _shared?.Bindings ?? _bindings;
 
     /// <summary>The player's replacement for <see cref="Bindings"/>, or null when they kept the game's.</summary>
-    public IReadOnlyList<string>? PlayerBindings { get; private set; }
+    public IReadOnlyList<string>? PlayerBindings { get => _shared is null ? field : _shared.PlayerBindings; private set; }
 
     /// <summary>The bindings in effect: the player's if there are any, else the game's.</summary>
-    public IReadOnlyList<string> ActiveBindings => PlayerBindings ?? _bindings;
+    public IReadOnlyList<string> ActiveBindings => PlayerBindings ?? Bindings;
 
     /// <summary>Held (for buttons), or moved past half way (for analog actions).</summary>
     public bool Down { get; private set; }
@@ -59,7 +67,7 @@ public sealed class InputAction
     /// <summary>Vectors: the direction (length up to 1). Axes: (value, 0).</summary>
     public Vector2 Vector { get; private set; }
 
-    internal void SetBindings(IEnumerable<string> bindings, Func<string, InputActionType, Func<Vector2>?> parse)
+    internal void SetBindings(IEnumerable<string> bindings, Func<string, InputActionType, Func<InputView, Vector2>?> parse)
     {
         _bindings.Clear();
         _bindings.AddRange(Clean(bindings));
@@ -67,7 +75,7 @@ public sealed class InputAction
     }
 
     /// <summary>Uses <paramref name="bindings"/> instead of the game's; null goes back to the game's.</summary>
-    internal void SetPlayerBindings(IEnumerable<string>? bindings, Func<string, InputActionType, Func<Vector2>?> parse)
+    internal void SetPlayerBindings(IEnumerable<string>? bindings, Func<string, InputActionType, Func<InputView, Vector2>?> parse)
     {
         PlayerBindings = bindings is null ? null : Clean(bindings);
         Refresh(parse);
@@ -76,7 +84,7 @@ public sealed class InputAction
     static List<string> Clean(IEnumerable<string> bindings) =>
         bindings.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList();
 
-    void Refresh(Func<string, InputActionType, Func<Vector2>?> parse)
+    void Refresh(Func<string, InputActionType, Func<InputView, Vector2>?> parse)
     {
         AddSources(ActiveBindings, parse);
         // Saved player bindings that no longer make sense must not leave the action dead.
@@ -85,7 +93,7 @@ public sealed class InputAction
         AddSources(_bindings, parse);
     }
 
-    void AddSources(IReadOnlyList<string> bindings, Func<string, InputActionType, Func<Vector2>?> parse)
+    void AddSources(IReadOnlyList<string> bindings, Func<string, InputActionType, Func<InputView, Vector2>?> parse)
     {
         Sources.Clear();
         foreach (var path in bindings)
@@ -96,22 +104,22 @@ public sealed class InputAction
     }
 
     /// <summary>The combined value of all bindings right now: x only for buttons and axes.</summary>
-    internal Vector2 Sample()
+    internal Vector2 Sample(InputView view)
     {
         // The strongest binding wins, so a keyboard and a gamepad can both drive the same action.
         Vector2 best = default;
         foreach (var source in Sources)
         {
-            var v = source();
+            var v = source(view);
             if (v.LengthSquared() > best.LengthSquared()) best = v;
         }
         if (Type == InputActionType.Vector2 && best.LengthSquared() > 1f) best = Vector2.Normalize(best);
         return Type == InputActionType.Vector2 ? best : new Vector2(best.X, 0);
     }
 
-    internal void Update()
+    internal void Update(InputView view)
     {
-        var best = Sample();
+        var best = Sample(view);
         Vector = best;
         Value = Type switch
         {
@@ -147,7 +155,9 @@ public sealed class InputActionSet
     /// <summary>Where a game's actions live, relative to the assets folder.</summary>
     public const string DefaultFile = "Input.json";
 
-    internal InputActionSet(Input input) => _input = input;
+    readonly InputView _everything; // all devices together
+
+    internal InputActionSet(Input input) => (_input, _everything) = (input, new InputView(input, null));
 
     /// <summary>Common actions for a new game: Move, Look, Jump, Fire, Interact and Pause, for keyboard, mouse and gamepad.</summary>
     public void AddDefaults()
@@ -258,6 +268,35 @@ public sealed class InputActionSet
         SetPlayerBindings(action, list.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// The single controls of an action's first set on one side, such as W, S, A, D (up, down, left, right) or the negative
+    /// and positive half of an axis. Empty when it has none, for example a stick.
+    /// </summary>
+    public IReadOnlyList<string> Parts(InputAction action, bool gamepad = false) =>
+        action.ActiveBindings.FirstOrDefault(b => b.Contains(',') && IsGamepad(b) == gamepad) is { } set ? SplitSet(set) : [];
+
+    static string[] SplitSet(string binding) => binding.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// The player picked <paramref name="control"/> for one direction of a set such as WASD: <paramref name="part"/> is its
+    /// place in <see cref="Parts"/>. A control that already serves another direction of the set trades places with the old
+    /// one. False when the action has no such set, or the control isn't a single button on the set's side.
+    /// </summary>
+    public bool ReplacePart(InputAction action, int part, string control)
+    {
+        var list = action.ActiveBindings.ToList();
+        int at = list.FindIndex(b => b.Contains(',') && IsGamepad(b) == IsGamepad(control));
+        if (at < 0 || control.Contains(',') || Scalar(control) is null) return false;
+        var parts = SplitSet(list[at]);
+        if (part < 0 || part >= parts.Length) return false;
+        int twin = Array.FindIndex(parts, p => string.Equals(p, control, StringComparison.OrdinalIgnoreCase));
+        if (twin >= 0) parts[twin] = parts[part];
+        parts[part] = control;
+        list[at] = string.Join(",", parts);
+        SetPlayerBindings(action, list);
+        return true;
+    }
+
     /// <summary>Goes back to the game's bindings, for one action or (null) all of them.</summary>
     public void ResetPlayerBindings(InputAction? action = null)
     {
@@ -278,7 +317,7 @@ public sealed class InputActionSet
 
     internal void Update()
     {
-        foreach (var a in _actions) a.Update();
+        foreach (var a in _actions) a.Update(_everything);
     }
 
     /// <summary>
@@ -289,7 +328,7 @@ public sealed class InputActionSet
     {
         var (mouse, keyboard) = (_input.BlockMouse, _input.BlockKeyboard);
         _input.BlockMouse = _input.BlockKeyboard = false;
-        try { return action.Sample(); }
+        try { return action.Sample(_everything); }
         finally { (_input.BlockMouse, _input.BlockKeyboard) = (mouse, keyboard); }
     }
 
@@ -329,90 +368,87 @@ public sealed class InputActionSet
     /// <summary>True when <paramref name="path"/> is a binding Ephir understands for an action of <paramref name="type"/>.</summary>
     public bool IsValidBinding(string path, InputActionType type) => Parse(path, type) is not null;
 
-    Func<Vector2>? Parse(string path, InputActionType type)
+    Func<InputView, Vector2>? Parse(string path, InputActionType type)
     {
         var parts = path.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 2)
         {
             // Axis from two buttons: negative, positive.
             if (Scalar(parts[0]) is not { } neg || Scalar(parts[1]) is not { } pos) return null;
-            return () => new Vector2(pos() - neg(), 0);
+            return v => new Vector2(pos(v) - neg(v), 0);
         }
         if (parts.Length == 4)
         {
             // Direction from four buttons: up, down, left, right.
             var s = parts.Select(Scalar).ToArray();
             if (s.Any(x => x is null)) return null;
-            return () => new Vector2(s[3]!() - s[2]!(), s[0]!() - s[1]!());
+            return v => new Vector2(s[3]!(v) - s[2]!(v), s[0]!(v) - s[1]!(v));
         }
         if (parts.Length != 1) return null;
         if (Planar(parts[0]) is { } planar)
-            return type == InputActionType.Vector2 ? planar : () => new Vector2(planar().Length(), 0);
-        if (Scalar(parts[0]) is { } scalar) return () => new Vector2(scalar(), 0);
+            return type == InputActionType.Vector2 ? planar : v => new Vector2(planar(v).Length(), 0);
+        if (Scalar(parts[0]) is { } scalar) return v => new Vector2(scalar(v), 0);
         return null;
     }
 
     /// <summary>A control with one value: buttons 0/1, triggers 0..1, stick axes -1..1, wheel steps.</summary>
-    Func<float>? Scalar(string path)
+    Func<InputView, float>? Scalar(string path)
     {
         var (device, control) = Split(path);
-        var i = _input;
         switch (device)
         {
             case "key" when Enum.TryParse<Key>(control, true, out var k) && k != Key.Unknown:
-                return () => !i.BlockKeyboard && i.KeyDownRaw(k) ? 1f : 0f;
+                return v => v.Key(k) ? 1f : 0f;
             case "mouse":
                 switch (control)
                 {
-                    case "wheel": return () => i.BlockMouse ? 0f : i.ScrollRaw;
-                    case "wheelup": return () => !i.BlockMouse && i.ScrollRaw > 0 ? 1f : 0f;
-                    case "wheeldown": return () => !i.BlockMouse && i.ScrollRaw < 0 ? 1f : 0f;
+                    case "wheel": return v => v.Scroll;
+                    case "wheelup": return v => v.Scroll > 0 ? 1f : 0f;
+                    case "wheeldown": return v => v.Scroll < 0 ? 1f : 0f;
                 }
                 if (Enum.TryParse<MouseButton>(control, true, out var mb) && mb != MouseButton.Unknown)
-                    return () => !i.BlockMouse && i.MouseDownRaw(mb) ? 1f : 0f;
+                    return v => v.MouseButton(mb) ? 1f : 0f;
                 return null;
             case "gamepad":
             {
-                Func<float>? pad = control switch
+                Func<InputView, float>? pad = control switch
                 {
-                    "lefttrigger" => () => i.RawLeftTrigger,
-                    "righttrigger" => () => i.RawRightTrigger,
-                    "leftstickx" => () => i.RawLeftStick.X,
-                    "leftsticky" => () => i.RawLeftStick.Y,
-                    "rightstickx" => () => i.RawRightStick.X,
-                    "rightsticky" => () => i.RawRightStick.Y,
-                    "leftstickup" => () => MathF.Max(0, i.RawLeftStick.Y),
-                    "leftstickdown" => () => MathF.Max(0, -i.RawLeftStick.Y),
-                    "leftstickleft" => () => MathF.Max(0, -i.RawLeftStick.X),
-                    "leftstickright" => () => MathF.Max(0, i.RawLeftStick.X),
-                    "rightstickup" => () => MathF.Max(0, i.RawRightStick.Y),
-                    "rightstickdown" => () => MathF.Max(0, -i.RawRightStick.Y),
-                    "rightstickleft" => () => MathF.Max(0, -i.RawRightStick.X),
-                    "rightstickright" => () => MathF.Max(0, i.RawRightStick.X),
+                    "lefttrigger" => v => v.LeftTrigger,
+                    "righttrigger" => v => v.RightTrigger,
+                    "leftstickx" => v => v.LeftStick.X,
+                    "leftsticky" => v => v.LeftStick.Y,
+                    "rightstickx" => v => v.RightStick.X,
+                    "rightsticky" => v => v.RightStick.Y,
+                    "leftstickup" => v => MathF.Max(0, v.LeftStick.Y),
+                    "leftstickdown" => v => MathF.Max(0, -v.LeftStick.Y),
+                    "leftstickleft" => v => MathF.Max(0, -v.LeftStick.X),
+                    "leftstickright" => v => MathF.Max(0, v.LeftStick.X),
+                    "rightstickup" => v => MathF.Max(0, v.RightStick.Y),
+                    "rightstickdown" => v => MathF.Max(0, -v.RightStick.Y),
+                    "rightstickleft" => v => MathF.Max(0, -v.RightStick.X),
+                    "rightstickright" => v => MathF.Max(0, v.RightStick.X),
                     _ => null,
                 };
                 if (pad is null && Enum.TryParse<GamepadButton>(control, true, out var gb) && gb != GamepadButton.Unknown)
-                    pad = () => i.PadDownRaw(gb) ? 1f : 0f;
-                if (pad is null) return null;
-                return () => i.BlockKeyboard ? 0f : pad();
+                    pad = v => v.Button(gb) ? 1f : 0f;
+                return pad;
             }
         }
         return null;
     }
 
     /// <summary>A control with two values: sticks, the d-pad, mouse movement.</summary>
-    Func<Vector2>? Planar(string path)
+    Func<InputView, Vector2>? Planar(string path)
     {
         var (device, control) = Split(path);
-        var i = _input;
         return (device, control) switch
         {
-            ("gamepad", "leftstick") => () => i.BlockKeyboard ? default : i.RawLeftStick,
-            ("gamepad", "rightstick") => () => i.BlockKeyboard ? default : i.RawRightStick,
-            ("gamepad", "dpad") => () => i.BlockKeyboard ? default : new Vector2(
-                (i.PadDownRaw(GamepadButton.DPadRight) ? 1 : 0) - (i.PadDownRaw(GamepadButton.DPadLeft) ? 1 : 0),
-                (i.PadDownRaw(GamepadButton.DPadUp) ? 1 : 0) - (i.PadDownRaw(GamepadButton.DPadDown) ? 1 : 0)),
-            ("mouse", "delta") => () => i.BlockMouse ? default : new Vector2(i.MouseDeltaRaw.X, -i.MouseDeltaRaw.Y),
+            ("gamepad", "leftstick") => v => v.LeftStick,
+            ("gamepad", "rightstick") => v => v.RightStick,
+            ("gamepad", "dpad") => v => new Vector2(
+                (v.Button(GamepadButton.DPadRight) ? 1 : 0) - (v.Button(GamepadButton.DPadLeft) ? 1 : 0),
+                (v.Button(GamepadButton.DPadUp) ? 1 : 0) - (v.Button(GamepadButton.DPadDown) ? 1 : 0)),
+            ("mouse", "delta") => v => new Vector2(v.MouseDelta.X, -v.MouseDelta.Y),
             _ => null,
         };
     }

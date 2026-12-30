@@ -73,6 +73,19 @@ public sealed unsafe class Texture2D : IDisposable
         }
     }
 
+    /// <summary>Replaces all pixels of a texture made with <see cref="FromPixels"/> (tightly packed RGBA8, top row first).</summary>
+    public void Write(ReadOnlySpan<byte> rgba)
+    {
+        if (rgba.Length != Width * Height * 4)
+            throw new ArgumentException($"Expected {Width * Height * 4} bytes of RGBA data, got {rgba.Length}.", nameof(rgba));
+        ObjectDisposedException.ThrowIf(Handle is null, this);
+        var size = new Extent3D((uint)Width, (uint)Height, 1);
+        var dst = new ImageCopyTexture { Texture = Handle, MipLevel = 0, Aspect = TextureAspect.All };
+        var layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)(Width * 4), RowsPerImage = (uint)Height };
+        fixed (byte* p = rgba)
+            _device.Api.QueueWriteTexture(_device.Queue, &dst, p, (nuint)rgba.Length, &layout, &size);
+    }
+
     /// <summary>A texture that can be rendered into and sampled (used by <see cref="RenderTarget"/>).</summary>
     internal static Texture2D CreateRenderable(GraphicsDevice device, int width, int height, TextureFormat format, string name)
     {

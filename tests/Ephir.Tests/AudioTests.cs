@@ -276,6 +276,34 @@ public class AudioTests
     }
 
     [Fact]
+    public void JumpingAroundLongOggIsExactAndSkipsAhead()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "../../../../../samples/Ephir.Sandbox/Assets/Sounds/music_town.ogg");
+        var memory = AudioClip.Load(path);
+        int channels = memory.Channels;
+        using var reader = SoundReader.Open(path);
+        var part = new float[2000 * channels];
+        var rnd = new Random(7);
+        var targets = Enumerable.Range(0, 60).Select(_ => rnd.NextInt64(memory.Frames)).Append(memory.Frames - 100).Append(memory.Frames - 1).Append(0);
+        foreach (long at in targets)
+        {
+            reader.Seek(at);
+            int read = reader.Read(part, 2000);
+            Assert.Equal(Math.Min(2000, memory.Frames - at), read);
+            for (int i = 0; i < read * channels; i++)
+                Assert.True(MathF.Abs(part[i] - memory.Samples![at * channels + i]) < 1e-4f, $"from {at}, sample {i}: {part[i]} vs {memory.Samples[at * channels + i]}");
+        }
+
+        // The index brings the decoder close: at most a couple of seconds are left to skip.
+        using var file = File.OpenRead(path);
+        var pages = OggPages.Read(file)!;
+        long target = memory.Frames * 3 / 4;
+        var start = pages.Before(file, target);
+        Assert.NotNull(start);
+        Assert.InRange(target - start.Value.FirstFrame, 0, memory.SampleRate * 2);
+    }
+
+    [Fact]
     public void StreamingSoundsLikeMemory()
     {
         var rnd = new Random(4);

@@ -223,15 +223,19 @@ public sealed class QuadBatch : IDisposable
         var c = new Vector4(color.R, color.G, color.B, color.A);
         var oc = new Vector4(outlineColor.R, outlineColor.G, outlineColor.B, outlineColor.A);
         var p = new Vector4(1, outline, 0, 0);
-        foreach (var q in layout.Quads)
+        var texture = font.Texture;
+        // The atlas may have grown since the layout was made.
+        var uvScale = new Vector2(1, layout.AtlasHeight > 0 ? layout.AtlasHeight / (float)atlas.Height : 1);
+        foreach (var quad in layout.Quads)
         {
+            var q = quad with { UvMin = quad.UvMin * uvScale, UvMax = quad.UvMax * uvScale };
             var tl = origin + right * q.Min.X + down * q.Min.Y;
             var tr = origin + right * q.Max.X + down * q.Min.Y;
             var br = origin + right * q.Max.X + down * q.Max.Y;
             var bl = origin + right * q.Min.X + down * q.Max.Y;
             _items.Add(new Item
             {
-                Texture = font.Texture,
+                Texture = texture,
                 V0 = new QuadVertex { Position = tl, UV = q.UvMin, Color = c, OutlineColor = oc, Params = p },
                 V1 = new QuadVertex { Position = tr, UV = new Vector2(q.UvMax.X, q.UvMin.Y), Color = c, OutlineColor = oc, Params = p },
                 V2 = new QuadVertex { Position = br, UV = q.UvMax, Color = c, OutlineColor = oc, Params = p },

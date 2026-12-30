@@ -90,6 +90,7 @@ public abstract class SceneGame : EphirGame
         Scenes.Saves = Saves;
         Saving.SaveGame.Current = Saves;
         OnInit();
+        Physics.PhysicsSettings.Load();
         LoadStartScene();
         if (Overlay is null) Scene.IsPlaying = true; // the editor decides when to play
     }

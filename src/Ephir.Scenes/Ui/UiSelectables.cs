@@ -225,7 +225,7 @@ public sealed class UiInputField : UiSelectable
         ctx.PushClip(inner.Inset(new Vector4(-2, 0, -2, 0)));
         ctx.Text(font, _layout, new Vector2(x, y), FontSize, empty ? PlaceholderColor : TextColor);
         if (IsFocused && ctx.Time % 1.0 < 0.55)
-            ctx.Rect(new UiRect(x + textWidth + 1, r.Y + r.Height * 0.2f, 2, r.Height * 0.6f), TextColor);
+            ctx.Rect(new UiRect(x + (empty ? 0 : _layout.EndX / ctx.Scale) + 1, r.Y + r.Height * 0.2f, 2, r.Height * 0.6f), TextColor);
         ctx.PopClip();
     }
 }

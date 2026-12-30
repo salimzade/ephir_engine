@@ -85,6 +85,9 @@ sealed class AssetBrowser : IDisposable
     /// <summary>When set, prefab assets get an "Add to scene" action that calls it with the full path.</summary>
     public Action<string>? PlacePrefabHandler { get; set; }
 
+    /// <summary>Makes a variant of a prefab file.</summary>
+    public Action<string>? PrefabVariantHandler { get; set; }
+
     public string Root => _root;
     public string CurrentFolder => _current;
     public string? Selected => _selected;
@@ -407,7 +410,8 @@ sealed class AssetBrowser : IDisposable
         if (_settings.AssetView == 1) DrawGrid();
         else DrawList();
         // Pad the bottom so there is always empty space to right-click.
-        ImGui.Dummy(new Vector2(1, MathF.Max(Theme.S(30), ImGui.GetContentRegionAvail().Y)));
+        ImGui.Dummy(new Vector2(MathF.Max(1, ImGui.GetContentRegionAvail().X), MathF.Max(Theme.S(30), ImGui.GetContentRegionAvail().Y)));
+        AcceptEntityDrop(_current);
         if (ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered())
         {
             if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _selected = null;
@@ -605,8 +609,33 @@ sealed class AssetBrowser : IDisposable
         Icons.Draw(dl, IconOf(kind), (min + max) / 2, iconSize, Theme.U32(tint));
     }
 
+    /// <summary>ImGui payload type of an asset dragged out of this panel; <see cref="Dragged"/> says which.</summary>
+    public const string AssetPayload = "EPHIR_ASSET";
+
+    /// <summary>The asset being dragged (full path).</summary>
+    public string? Dragged { get; private set; }
+
+    /// <summary>Called inside a drop target over a folder, to accept an entity dragged from the hierarchy.</summary>
+    public Action<string>? EntityDropHandler { get; set; }
+
+    void AcceptEntityDrop(string folder)
+    {
+        if (EntityDropHandler is null || !ImGui.BeginDragDropTarget()) return;
+        EntityDropHandler(folder);
+        ImGui.EndDragDropTarget();
+    }
+
     void HandleItemInput(string path, AssetKind kind, bool clicked)
     {
+        if (kind != AssetKind.Folder && ImGui.BeginDragDropSource())
+        {
+            Dragged = path;
+            ImGui.SetDragDropPayload(AssetPayload, IntPtr.Zero, 0);
+            W.Text(Path.GetFileName(path), Theme.Text, Theme.Regular);
+            if (kind == AssetKind.Prefab) W.Text("Drop in the scene view or the hierarchy to place a copy", Theme.TextMuted, Theme.Small);
+            ImGui.EndDragDropSource();
+        }
+        AcceptEntityDrop(kind == AssetKind.Folder ? path : _current);
         if (clicked) _selected = path;
         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
@@ -928,6 +957,7 @@ sealed class AssetBrowser : IDisposable
             {
                 if (MenuRow(Icon.Plus, "Add to scene")) place(target);
                 if (MenuRow(Icon.Pencil, "Edit prefab")) OpenHandler?.Invoke(target);
+                if (MenuRow(Icon.Prefab, "Create variant")) PrefabVariantHandler?.Invoke(target);
             }
             if (ImGui.BeginMenu(kind == AssetKind.Folder ? "New in this folder" : "New"))
             {

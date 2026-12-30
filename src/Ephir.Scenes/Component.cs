@@ -67,6 +67,17 @@ public abstract class Component
 
     protected internal virtual void OnTriggerExit(Collider other) { }
 
+    /// <summary>This entity's 2D collider started touching another one.</summary>
+    protected internal virtual void OnCollisionEnter2D(Collision2D collision) { }
+
+    /// <summary>This entity's 2D collider stopped touching another one.</summary>
+    protected internal virtual void OnCollisionExit2D(Collision2D collision) { }
+
+    /// <summary>Something entered a 2D trigger: this entity's, or the trigger we entered is <paramref name="other"/>.</summary>
+    protected internal virtual void OnTriggerEnter2D(Collider2D other) { }
+
+    protected internal virtual void OnTriggerExit2D(Collider2D other) { }
+
     // ---------------------------------------------------------------- helpers for scripts
 
     public T? GetComponent<T>() where T : class => Entity.GetComponent<T>();
@@ -79,8 +90,14 @@ public abstract class Component
     /// <summary>The scene's physics: <c>Physics.Raycast(...)</c>, <c>Physics.OverlapSphere(...)</c>, <c>Physics.Gravity</c>.</summary>
     protected PhysicsWorld Physics => Scene.Physics;
 
+    /// <summary>The scene's 2D physics, in the XY plane: <c>Physics2D.Raycast(...)</c>, <c>Physics2D.Gravity</c>.</summary>
+    protected PhysicsWorld2D Physics2D => Scene.Physics2D;
+
     /// <summary>The rigidbody on this entity, or null.</summary>
     protected Rigidbody? Rigidbody => Entity.GetComponent<Rigidbody>();
+
+    /// <summary>The 2D rigidbody on this entity, or null.</summary>
+    protected Rigidbody2D? Rigidbody2D => Entity.GetComponent<Rigidbody2D>();
 
     /// <summary>The camera the game is seen through (the scene's main camera).</summary>
     protected Camera? MainCamera => Scene.MainCamera?.Camera;

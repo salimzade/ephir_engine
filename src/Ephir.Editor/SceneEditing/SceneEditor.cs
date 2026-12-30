@@ -523,6 +523,7 @@ sealed partial class SceneEditor : IDisposable
         // Also while the game plays, so collider settings can be tuned against the moving game.
         if (!GameGetsInput || _settings.ShowColliders) DrawColliders(ctx, e);
         if (GameGetsInput) return;
+        DrawJoints(ctx, e);
         if (ctx.IsEditorView && e.GetComponent<SceneCamera>() is { Enabled: true } camera) DrawCameraView(ctx, camera.Camera);
 
         var accent = Linear(Theme.Accent, 1f);
@@ -544,6 +545,33 @@ sealed partial class SceneEditor : IDisposable
     static readonly Color ColliderColor = new(0.45f, 1f, 0.55f, 0.45f);
     static readonly Color TriggerColor = new(1f, 0.75f, 0.3f, 0.45f);
 
+    /// <summary>Lines from each jointed body to its joint, and from there to the other body.</summary>
+    void DrawJoints(RenderContext ctx, Entity entity)
+    {
+        foreach (var joint in entity.SelfAndDescendants().SelectMany(e => e.GetComponents<Ephir.Physics.Joint>()))
+        {
+            if (!joint.IsActive) continue;
+            var anchor = joint.WorldAnchor;
+            ctx.DrawOverlayLine(joint.Transform.Position, anchor, JointColor);
+            if (joint is Ephir.Physics.DistanceJoint d)
+                ctx.DrawOverlayLine(anchor, joint.ConnectedTo is { IsDestroyed: false } o ? Vector3.Transform(d.ConnectedAnchor, o.Transform.WorldMatrix) : d.ConnectedAnchor, JointColor);
+            else if (joint.ConnectedTo is { IsDestroyed: false } other) ctx.DrawOverlayLine(anchor, other.Transform.Position, JointColor);
+            Vector3? axis = joint switch
+            {
+                Ephir.Physics.HingeJoint h => h.Axis,
+                Ephir.Physics.SliderJoint s => s.Axis,
+                _ => null,
+            };
+            if (axis is { } a && a.LengthSquared() > 1e-8f)
+            {
+                var along = Vector3.Transform(Vector3.Normalize(a), joint.Transform.Rotation) * 0.5f;
+                ctx.DrawOverlayLine(anchor - along, anchor + along, JointColor with { R = 1f });
+            }
+        }
+    }
+
+    static readonly Color JointColor = new(0.4f, 0.8f, 1f, 1f);
+
     /// <summary>Wireframes of every collider (faint, hidden behind geometry), or of one entity's (bright, on top).</summary>
     void DrawColliders(RenderContext ctx, Entity? only = null)
     {
@@ -561,6 +589,13 @@ sealed partial class SceneEditor : IDisposable
                     var bright = color with { A = 1f };
                     c.DrawOutline((a, b) => ctx.DrawOverlayLine(a, b, bright));
                 }
+            }
+            foreach (var c in e.GetComponents<Ephir.Physics.Collider2D>())
+            {
+                if (!c.Enabled) continue;
+                var color = c.IsTrigger ? TriggerColor : ColliderColor;
+                if (only is null) c.DrawOutline((a, b) => ctx.DrawLine(a, b, color));
+                else c.DrawOutline((a, b) => ctx.DrawOverlayLine(a, b, color with { A = 1f }));
             }
         }
     }

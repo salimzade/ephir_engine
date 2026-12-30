@@ -1,3 +1,4 @@
+using System.Numerics;
 using Ephir.Graphics;
 
 namespace Ephir.Scenes.Rendering;
@@ -36,6 +37,27 @@ public sealed class TextureCache : IDisposable
             Load(key, entry);
         }
         return entry.Texture;
+    }
+
+    readonly Dictionary<string, Texture2D> _shapes = [];
+
+    /// <summary>
+    /// A white shape with smooth edges, made once from a signed distance (negative inside) over -1..1, y down.
+    /// </summary>
+    internal Texture2D Shape(string name, Func<Vector2, float> distance)
+    {
+        if (_shapes.TryGetValue(name, out var texture)) return texture;
+        const int size = 128;
+        var rgba = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = distance(new Vector2((x + 0.5f) / size * 2 - 1, (y + 0.5f) / size * 2 - 1)) * size / 2;
+                int i = (y * size + x) * 4;
+                rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+                rgba[i + 3] = (byte)(Math.Clamp(0.5f - d / 2f, 0f, 1f) * 255);
+            }
+        return _shapes[name] = Texture2D.FromPixels(_device, size, size, rgba, TextureFilter.Linear, name: $"shape {name}");
     }
 
     void Load(string key, Entry entry)
@@ -84,6 +106,8 @@ public sealed class TextureCache : IDisposable
     {
         foreach (var e in _entries.Values) e.Texture?.Dispose();
         _entries.Clear();
+        foreach (var t in _shapes.Values) t.Dispose();
+        _shapes.Clear();
         White.Dispose();
     }
 }

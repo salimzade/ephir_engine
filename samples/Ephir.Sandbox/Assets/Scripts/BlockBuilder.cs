@@ -85,6 +85,7 @@ public sealed class BlockBuilder : Component, IRenderer, ISaveable
         {
             _navDirtyFrames = 2;
             Spawn(DemolishEffect, tile, stack.Height - 0.5f);
+            if (Input.UsingGamepad) Input.LastGamepad?.Vibrate(0.6f, 0.2f, 0.18f); // a heavy thud in the hand
             PlaySound("Sounds/demolish.wav", 0.8f, position: new Vector3(tile.X + 0.5f, stack.Height - 0.5f, tile.Z + 0.5f));
             ShakeCamera(stack.Height > 1 ? 0.25f : 0.35f);
             if (stack.Height > 1)
