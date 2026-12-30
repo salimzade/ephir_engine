@@ -38,9 +38,9 @@ internal abstract class SoundReader : IDisposable
 }
 
 /// <summary>
-/// Decodes Ogg Vorbis with NVorbis. Its own seeking misses the frame, or throws, on ordinary files (0.10.5), so this
-/// only decodes forward: seeking ahead skips frames, seeking back starts over. Playing and looping cost nothing extra;
-/// jumping far into long music takes a moment.
+/// Decodes Ogg Vorbis with NVorbis. Its own seeking misses the frame, or throws, on ordinary files (0.10.5), so for a
+/// jump this finds the page before the target (<see cref="OggPages"/>), starts a decoder there and skips the few frames
+/// that are left.
 /// </summary>
 internal sealed class OggReader : SoundReader
 {
@@ -49,6 +49,8 @@ internal sealed class OggReader : SoundReader
     long _frame;   // where the next Read starts
     long _decoded; // where the decoder is
     float[] _skipped = [];
+    OggPages? _pages;
+    bool _indexed;
     bool _failed;
 
     public OggReader(Stream stream)
@@ -76,13 +78,7 @@ internal sealed class OggReader : SoundReader
         if (frames <= 0 || _failed) return 0;
         try
         {
-            if (_frame < _decoded)
-            {
-                _vorbis.Dispose();
-                _stream.Position = 0;
-                _vorbis = new VorbisReader(_stream, closeOnDispose: false);
-                _decoded = 0;
-            }
+            if (_frame < _decoded || _frame - _decoded > SampleRate) Jump();
             while (_decoded < _frame)
             {
                 if (_skipped.Length == 0) _skipped = new float[4096 * Channels];
@@ -99,6 +95,23 @@ internal sealed class OggReader : SoundReader
             Log.Error($"OGG decoding failed: {e.Message}");
             return 0;
         }
+    }
+
+    /// <summary>Restarts the decoder at a page shortly before the frame to read (or keeps it, if it is closer already).</summary>
+    void Jump()
+    {
+        (long Offset, long FirstFrame)? start = null;
+        if (_frame > SampleRate / 2) // near the beginning there is nothing to gain
+        {
+            if (!_indexed) _pages = OggPages.Read(_stream);
+            _indexed = true;
+            start = _pages?.Before(_stream, _frame);
+        }
+        if (_frame >= _decoded && (start is null || start.Value.FirstFrame <= _decoded)) return;
+        _vorbis.Dispose();
+        _stream.Position = 0;
+        _vorbis = new VorbisReader(start is { } s ? new OggPages.Splice(_stream, _pages!.HeaderLength, s.Offset) : _stream, closeOnDispose: false);
+        _decoded = start?.FirstFrame ?? 0;
     }
 
     int Decode(Span<float> dest, int frames)

@@ -101,7 +101,10 @@ public static partial class SceneSerializer
     /// Skip root entities with a <see cref="Persistent"/> key the scene already has (and their children); references to
     /// them point at the surviving entity instead. Used when another scene loads.
     /// </param>
-    public static List<Entity> DeserializeEntities(Scene scene, JsonArray data, Entity? parent, bool newIds, bool skipPersistent = false)
+    /// <param name="awake">Call <see cref="Component.Awake"/>; off for scratch scenes that only hold data.</param>
+    /// <param name="sync">Bring prefab instances up to date with their prefab files.</param>
+    public static List<Entity> DeserializeEntities(Scene scene, JsonArray data, Entity? parent, bool newIds, bool skipPersistent = false,
+        bool awake = true, bool sync = true)
     {
         var idMap = new Dictionary<Guid, Guid>();
         var created = new List<Entity>();
@@ -163,14 +166,15 @@ public static partial class SceneSerializer
         }
 
         // Prefab instances catch up with their prefab (it may have changed since the scene was saved).
-        foreach (var root in created.Where(e => e.PrefabPath is not null).ToList())
+        foreach (var root in created.Where(e => sync && e.PrefabPath is not null).ToList())
         {
+            if (root.IsDestroyed) continue; // its parent's prefab no longer has a place for it
             if (Prefabs.Get(root.PrefabPath!) is not { } prefab) continue;
             created.AddRange(Prefabs.Sync(root, root.LoadedOverrides ?? [], prefab, wake: false));
             root.LoadedOverrides = null;
         }
 
-        scene.AwakeAll(created);
+        if (awake) scene.AwakeAll(created);
         return tops;
     }
 

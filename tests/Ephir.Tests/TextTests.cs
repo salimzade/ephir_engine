@@ -94,6 +94,83 @@ public class TextTests
         Assert.Equal(space.Advance * 20, spaced.Quads[1].Min.X - tight.Quads[1].Min.X, 2);
     }
 
+    static FontAtlas Arabic() => FontAtlas.Build(
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../Data/NotoSansArabic-Regular.ttf")), "?".Select(c => (int)c), pixelSize: 24);
+
+    [Fact]
+    public void Kerning_pulls_letter_pairs_together()
+    {
+        var atlas = Atlas.Value;
+        Assert.True(atlas.MeasureLine("AV", 100) < atlas.MeasureLine("A", 100) + atlas.MeasureLine("V", 100) - 1);
+        Assert.Equal(atlas.MeasureLine("HH", 100), atlas.MeasureLine("H", 100) * 2, 2);
+    }
+
+    [Fact]
+    public void Arabic_letters_join_and_change_shape()
+    {
+        var atlas = Arabic();
+        // Joined forms of beh are narrower than three separate ones.
+        Assert.True(atlas.MeasureLine("ببب", 100) < atlas.MeasureLine("ب", 100) * 3 - 5);
+        Assert.True(atlas.MeasureLine("لا", 100) < atlas.MeasureLine("ل", 100) + atlas.MeasureLine("ا", 100) - 5);
+        // Heh looks different at the start, in the middle and at the end of a word.
+        Assert.Equal(3, atlas.Layout("ههه", 100).Quads.Select(q => q.UvMin).Distinct().Count());
+    }
+
+    [Fact]
+    public void Fonts_survive_garbage_collection()
+    {
+        // HarfBuzz is native code: it must not depend on managed memory that moves or goes away.
+        var fonts = Enumerable.Range(0, 4).Select(_ => FontAtlas.Build(FontAtlas.DefaultFontData.ToArray(), "?"u8.ToArray().Select(b => (int)b), pixelSize: 16)).ToArray();
+        float width = Atlas.Value.MeasureLine("AVATAR", 100);
+        for (int round = 0; round < 5; round++)
+        {
+            var noise = Enumerable.Range(0, 200).Select(i => new byte[10_000 + i]).ToArray();
+            foreach (var n in noise) n.AsSpan().Fill(0xAB);
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            foreach (var f in fonts) Assert.Equal(width, f.MeasureLine("AVATAR" + new string(' ', round), 100) - f.MeasureLine(new string(' ', round), 100), 1);
+        }
+    }
+
+    [Fact]
+    public void Right_to_left_text_ends_on_the_left()
+    {
+        var atlas = Arabic();
+        var layout = atlas.Layout("سلام", 40);
+        Assert.Equal(0, layout.EndX, 3);
+        Assert.True(layout.Size.X > 0);
+    }
+
+    [Theory]
+    [InlineData("abc", "abc")]
+    [InlineData("abc אבג def", "abc |<אבג| def")]
+    [InlineData("אבג 123 דה", "<\u0020דה|123|<אבג\u0020")]
+    [InlineData("אבג abc", "abc|<אבג\u0020")]
+    [InlineData("x 12 y", "x 12 y")]
+    [InlineData("אב 3.5%", "3.5%|<אב\u0020")]
+    public void Mixed_directions_are_put_in_visual_order(string text, string expected)
+    {
+        var (runs, _) = BidiRuns.Split(text, _ => 0);
+        Assert.Equal(expected, string.Join("|", runs.Select(r => (r.RightToLeft ? "<" : "") + text.Substring(r.Start, r.Length))));
+    }
+
+    [Fact]
+    public void Characters_outside_the_first_set_are_added_when_used()
+    {
+        var atlas = FontAtlas.Build(FontAtlas.DefaultFontData, "?A".Select(c => (int)c), pixelSize: 32);
+        int version = atlas.Version, height = atlas.Height;
+        var before = atlas.Layout("A", 32);
+        var all = atlas.Layout(string.Concat(Enumerable.Range(0x410, 64).Select(c => (char)c)) + "ΩΨΣЉЊabcdefghijklmnopqrstuvwxyz", 32);
+        Assert.True(atlas.Version > version);
+        Assert.True(atlas.Height > height, "the atlas grows");
+        Assert.All(all.Quads, q => Assert.InRange(q.UvMax.Y, 0, 1));
+
+        // The old layout points at the same texels once its height is taken into account.
+        var after = atlas.Layout("A", 32);
+        Assert.Equal(after.Quads[0].UvMin.Y * after.AtlasHeight, before.Quads[0].UvMin.Y * before.AtlasHeight, 2);
+        Assert.Equal(after.Quads[0].Max, before.Quads[0].Max);
+    }
+
     [Fact]
     public void Typed_text_lasts_one_frame()
     {

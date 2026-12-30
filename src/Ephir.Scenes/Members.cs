@@ -19,6 +19,7 @@ public sealed class ComponentMember
         Tooltip = member.GetCustomAttribute<TooltipAttribute>()?.Text;
         Range = member.GetCustomAttribute<RangeAttribute>();
         Asset = member.GetCustomAttribute<AssetAttribute>();
+        IsLayer = type == typeof(int) && member.GetCustomAttribute<LayerAttribute>() is not null;
         Hidden = member.GetCustomAttribute<HideInInspectorAttribute>() is not null;
     }
 
@@ -29,6 +30,8 @@ public sealed class ComponentMember
     public RangeAttribute? Range { get; }
     public AssetAttribute? Asset { get; }
     public bool Hidden { get; }
+    /// <summary>A collision layer index, picked by name.</summary>
+    public bool IsLayer { get; }
 
     public object? GetValue(object target) => _member switch
     {

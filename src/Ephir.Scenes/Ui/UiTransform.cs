@@ -73,6 +73,56 @@ public sealed class UiTransform : Component
     /// <summary>Where the element was placed in the last layout, in canvas units.</summary>
     public UiRect Rect { get; internal set; }
 
+    /// <summary>The rectangle it was placed in: its parent's, or the canvas.</summary>
+    public UiRect ParentRect { get; internal set; }
+
+    /// <summary>A parent <see cref="UiLayout"/> decides where it goes; only its size and offset count.</summary>
+    public bool InLayout { get; internal set; }
+
+    /// <summary>
+    /// Changes offset, size and margins so the element covers <paramref name="rect"/> (canvas units), keeping its anchor.
+    /// Uses the parent's place from the last layout. With another <paramref name="anchor"/> the element stays where it is
+    /// but follows other edges of its parent from now on.
+    /// </summary>
+    public void SetRect(UiRect rect, UiAnchor? anchor = null)
+    {
+        if (anchor is { } a) Anchor = a;
+        var parent = ParentRect;
+        rect = rect with { Width = MathF.Max(0, rect.Width), Height = MathF.Max(0, rect.Height) };
+        if (InLayout)
+        {
+            Offset += rect.Min - Rect.Min;
+            Size = rect.Size;
+            Rect = rect;
+            return;
+        }
+        var (hx, sx) = Horizontal(Anchor);
+        var (vy, sy) = Vertical(Anchor);
+        if (sx)
+        {
+            Offset.X = 0;
+            Margin.X = rect.X - parent.X;
+            Margin.Z = parent.Right - rect.Right;
+        }
+        else
+        {
+            Size.X = rect.Width;
+            Offset.X = rect.X - parent.X - hx * (parent.Width - rect.Width);
+        }
+        if (sy)
+        {
+            Offset.Y = 0;
+            Margin.Y = rect.Y - parent.Y;
+            Margin.W = parent.Bottom - rect.Bottom;
+        }
+        else
+        {
+            Size.Y = rect.Height;
+            Offset.Y = rect.Y - parent.Y - vy * (parent.Height - rect.Height);
+        }
+        Rect = rect;
+    }
+
     /// <summary>Set by a parent <see cref="UiLayout"/> that placed this element itself this frame.</summary>
     internal bool PlacedByLayout;
 

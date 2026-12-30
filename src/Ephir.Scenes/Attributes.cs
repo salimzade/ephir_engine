@@ -47,3 +47,7 @@ public sealed class ComponentMenuAttribute(string path) : Attribute
 {
     public string Path { get; } = path;
 }
+
+/// <summary>Marks an int as a collision layer: the inspector shows the project's layer names.</summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class LayerAttribute : Attribute;

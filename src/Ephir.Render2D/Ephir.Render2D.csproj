@@ -1,7 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Ephir.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ephir.Graphics\Ephir.Graphics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Text shaping (MIT). The main package brings the Windows and macOS libraries. -->
+    <PackageReference Include="HarfBuzzSharp" Version="15.0.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0" />
   </ItemGroup>
 
   <ItemGroup>

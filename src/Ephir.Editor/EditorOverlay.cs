@@ -30,6 +30,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
     StatsPanel _stats = null!;
     SettingsDialog _settingsDialog = null!;
     InputPanel _inputPage = null!;
+    PhysicsPanel _physicsPage = null!;
     AnimationPanel _animation = null!;
     SceneEditor? _scene;
     Action<string[]> _onDrop = null!;
@@ -50,6 +51,12 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         _input = new ImGuiInput(game.Input.Raw);
         _toasts = new Toasts { Muted = _settings.Toasts == 2 };
         _inputPage = new InputPanel(game.Input, _toasts);
+        _physicsPage = new PhysicsPanel(_toasts, settings =>
+        {
+            if (_scene is not { } s) return;
+            settings.ApplyTo(s.Scene.Physics);
+            settings.ApplyTo(s.Scene.Physics2D);
+        });
         _assets = new AssetBrowser(game.Graphics, _renderer, _settings, _toasts, Assets.Root) { Audio = game.Audio };
         _console = new ConsolePanel();
         _stats = new StatsPanel();
@@ -77,9 +84,19 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             _paused = false; // scene games start in edit mode; Play decides
             _scene.SelectionChanged += _assets.ClearSelection; // the inspector shows what was picked last
             RegisterCreateItems(_scene);
+            _assets.EntityDropHandler = folder =>
+            {
+                if (_scene.AcceptEntity() is { } dropped) _scene.CreatePrefab(dropped, Path.GetRelativePath(Assets.Root, folder).Replace('\\', '/'));
+            };
+            _scene.DraggedAsset = () => _assets.Dragged is { } path ? Path.GetRelativePath(Assets.Root, path).Replace('\\', '/') : null;
             _assets.PlacePrefabHandler = path =>
             {
                 _scene.PlacePrefab(Path.GetRelativePath(Assets.Root, path).Replace('\\', '/'));
+                _focus = null;
+            };
+            _assets.PrefabVariantHandler = path =>
+            {
+                _scene.CreateVariant(Path.GetRelativePath(Assets.Root, path).Replace('\\', '/'));
                 _focus = null;
             };
             _assets.OpenHandler = path =>
@@ -391,6 +408,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             if (ImGui.IsKeyPressed(ImGuiKey.W, false)) se.SetTool(0);
             if (ImGui.IsKeyPressed(ImGuiKey.E, false)) se.SetTool(1);
             if (ImGui.IsKeyPressed(ImGuiKey.R, false)) se.SetTool(2);
+            if (ImGui.IsKeyPressed(ImGuiKey.C, false)) se.SetTool(3);
             if (ImGui.IsKeyPressed(ImGuiKey.X, false)) { _settings.GizmoLocal = !_settings.GizmoLocal; _settings.Save(); }
         }
         if (se.Selected is not { } e) return;
@@ -533,6 +551,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         if (ImGui.IsItemActivated() && (_scene is null || _scene.GameGetsInput)) _gameHasInput = true;
         _viewportPos = pos;
         _viewportSize = avail;
+        _scene?.HandleViewportDrop(pos, avail);
         _scene?.HandleViewportInput(pos, avail, _viewportHovered);
         ImGui.SetCursorScreenPos(pos);
         ImGui.Dummy(avail); // ImGui wants an item after the cursor was moved
@@ -552,7 +571,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         string hint;
         if (_scene is { } se && !se.GameGetsInput)
             hint = se.SceneView
-                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · right-drag pan · wheel zoom"
+                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · C colliders · right-drag pan · wheel zoom"
                 : $"{res}  ·  Game view  ·  {(se.IsPlaying ? "switch to Game to play" : "press Play to run")}";
         else hint = gameInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
         if (ImGui.CalcTextSize(hint).X > avail.X - Theme.S(48)) hint = res;

@@ -34,6 +34,7 @@ public sealed class Scene
     public int Version { get; private set; }
 
     PhysicsWorld? _physics;
+    PhysicsWorld2D? _physics2D;
     Ephir.Audio.AudioEngine? _audio;
 
     /// <summary>The sound engine: the game's, or one set directly (tests, tools). Null without either.</summary>
@@ -45,6 +46,9 @@ public sealed class Scene
 
     /// <summary>The scene's 3D physics: raycasts, overlap queries, gravity, layers. Created the first time it's needed.</summary>
     public PhysicsWorld Physics => _physics ??= new PhysicsWorld(this);
+
+    /// <summary>The scene's 2D physics, in the XY plane. Created the first time it's needed.</summary>
+    public PhysicsWorld2D Physics2D => _physics2D ??= new PhysicsWorld2D(this);
 
     /// <summary>The scene's running tweens (see <see cref="Animation.Tween"/>), advanced in play mode after Update.</summary>
     public Animation.TweenRunner Tweens { get; } = new();
@@ -160,6 +164,7 @@ public sealed class Scene
     {
         if (!IsPlaying) return;
         _physics?.Interpolate(Game?.FixedAlpha ?? 1f);
+        _physics2D?.Interpolate(Game?.FixedAlpha ?? 1f);
         CollectActive();
         _updating = true;
         foreach (var c in _updateList)
@@ -198,6 +203,7 @@ public sealed class Scene
             if (c.Started && !c.Entity.IsDestroyed) SafeCall(c, () => c.FixedUpdate(dt), "FixedUpdate");
         // Physics steps after the scripts' FixedUpdate; collision callbacks run inside the step.
         Physics.Step(dt);
+        Physics2D.Step(dt);
         _updating = false;
         FlushDestroyed();
     }
@@ -228,6 +234,8 @@ public sealed class Scene
         Tweens.Clear();
         _physics?.Dispose();
         _physics = null;
+        _physics2D?.Dispose();
+        _physics2D = null;
     }
 
     /// <summary>Runs a component callback, logging (once per message) instead of crashing when it throws.</summary>

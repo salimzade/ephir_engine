@@ -15,7 +15,7 @@ sealed partial class SceneEditor
 {
     enum Handle { None, X, Y, Z, PlaneXY, PlaneXZ, PlaneYZ, Center }
 
-    enum GizmoTool { Move, Rotate, Scale }
+    enum GizmoTool { Move, Rotate, Scale, Collider }
 
     static readonly Vector4 AxisX = new(0.93f, 0.33f, 0.36f, 1f);
     static readonly Vector4 AxisY = new(0.47f, 0.80f, 0.33f, 1f);
@@ -30,9 +30,9 @@ sealed partial class SceneEditor
     Vector2 _gStartMouse;
     bool _gEulerYaw, _gEulerRoll;
 
-    GizmoTool Tool => (GizmoTool)Math.Clamp(_settings.GizmoTool, 0, 2);
+    GizmoTool Tool => (GizmoTool)Math.Clamp(_settings.GizmoTool, 0, 3);
 
-    public bool GizmoDragging => _activeHandle != Handle.None;
+    public bool GizmoDragging => _activeHandle != Handle.None || _shapeDrag is not null || _uiDrag != UiGrip.None;
 
     public void SetTool(int tool)
     {
@@ -217,6 +217,13 @@ sealed partial class SceneEditor
     bool UpdateGizmo(Camera cam, Vector2 origin, Vector2 size, bool hovered, Ray ray)
     {
         var io = ImGui.GetIO();
+        if (UpdateUiEditing(origin, size, hovered)) return true;
+        if (EditsUi) return false; // UI elements have their own handles, not the 3D ones
+        if (Tool == GizmoTool.Collider)
+        {
+            _hotHandle = _activeHandle = Handle.None;
+            return UpdateColliderHandles(cam, origin, size, hovered, ray);
+        }
         if (BuildGizmo(cam, origin, size) is not { } g || Selected is not { } e)
         {
             _hotHandle = _activeHandle = Handle.None;
@@ -420,6 +427,7 @@ sealed partial class SceneEditor
         return Tool switch
         {
             GizmoTool.Move => $"Position  {t.Position.X:0.##}, {t.Position.Y:0.##}, {t.Position.Z:0.##}{snap}",
+            GizmoTool.Collider => $"Position  {t.Position.X:0.##}, {t.Position.Y:0.##}, {t.Position.Z:0.##}{snap}",
             GizmoTool.Rotate => $"Rotation  {t.LocalEulerAngles.X:0.#}°, {t.LocalEulerAngles.Y:0.#}°, {t.LocalEulerAngles.Z:0.#}°{snap}",
             _ => $"Scale  {t.LocalScale.X:0.##}, {t.LocalScale.Y:0.##}, {t.LocalScale.Z:0.##}{snap}",
         };
@@ -427,21 +435,18 @@ sealed partial class SceneEditor
 
     // ---------------------------------------------------------------- drawing
 
-    /// <summary>Outlines the selected UI element, which may have nothing visible of its own.</summary>
-    void DrawUiFrame(Vector2 origin, Vector2 size)
-    {
-        if (_shownCanvas is not { } canvas || canvas.Bounds.Width <= 0 || canvas.Bounds.Height <= 0) return;
-        if (Selected is not { ActiveInHierarchy: true } e || e.GetComponent<UiTransform>() is not { } ui) return;
-        var scale = size / canvas.Bounds.Size;
-        ImGui.GetWindowDrawList().AddRect(origin + ui.Rect.Min * scale, origin + ui.Rect.Max * scale, Theme.U32(Theme.Accent), 0, ImDrawFlags.None, Theme.S(1.5f));
-    }
-
     /// <summary>Draws the handles over the viewport image. Call after the image so they sit on top.</summary>
     public void DrawGizmo(Vector2 origin, Vector2 size)
     {
         if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
         using var pose = PoseTimeline();
-        DrawUiFrame(origin, size);
+        DrawUiHandles(origin, size);
+        if (EditsUi) return;
+        if (Tool == GizmoTool.Collider)
+        {
+            DrawColliderHandles(cam, origin, size);
+            return;
+        }
         if (BuildGizmo(cam, origin, size) is not { } g) return;
         var dl = ImGui.GetWindowDrawList();
         dl.PushClipRect(origin, origin + size, true);
@@ -552,6 +557,7 @@ sealed partial class SceneEditor
         var tools = new (Icon Icon, string Tip)[]
         {
             (Icon.Move, "Move (W)"), (Icon.Rotate, "Rotate (E)"), (Icon.Scale, "Scale (R)"),
+            (Icon.Sliders, "Resize colliders (C)"),
         };
         for (int i = 0; i < tools.Length; i++)
         {

@@ -41,6 +41,11 @@ public sealed class GameMenu : Component
     /// <summary>Actions on the controls screen; each has an "&lt;action&gt; Key" and an "&lt;action&gt; Pad" button.</summary>
     static readonly string[] Rebindable = ["Jump", "Build", "Demolish", "TurnLeft", "TurnRight", "CameraStyle"];
 
+    /// <summary>The buttons for the keys of Move, in the order of its binding (up, down, left, right).</summary>
+    static readonly string[] MoveParts = ["Move Up", "Move Down", "Move Left", "Move Right"];
+
+    int _listeningPart = -1; // which key of Move
+    bool _hintForGamepad;
     string? _listening; // the action waiting for a new control
     bool _listeningForPad, _listenNextFrame, _wakeCanvas;
     static bool _skipTitle; // a new game reloads the town: go straight into it
@@ -71,6 +76,11 @@ public sealed class GameMenu : Component
         {
             OnClick(action + " Key", () => Listen(action, pad: false));
             OnClick(action + " Pad", () => Listen(action, pad: true));
+        }
+        for (int i = 0; i < MoveParts.Length; i++)
+        {
+            int part = i;
+            OnClick(MoveParts[i], () => Listen("Move", pad: false, part));
         }
 
         ApplySettings();
@@ -123,6 +133,8 @@ public sealed class GameMenu : Component
                 case Screen.Controls: Show(Screen.Options); break;
             }
         }
+
+        if (_hintForGamepad != Input.UsingGamepad) RefreshHudHint(); // the player switched devices
 
         if (Notice is not null && Notice.Active)
         {
@@ -235,9 +247,10 @@ public sealed class GameMenu : Component
     // ---------------------------------------------------------------- controls
 
     /// <summary>Waits for the player to press the new control for an action.</summary>
-    void Listen(string action, bool pad)
+    void Listen(string action, bool pad, int part = -1)
     {
         _listening = action;
+        _listeningPart = part;
         _listeningForPad = pad;
         _listenNextFrame = true; // the press that chose the button isn't the answer
         if (_canvas is not null) _canvas.Interactive = false; // arrows and Enter are answers now, not menu keys
@@ -265,7 +278,9 @@ public sealed class GameMenu : Component
             StopListening($"{NameOf(control)} is already used by {other.Name}");
             return;
         }
-        Input.Actions.ReplaceControl(action, control); // saved in the player's settings
+        // Both are saved in the player's settings.
+        if (_listeningPart >= 0) Input.Actions.ReplacePart(action, _listeningPart, control);
+        else Input.Actions.ReplaceControl(action, control);
         StopListening("");
     }
 
@@ -286,26 +301,39 @@ public sealed class GameMenu : Component
             {
                 var control = Input.Action(action).ActiveBindings.FirstOrDefault(b => InputActionSet.IsGamepad(b) == pad);
                 bool waiting = _listening == action && _listeningForPad == pad;
-                if (Named(Controls, action + (pad ? " Pad" : " Key")) is { } button && Named(button, "Label")?.GetComponent<UiText>() is { } label)
-                    label.Text = waiting ? "..." : control is null ? "-" : NameOf(control);
+                ShowControl(action + (pad ? " Pad" : " Key"), control, waiting);
             }
+        var keys = Input.Actions.Parts(Input.Action("Move"));
+        for (int i = 0; i < MoveParts.Length; i++)
+            ShowControl(MoveParts[i], i < keys.Count ? keys[i] : null, _listening == "Move" && _listeningPart == i);
         if (Named(Controls, "Hint")?.GetComponent<UiText>() is { } text) text.Text = hint;
     }
 
-    /// <summary>The line of keys in the HUD, with the player's own choices.</summary>
-    void RefreshHudHint()
+    /// <summary>A control on a button of the controls screen: as an icon where the button has one, else by name.</summary>
+    void ShowControl(string button, string? control, bool waiting)
     {
-        string Key(string action) => Input.Action(action).ActiveBindings.FirstOrDefault(b => !InputActionSet.IsGamepad(b)) is { } b ? NameOf(b) : "-";
-        if (Hud is not null && Named(Hud, "Hint")?.GetComponent<UiText>() is { } hint)
-            hint.Text = $"WASD move · {Key("Jump")} jump · {Key("TurnLeft")}/{Key("TurnRight")} rotate · {Key("Build")} build · {Key("Demolish")} demolish · Esc pause";
+        if (Controls is null || Named(Controls, button) is not { } e || Named(e, "Label") is not { } label) return;
+        var icon = label.GetComponent<UiControlIcon>();
+        if (icon is not null) icon.Binding = waiting ? "" : control ?? "";
+        if (label.GetComponent<UiText>() is { } text)
+            text.Text = waiting ? "..." : control is null ? "-" : icon is null ? NameOf(control) : "";
     }
 
-    /// <summary>"Key/Space" → "Space", "Mouse/Left" → "Mouse Left", "Gamepad/LeftBumper" → "Left Bumper".</summary>
-    static string NameOf(string control)
+    /// <summary>The line of keys in the HUD, with the player's own choices, for the device in their hands.</summary>
+    void RefreshHudHint()
     {
-        var name = control.StartsWith("Mouse/") ? control.Replace('/', ' ') : control[(control.IndexOf('/') + 1)..];
-        return System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
+        bool pad = _hintForGamepad = Input.UsingGamepad;
+        string Key(string action) => Input.Action(action).ActiveBindings.FirstOrDefault(b => InputActionSet.IsGamepad(b) == pad) is { } b ? NameOf(b) : "-";
+        var keys = Input.Actions.Parts(Input.Action("Move")).Select(NameOf).ToArray();
+        // Up, left, down, right reads as "WASD".
+        var move = pad || keys.Length != 4 ? Key("Move")
+            : string.Join(keys.All(k => k.Length == 1) ? "" : "/", keys[0], keys[2], keys[1], keys[3]);
+        if (Hud is not null && Named(Hud, "Hint")?.GetComponent<UiText>() is { } hint)
+            hint.Text = $"{move} move · {Key("Jump")} jump · {Key("TurnLeft")}/{Key("TurnRight")} rotate · {Key("Build")} build · {Key("Demolish")} demolish · {Key("Pause")} pause";
     }
+
+    /// <summary>"Key/Space" → "Space", "Gamepad/LeftBumper" → "LB", or "L1" on a PlayStation pad.</summary>
+    string NameOf(string control) => ControlNames.Of(control, Input.LastGamepad?.Style ?? GamepadStyle.Xbox);
 
     /// <summary>A slider in the options that sets a mixer bus's volume.</summary>
     void BindVolume(string slider, string bus)

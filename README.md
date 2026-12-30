@@ -97,9 +97,23 @@ over the game's bindings:
 var jump = Input.Action("Jump");
 if (Input.ListenForControl() is { } control && Input.Actions.FindByControl(control, except: jump) is null)
     Input.Actions.ReplaceControl(jump, control);   // "Key/J" replaces the keyboard control, "Gamepad/B" the gamepad one
+Input.Actions.ReplacePart(Input.Action("Move"), 0, "Key/Z");   // one key of WASD: up, down, left, right
 Input.Actions.ResetPlayerBindings();               // back to the game's
 var shown = jump.ActiveBindings;                   // what works now, for the options screen
 ```
+
+**Several players.** `Input.Player(0)`, `Input.Player(1)`… give the same actions per player, each with their own devices.
+At first player 0 has the first gamepad and the keyboard, player 1 the second gamepad, and so on; change `GamepadIndex` and
+`UsesKeyboard` to seat them differently. `Input.Gamepads` are the pads themselves.
+
+```csharp
+var move = Input.Player(1).Axis2D("Move");
+Input.Player(1).Vibrate(low: 0.6f, high: 0.2f, seconds: 0.2f);
+if (Input.Gamepads.FirstOrDefault(g => g.AnyPressed) is { } pad) Join(pad.Index);
+```
+
+Vibration works for Xbox-compatible pads on Windows and for pads with force feedback on Linux. A **UI Control Icon** draws the
+button for an action, as it looks on the player's own pad; `ControlNames.Of("Gamepad/A", style)` gives its name.
 
 ### Physics
 
@@ -122,8 +136,17 @@ var nearby = Physics.OverlapSphere(Transform.Position, 3f);
 ```
 
 Bodies are interpolated between steps, sleep when at rest, and can use layers (`Collider.Layer`,
-`Physics.IgnoreLayerCollision`, layer masks in queries). The scene view draws colliders (toggle next to the grid
-button); a new collider fits the entity's sprite or block.
+layer masks in queries). The editor's **Physics** panel names the layers, picks which ones collide and sets gravity
+(`Assets/Physics.json`). The scene view draws colliders (toggle next to the grid button); a new collider fits the entity's
+sprite or block, and the collider tool (**C**) resizes it with handles.
+
+A collider's **Bounciness** makes things bounce. Joints connect a body to another one or to the world: **Fixed**, **Ball**,
+**Hinge** and **Slider** (with limits and a motor) and **Distance** (a rod, rope or spring). A **Character Controller** walks
+without being a rigidbody: `Move(motion)` slides along walls, climbs steps up to **Step Height** and slopes up to
+**Slope Limit**, and rides platforms.
+
+**2D physics** runs on [Box2D](https://box2d.org) in the XY plane, next to the 3D world: **Rigidbody 2D** with **Box**,
+**Circle** or **Capsule Collider 2D**, `OnCollisionEnter2D` and friends, and `Physics2D.Raycast`.
 
 ### Prefabs
 
@@ -135,6 +158,10 @@ Copies stay linked: double-click a prefab to edit it on its own (a back button r
 copy updates. Values you change on a copy are overrides: shown with a blue bar in the Inspector (right-click to
 revert), kept when the prefab changes, and saved with the scene. The prefab strip in the Inspector has **Apply**
 (write the copy's changes into the prefab), **Revert** and **Unpack**. Position and rotation of a copy are its own.
+You can also drag an entity from the Hierarchy into Assets to make a prefab, and a prefab into the scene view to place it.
+
+Prefabs can hold other prefabs, which stay linked: change the door and every house with that door follows. A **variant**
+(right-click a copy or a prefab file › **Create variant**) follows its base prefab except for its own changes.
 
 ### Particles
 
@@ -179,12 +206,14 @@ where it meets the ground.
 **World text.** A **Text Renderer** draws text in the world: name tags, damage numbers, signs. Fonts are signed
 distance fields, so text stays sharp at any zoom and can have an outline. The built-in font is Noto Sans Bold
 (Latin, Cyrillic, common symbols); set **Font** to any `.ttf` in Assets for another. **Always On Top** draws it over
-walls.
+walls. Text is shaped with [HarfBuzz](https://harfbuzz.github.io): kerning, ligatures, joined Arabic letters and
+right-to-left lines work when the font has them. Characters a font lacks are not taken from another font.
 
 **Screen UI.** Put a **UI Canvas** on an entity; its children with UI parts form the menus and HUD. Each part has a
 **UI Transform**: an **Anchor** (a corner, an edge, the middle, or stretched along an axis), an **Offset** and a
 **Size** in canvas units. The canvas is 720 units tall by default whatever the window size (**Reference
-Resolution**, **Scale Mode**), and it draws only in the Game view.
+Resolution**, **Scale Mode**). Select a part in the scene view to drag and resize it: edges snap to its neighbors, and
+Ctrl snaps to a grid of 8 units.
 
 | Part | What it does |
 |---|---|
@@ -195,6 +224,7 @@ Resolution**, **Scale Mode**), and it draws only in the Game view.
 | UI Slider | Drag or left/right; `ValueChanged` |
 | UI Input Field | One-line text box; `Changed`, `Submitted` |
 | UI Progress Bar | Fills with **Value** |
+| UI Control Icon | The key or gamepad button for an **Action** |
 | UI Layout | Places children in a column, row or grid; **Fit Content** grows to hold them |
 | UI Scroll View | Clips its children and scrolls with the wheel and with focus |
 
@@ -391,7 +421,7 @@ dotnet test
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
 | `Ephir.Audio` | Mixer (buses, 3D voices, streaming), WAV clips, OpenAL output loaded at run time |
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
-| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D physics (BepuPhysics), scene changes, saves and settings |
+| `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D and 2D physics (BepuPhysics, Box2D), scene changes, saves and settings |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `tests/Ephir.Tests` | Unit tests |

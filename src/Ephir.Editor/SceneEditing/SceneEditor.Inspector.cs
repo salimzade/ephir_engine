@@ -3,6 +3,7 @@ using Ephir.Editor.Ui;
 using Ephir.Scenes;
 using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
+using Ephir.Scenes.Ui;
 using ImGuiNET;
 
 namespace Ephir.Editor.SceneEditing;
@@ -207,7 +208,11 @@ sealed partial class SceneEditor
                 {
                     RecordChange();
                     // New colliders start out covering what the entity shows (its sprite, block...).
-                    if (e.AddComponent(type) is Ephir.Physics.Collider collider) collider.FitToBounds();
+                    if (e.AddComponent(type) is { } added)
+                    {
+                        if (added is Ephir.Physics.Collider collider) collider.FitToBounds();
+                        if (added is Ephir.Physics.Collider2D collider2D) collider2D.FitToBounds();
+                    }
                 }
             }
             if (ScriptsEnabled && !IsPlaying)
@@ -307,6 +312,10 @@ sealed partial class SceneEditor
                 changed = W.Switch(id, ref b);
                 result = b;
                 break;
+            case int i when m.IsLayer:
+                changed = LayerCombo(id, ref i);
+                result = i;
+                break;
             case int i when m.Range is { } r:
                 changed = ImGui.SliderInt(id, ref i, (int)r.Min, (int)r.Max, "%d", SliderFlags(r));
                 result = i;
@@ -345,6 +354,10 @@ sealed partial class SceneEditor
                 var srgb = ToSrgb(col);
                 changed = ImGui.ColorEdit4(id, ref srgb, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.DisplayHex);
                 result = FromSrgb(srgb);
+                break;
+            case UiAnchor anchor when c is UiTransform ui:
+                // Changes the element itself: it stays where it is and only follows other edges from now on.
+                AnchorPicker(id, ui, anchor);
                 break;
             case Enum en:
                 changed = EnumCombo(id, en, out var newEnum);
@@ -401,6 +414,29 @@ sealed partial class SceneEditor
     static Color FromSrgb(Vector4 v) => new(Decode(v.X), Decode(v.Y), Decode(v.Z), v.W);
     static float Encode(float c) => c <= 0.0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1f / 2.4f) - 0.055f;
     static float Decode(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+
+    static bool LayerCombo(string id, ref int layer)
+    {
+        var settings = Ephir.Physics.PhysicsSettings.Current;
+        bool changed = false;
+        if (W.BeginCombo(id, settings.LabelOf(Math.Clamp(layer, 0, 31)), ImGuiComboFlags.HeightLarge))
+        {
+            for (int i = 0; i < Ephir.Physics.PhysicsSettings.LayerCount; i++)
+            {
+                // Named layers, the current one and the first free one: 32 bare numbers would only be noise.
+                bool firstFree = settings.NameOf(i).Length == 0 && (i == 0 || settings.NameOf(i - 1).Length > 0);
+                if (settings.NameOf(i).Length == 0 && i != layer && !firstFree) continue;
+                if (ImGui.Selectable(settings.LabelOf(i), i == layer) && i != layer)
+                {
+                    layer = i;
+                    changed = true;
+                }
+            }
+            W.Text("Name layers in the Physics panel", Theme.TextMuted, Theme.Small);
+            ImGui.EndCombo();
+        }
+        return changed;
+    }
 
     static bool EnumCombo(string id, Enum value, out Enum result)
     {

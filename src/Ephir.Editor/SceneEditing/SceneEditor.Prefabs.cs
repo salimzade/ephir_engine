@@ -36,18 +36,24 @@ sealed partial class SceneEditor
         return false;
     }
 
-    public void CreatePrefab(Entity e)
+    /// <param name="folder">Asset-relative folder to save it in.</param>
+    public void CreatePrefab(Entity e, string folder = "Prefabs")
     {
         if (!CanEditPrefabs("create a prefab")) return;
         var name = string.Join("_", e.Name.Trim().Split(Path.GetInvalidFileNameChars())).Trim();
         if (name.Length == 0) name = "Prefab";
-        var path = $"Prefabs/{name}{Prefabs.Extension}";
-        for (int i = 2; File.Exists(Assets.Path(path)); i++) path = $"Prefabs/{name} {i}{Prefabs.Extension}";
+        var prefix = folder is "" or "." ? "" : folder.TrimEnd('/') + "/";
+        // From an instance comes a variant, which goes on following the instance's prefab.
+        var origin = e.PrefabPath;
+        if (origin is not null) name += " Variant";
+        var path = $"{prefix}{name}{Prefabs.Extension}";
+        for (int i = 2; File.Exists(Assets.Path(path)); i++) path = $"{prefix}{name} {i}{Prefabs.Extension}";
         RecordChange();
         try
         {
             Prefabs.Create(e, path);
-            _toasts.Push("Prefab created", $"{path} · place copies from + › Prefab; edits to it reach every copy.", ToastKind.Success, 5);
+            if (origin is null) _toasts.Push("Prefab created", $"{path} · place copies from + › Prefab; edits to it reach every copy.", ToastKind.Success, 5);
+            else _toasts.Push("Variant created", $"{path} · follows {origin}, except for what you change in it.", ToastKind.Success, 5);
         }
         catch (Exception ex)
         {
@@ -72,9 +78,32 @@ sealed partial class SceneEditor
         return full;
     }
 
+    /// <summary>Makes a variant of a prefab file next to it and opens it for editing.</summary>
+    public void CreateVariant(string path)
+    {
+        if (!CanEditPrefabs("create a variant")) return;
+        var stem = path[..^Prefabs.Extension.Length] + " Variant";
+        var variant = stem + Prefabs.Extension;
+        for (int i = 2; File.Exists(Assets.Path(variant)); i++) variant = $"{stem} {i}{Prefabs.Extension}";
+        try
+        {
+            Prefabs.CreateVariant(path, variant);
+            OpenPrefabAsset(variant);
+        }
+        catch (Exception ex)
+        {
+            _toasts.Push("Could not create the variant", ex.Message, ToastKind.Error, 8);
+        }
+    }
+
     /// <summary>Places a copy of a prefab (at the scene view's center unless given) and selects it.</summary>
     public Entity? PlacePrefab(string path, Vector3? position = null, Entity? parent = null)
     {
+        if (_prefabPath is { } edited && Prefabs.Contains(path, edited))
+        {
+            _toasts.Push("A prefab can't contain itself", $"{path} has {edited} inside.", ToastKind.Warning, 5);
+            return null;
+        }
         try
         {
             var at = position ?? MathUtil.Snap(_viewCamera.Target with { Y = 0 }, _settings.MoveSnap);
@@ -96,7 +125,12 @@ sealed partial class SceneEditor
         if (e.PrefabRoot is not { } root || !CanEditPrefabs("apply to a prefab")) return;
         RecordChange();
         int others = Prefabs.InstancesOf(Scene, root.PrefabPath!).Count() - 1;
-        Prefabs.Apply(root);
+        try { Prefabs.Apply(root); }
+        catch (Exception ex)
+        {
+            _toasts.Push("Could not update the prefab", ex.Message, ToastKind.Error, 8);
+            return;
+        }
         _toasts.Push("Prefab updated", $"{root.PrefabPath} · {others} other cop{(others == 1 ? "y" : "ies")} in this scene updated", ToastKind.Success, 4);
     }
 
@@ -218,7 +252,9 @@ sealed partial class SceneEditor
         var start = ImGui.GetCursorPos();
         ImGui.SetCursorPos(start + new Vector2(Theme.S(30), Theme.S(8)));
         var title = data is null ? $"{Path.GetFileNameWithoutExtension(root.PrefabPath)} (missing)" : data.Name;
-        W.Text(e == root ? $"Prefab · {title}" : $"Part of prefab · {title}", PrefabColor, Theme.Medium);
+        var kind = data?.Base is null ? "Prefab" : "Variant";
+        W.Text(e == root ? $"{kind} · {title}" : $"Part of prefab · {title}", PrefabColor, Theme.Medium);
+        if (data?.Base is { } origin && ImGui.IsItemHovered()) W.Tooltip($"Follows {origin}, except for its own changes.");
         ImGui.SameLine(0, Theme.S(8));
         W.Text(overrides == 0 ? "matches prefab" : $"{overrides} override{(overrides == 1 ? "" : "s")}", Theme.TextMuted, Theme.Small);
 
@@ -249,6 +285,8 @@ sealed partial class SceneEditor
             if (MenuRow(Icon.External, "Open prefab")) OpenPrefabAsset(root.PrefabPath!);
             if (MenuRow(Icon.Up, "Apply to prefab")) ApplyPrefab(root);
             if (MenuRow(Icon.Pencil, "Revert to prefab")) RevertPrefab(root);
+            if (e == root && MenuRow(Icon.Prefab, "Create variant", null, PrefabColor)) CreatePrefab(e);
+            if (e != root && Prefabs.PathOf(e) is { } inner && MenuRow(Icon.External, $"Open {Path.GetFileNameWithoutExtension(inner)}")) OpenPrefabAsset(inner);
             if (MenuRow(Icon.Close, "Unpack prefab")) UnpackPrefab(root);
         }
         else if (!InPrefabMode && MenuRow(Icon.Prefab, "Create prefab", null, PrefabColor)) CreatePrefab(e);
@@ -261,7 +299,7 @@ sealed partial class SceneEditor
         if (!ImGui.BeginMenu("Prefab")) return;
         if (prefabs.Count == 0) W.Text("No prefabs yet. Right-click an entity › Create prefab.", Theme.TextMuted, Theme.Small);
         foreach (var p in prefabs)
-            if (p != _prefabPath && MenuRow(Icon.Prefab, Path.GetFileNameWithoutExtension(p), null, PrefabColor))
+            if ((_prefabPath is null || !Prefabs.Contains(p, _prefabPath)) && MenuRow(Icon.Prefab, Path.GetFileNameWithoutExtension(p), null, PrefabColor))
                 PlacePrefab(p, parent is null ? null : Vector3.Zero, parent);
         ImGui.EndMenu();
     }
@@ -275,7 +313,7 @@ sealed partial class SceneEditor
         if (ImGui.IsItemHovered()) W.Tooltip("Back to the scene (copies there pick up the saved prefab)");
         ImGui.SameLine(0, Theme.S(10));
         ImGui.SetCursorPosY(start.Y + (Theme.S(28) - ImGui.GetTextLineHeight()) / 2);
-        W.Text($"Prefab · {Scene.Name}", PrefabColor, Theme.Medium);
+        W.Text($"{(Prefabs.Get(_prefabPath!)?.Base is null ? "Prefab" : "Variant")} · {Scene.Name}", PrefabColor, Theme.Medium);
         if (Dirty)
         {
             ImGui.SameLine(0, Theme.S(6));
