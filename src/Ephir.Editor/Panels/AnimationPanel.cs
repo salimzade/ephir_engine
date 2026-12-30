@@ -29,6 +29,28 @@ sealed class AnimationPanel(Func<string, (nint Id, int Width, int Height)?> imag
     /// <summary>The clip playing now on the selected entity, given the asset path, to light it up in the graph.</summary>
     public Func<string, string?>? LiveClip { get; set; }
 
+    /// <summary>
+    /// What's selected in the editor: a key that changes with the selection, and its .anim file (full path), if it has one.
+    /// </summary>
+    public Func<(object? Key, string? Path)>? Selection { get; set; }
+    object? _followed;
+
+    /// <summary>
+    /// Shows the animation of what was just selected. Something without one leaves the panel as it is, and so does a
+    /// file opened by hand until the selection changes.
+    /// </summary>
+    internal void Follow()
+    {
+        if (Selection?.Invoke() is not { } selection || Equals(selection.Key, _followed)) return;
+        _followed = selection.Key;
+        if (selection.Path is not { } path || _path is not null && Path.GetFullPath(path) == Path.GetFullPath(_path)) return;
+        if (_touched) _document?.Commit(); // an edit that was still going on
+        Open(path);
+    }
+
+    /// <summary>The file shown now, or null.</summary>
+    internal string? Shown => _path;
+
     public void Open(string path)
     {
         _path = path;
@@ -53,10 +75,11 @@ sealed class AnimationPanel(Func<string, (nint Id, int Width, int Height)?> imag
 
     public void Draw()
     {
+        Follow();
         if (_path is null)
         {
             W.Text("No animation open", Theme.Text, Theme.Medium);
-            W.Wrapped("Double-click a .anim file in Assets, or press Edit on a Sprite Animator. Assets › + › Sprite Animation makes a new one.",
+            W.Wrapped("Select an animated entity, such as the hero, or a .anim file in Assets. Assets > + > Sprite Animation makes a new one.",
                 Theme.TextMuted, ImGui.GetContentRegionAvail().X);
             return;
         }

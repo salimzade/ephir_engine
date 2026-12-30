@@ -1,5 +1,4 @@
 {
-  // The pet slime: 4 frames of 16 x 16. Squashes while idle, hops while moving.
   "texture": "Sprites/slime_sheet.png",
   "columns": 4,
   "rows": 1,

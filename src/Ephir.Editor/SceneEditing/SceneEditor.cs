@@ -63,6 +63,21 @@ sealed partial class SceneEditor : IDisposable
     /// <summary>Raised when something is selected, so the editor can show the inspector.</summary>
     public event Action? SelectionChanged;
 
+    /// <summary>
+    /// The sprite animator a selected entity stands for: its own, the only one among its children (a character with a
+    /// "Sprite" child), or that of the character it's a part of. Null when there's none or it isn't clear which.
+    /// </summary>
+    public static SpriteAnimator? AnimatorOf(Entity? entity)
+    {
+        for (var e = entity; e is not null; e = e.Parent)
+        {
+            if (e.GetComponent<SpriteAnimator>() is { } own) return own;
+            var below = e.SelfAndDescendants().Select(c => c.GetComponent<SpriteAnimator>()).OfType<SpriteAnimator>().Take(2).ToArray();
+            if (below.Length > 0) return below.Length == 1 ? below[0] : null;
+        }
+        return null;
+    }
+
     public void Select(Entity? entity)
     {
         SelectedId = entity?.Id;

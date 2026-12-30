@@ -79,7 +79,14 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             _scene.AnimationRequested += path => OpenAnimation(Assets.Path(path));
             _animation = new AnimationPanel(_assets.ImageFor, () => _scene.AssetFiles([".png", ".jpg", ".jpeg", ".bmp", ".tga"]))
             {
-                LiveClip = path => _scene.IsPlaying && _scene.Selected?.GetComponent<SpriteAnimator>() is { } a && a.Animation == path ? a.CurrentClip : null,
+                LiveClip = path => _scene.IsPlaying && SceneEditor.AnimatorOf(_scene.Selected) is { } a && a.Animation == path ? a.CurrentClip : null,
+                Selection = () =>
+                {
+                    if (_assets.Selected is { } file)
+                        return (file, file.EndsWith(".anim", StringComparison.OrdinalIgnoreCase) ? file : null);
+                    var animation = SceneEditor.AnimatorOf(_scene.Selected)?.Animation;
+                    return ((_scene.SelectedId, animation), string.IsNullOrWhiteSpace(animation) ? null : Assets.Path(animation));
+                },
             };
             _paused = false; // scene games start in edit mode; Play decides
             _scene.SelectionChanged += _assets.ClearSelection; // the inspector shows what was picked last
