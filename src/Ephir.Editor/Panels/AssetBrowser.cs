@@ -8,7 +8,7 @@ using ImGuiNET;
 namespace Ephir.Editor.Panels;
 
 /// <summary>
-/// Manages the game's Assets folder: list and grid views grouped by type, a sidebar folder tree,
+/// Manages the game's Assets folder: list and grid views, a folder tree,
 /// an inspector with previews, drag-and-drop import, creating new assets (right-click › New), rename and move-to-trash.
 /// Follows changes on disk.
 /// </summary>
@@ -34,7 +34,6 @@ sealed class AssetBrowser : IDisposable
     static readonly HashSet<string> ImageExt = [".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif"];
     static readonly HashSet<string> SoundExt = [".wav", ".ogg", ".mp3", ".flac"];
     static readonly HashSet<string> TextExt = [".txt", ".json", ".anim", ".md", ".cs", ".xml", ".ini", ".csv", ".yaml", ".yml", ".glsl", ".hlsl", ".slang"];
-    static readonly string[] ViewOptions = ["List", "Grid"];
     const long MaxPreviewTextBytes = 512 * 1024;
 
     readonly GraphicsDevice _device;
@@ -89,6 +88,7 @@ sealed class AssetBrowser : IDisposable
     public string Root => _root;
     public string CurrentFolder => _current;
     public string? Selected => _selected;
+    public void ClearSelection() => _selected = null;
 
     public AssetBrowser(GraphicsDevice device, ImGuiRenderer renderer, EditorSettings settings, Toasts toasts, string root)
     {
@@ -180,9 +180,9 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Folder => Icon.Folder,
         AssetKind.Image => Icon.Image,
         AssetKind.Shader => Icon.Shader,
-        AssetKind.Script => Icon.Shader,
-        AssetKind.Scene => Icon.Cube,
-        AssetKind.Prefab => Icon.Cube,
+        AssetKind.Script => Icon.Script,
+        AssetKind.Scene => Icon.Scene,
+        AssetKind.Prefab => Icon.Prefab,
         AssetKind.Sound => Icon.Sound,
         _ => Icon.File,
     };
@@ -330,23 +330,17 @@ sealed class AssetBrowser : IDisposable
         _ => $"{bytes / (1024.0 * 1024.0):0.0} MB",
     };
 
-    // ================================================================ sidebar tree
+    // ================================================================ folder tree
 
-    /// <summary>Compact folder tree for the editor sidebar. Returns true when a folder was opened.</summary>
-    public bool DrawSidebarTree()
-    {
-        bool opened = false;
-        DrawTreeNode(_root, 0, ref opened);
-        return opened;
-    }
+    void DrawFolderTree() => DrawTreeNode(_root, 0);
 
-    void DrawTreeNode(string folder, int depth, ref bool opened)
+    void DrawTreeNode(string folder, int depth)
     {
         var children = SubfoldersOf(folder);
         bool expanded = _expanded.Contains(folder);
         var dl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
-        var size = new Vector2(ImGui.GetContentRegionAvail().X, Theme.D(28));
+        var size = new Vector2(ImGui.GetContentRegionAvail().X, Theme.D(26));
         float indent = Theme.S(12) + depth * Theme.S(14);
 
         ImGui.PushID(folder);
@@ -356,7 +350,6 @@ sealed class AssetBrowser : IDisposable
         {
             Navigate(folder);
             RequestCreateMenu(folder);
-            opened = true;
         }
         bool current = folder == _current;
         if (current || hovered) dl.AddRectFilled(pos, pos + size, Theme.U32(current ? Theme.Selected : Theme.Hover), Theme.S(7));
@@ -371,15 +364,11 @@ sealed class AssetBrowser : IDisposable
             {
                 if (!_expanded.Remove(folder)) _expanded.Add(folder);
             }
-            else
-            {
-                Navigate(folder);
-                opened = true;
-            }
+            else Navigate(folder);
         }
 
         var textColor = current ? Theme.Text : Theme.TextSecondary;
-        Icons.Draw(dl, Icon.Folder, new Vector2(pos.X + indent + Theme.S(16), pos.Y + size.Y / 2), Theme.S(13), Theme.U32(textColor));
+        Icons.Draw(dl, Icon.Folder, new Vector2(pos.X + indent + Theme.S(16), pos.Y + size.Y / 2), Theme.S(15), Theme.U32(textColor));
         ImGui.PushFont(Theme.Regular);
         dl.AddText(new Vector2(pos.X + indent + Theme.S(30), pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2), Theme.U32(textColor),
             folder == _root ? "Assets" : Path.GetFileName(folder));
@@ -387,66 +376,74 @@ sealed class AssetBrowser : IDisposable
         ImGui.PopID();
 
         if (expanded)
-            foreach (var child in children) DrawTreeNode(child, depth + 1, ref opened);
+            foreach (var child in children) DrawTreeNode(child, depth + 1);
     }
 
-    // ================================================================ page
+    // ================================================================ panel
 
-    public void DrawPage()
+    /// <summary>The Assets panel: folder tree on the left when there is room, a toolbar, and the folder's contents.</summary>
+    public void DrawPanel()
     {
-        // Header: title + path on the left, view switch and actions on the right.
-        var headerStart = ImGui.GetCursorPos();
-        W.PageHeader("Assets", Relative(_current));
-        var afterHeader = ImGui.GetCursorPos();
-
-        int view = _settings.AssetView;
-        float right = (ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        float x = right - W.SegmentedWidth(ViewOptions) - Theme.S(8) - Theme.S(100) - Theme.S(8) - Theme.S(32);
-        ImGui.SetCursorPos(new Vector2(x, headerStart.Y));
-        if (W.Segmented("##view", ViewOptions, ref view)) { _settings.AssetView = view; _settings.Save(); }
-        ImGui.SameLine(0, Theme.S(8));
-        if (W.OutlineButton("##new", Icon.Plus, "New…", Theme.S(100))) RequestCreateMenu(_current);
-        if (ImGui.IsItemHovered()) W.Tooltip("Create a folder, script, scene, prefab… here (or right-click empty space)");
-        ImGui.SameLine(0, Theme.S(8));
-        ImGui.SetCursorPosY(headerStart.Y + Theme.S(2));
-        if (W.IconButton("##openfolder", Icon.External, "Open this folder in your file manager")) OpenExternally(_current);
-        ImGui.SetCursorPos(afterHeader);
-
-        W.Spacing(6);
-        W.SearchField("##search", "Search assets…", ref _search);
-        W.Spacing(4);
-        DrawBreadcrumbs();
-        W.Spacing(4);
-
-        bool showInspector = _selected is not null && ImGui.GetContentRegionAvail().X > Theme.S(760);
-        float inspectorWidth = showInspector ? Theme.S(340) : 0;
-        float gap = showInspector ? Theme.S(16) : 0;
-
-        ImGui.BeginChild("##assetlist", new Vector2(ImGui.GetContentRegionAvail().X - inspectorWidth - gap, 0));
+        float width = ImGui.GetContentRegionAvail().X;
+        if (width > Theme.S(560))
+        {
+            float tree = MathF.Min(Theme.S(210), width * 0.3f);
+            ImGui.BeginChild("##foldertree", new Vector2(tree, 0));
+            DrawFolderTree();
+            ImGui.EndChild();
+            ImGui.SameLine(0, Theme.S(10));
+        }
+        ImGui.BeginChild("##contents", Vector2.Zero, ImGuiChildFlags.None, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        DrawToolbar();
+        ImGui.BeginChild("##assetlist", Vector2.Zero);
         if (_settings.AssetView == 1) DrawGrid();
         else DrawList();
         // Pad the bottom so there is always empty space to right-click.
-        ImGui.Dummy(new Vector2(1, MathF.Max(Theme.S(40), ImGui.GetContentRegionAvail().Y)));
+        ImGui.Dummy(new Vector2(1, MathF.Max(Theme.S(30), ImGui.GetContentRegionAvail().Y)));
         if (ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered())
         {
             if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _selected = null;
             if (ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RequestCreateMenu(_current);
         }
         ImGui.EndChild();
+        ImGui.EndChild();
+    }
 
-        if (showInspector)
+    /// <summary>Path, search, view switch, new and open-folder; the search moves to a second row in a narrow panel.</summary>
+    void DrawToolbar()
+    {
+        var start = ImGui.GetCursorPos() + new Vector2(0, Theme.S(3)); // the search field is a little taller than the buttons
+        ImGui.SetCursorPos(start);
+        float width = ImGui.GetContentRegionAvail().X, button = Theme.S(28), gap = Theme.S(4);
+        float buttons = button * 3 + gap * 2;
+        bool narrow = width < Theme.S(460);
+        float search = narrow ? width : MathF.Min(Theme.S(240), width * 0.4f);
+
+        float crumbs = width - buttons - Theme.S(8) - (narrow ? 0 : search + Theme.S(8));
+        ImGui.BeginChild("##crumbs", new Vector2(MathF.Max(1, crumbs), button), ImGuiChildFlags.None, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        DrawBreadcrumbs();
+        ImGui.EndChild();
+
+        if (!narrow)
         {
-            ImGui.SameLine(0, gap);
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.D(18), Theme.D(16)));
-            ImGui.BeginChild("##inspector", new Vector2(inspectorWidth, 0), ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding);
-            DrawInspector(showClose: true);
-            ImGui.EndChild();
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor();
+            ImGui.SetCursorPos(start + new Vector2(width - buttons - Theme.S(8) - search, -Theme.S(3)));
+            W.SearchField("##search", "Search assets…", ref _search, search);
         }
-
-        DrawPopups();
+        ImGui.SetCursorPos(start + new Vector2(width - buttons, 0));
+        bool grid = _settings.AssetView == 1;
+        if (W.IconButton("##view", grid ? Icon.List : Icon.Tiles, grid ? "Show as a list" : "Show as a grid"))
+        {
+            _settings.AssetView = grid ? 0 : 1;
+            _settings.Save();
+        }
+        ImGui.SameLine(0, gap);
+        if (W.IconButton("##new", Icon.Plus, "Create a folder, script, scene, prefab… here (or right-click empty space)")) RequestCreateMenu(_current);
+        ImGui.SameLine(0, gap);
+        if (W.IconButton("##openfolder", Icon.External, "Open this folder in your file manager. Drag files from there onto the editor to import them."))
+            OpenExternally(_current);
+        ImGui.SetCursorPos(start + new Vector2(0, button + Theme.S(6)));
+        if (!narrow) return;
+        W.SearchField("##search", "Search assets…", ref _search, search);
     }
 
     void DrawBreadcrumbs()
@@ -492,43 +489,26 @@ sealed class AssetBrowser : IDisposable
     IEnumerable<string> Filtered(IEnumerable<string> paths) =>
         paths.Where(p => _search.Length == 0 || Path.GetFileName(p).Contains(_search, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Folders first, then files by type; small rows in as many columns as fit.</summary>
     void DrawList()
     {
-        var sections = new (string Title, string Description, string[] Items)[]
-        {
-            ("Folders", "Organize assets however you like; games load them by relative path.", Filtered(_folders).ToArray()),
-            ("Images", "Textures and sprites. Pixel art stays crisp with nearest-neighbour filtering.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Image).ToArray()),
-            ("Scenes", "Levels and screens. Double-click one to open it in the viewport.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Scene).ToArray()),
-            ("Prefabs", "Reusable entities. Double-click to edit; every copy in your scenes follows.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Prefab).ToArray()),
-            ("Scripts", "C# components. Saved edits reload in the editor.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Script).ToArray()),
-            ("Shaders", "WGSL shaders. Saved edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Shader).ToArray()),
-            ("Sounds", "Music and effects (WAV). Double-click to listen; edits reload in the running game.", Filtered(_files).Where(f => KindOf(f) == AssetKind.Sound).ToArray()),
-            ("Other files", "Data, text and anything else the game reads.", Filtered(_files).Where(f => KindOf(f) is AssetKind.Text or AssetKind.Other).ToArray()),
-        };
-
-        if (sections.All(s => s.Items.Length == 0))
+        AssetKind[] order = [AssetKind.Scene, AssetKind.Prefab, AssetKind.Script, AssetKind.Image, AssetKind.Sound, AssetKind.Shader, AssetKind.Text, AssetKind.Other];
+        var items = Filtered(_folders).Concat(Filtered(_files).OrderBy(f => Array.IndexOf(order, KindOf(f)))).ToArray();
+        if (items.Length == 0)
         {
             EmptyState();
             return;
         }
-
-        foreach (var (title, description, items) in sections)
+        float width = ImGui.GetContentRegionAvail().X, gap = Theme.S(6);
+        int columns = Math.Max(1, (int)((width + gap) / (Theme.S(250) + gap)));
+        float column = (width - gap * (columns - 1)) / columns;
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(gap, Theme.S(2)));
+        for (int i = 0; i < items.Length; i++)
         {
-            if (items.Length == 0) continue;
-            W.SectionTitle(title, description);
-            W.Spacing(6);
-
-            float width = ImGui.GetContentRegionAvail().X;
-            int columns = width > Theme.S(620) ? 2 : 1;
-            float gap = Theme.S(12);
-            float colWidth = (width - gap * (columns - 1)) / columns;
-            for (int i = 0; i < items.Length; i++)
-            {
-                if (i % columns != 0) ImGui.SameLine(0, gap);
-                DrawListRow(items[i], colWidth);
-            }
-            W.Spacing(14);
+            if (i % columns != 0) ImGui.SameLine(0, gap);
+            DrawListRow(items[i], column);
         }
+        ImGui.PopStyleVar();
     }
 
     void DrawListRow(string path, float width)
@@ -536,41 +516,26 @@ sealed class AssetBrowser : IDisposable
         var kind = KindOf(path);
         var dl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, Theme.D(60));
+        var size = new Vector2(width, Theme.D(42));
 
         ImGui.PushID(path);
         bool clicked = ImGui.InvisibleButton("##row", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         bool hovered = ImGui.IsItemHovered();
-        bool selected = _selected == path;
         HandleItemInput(path, kind, clicked);
+        if (_selected == path || hovered)
+            dl.AddRectFilled(pos, pos + size, Theme.U32(_selected == path ? Theme.AccentTint : Theme.Hover), Theme.S(6));
 
-        if (selected) dl.AddRectFilled(pos, pos + size, Theme.U32(Theme.AccentTint), Theme.S(10));
-        else if (hovered) dl.AddRectFilled(pos, pos + size, Theme.U32(Theme.Hover), Theme.S(10));
-        if (selected) dl.AddRect(pos, pos + size, Theme.U32(Theme.Accent with { W = 0.6f }), Theme.S(10));
+        float thumb = Theme.D(32);
+        var min = pos + new Vector2(Theme.S(5), (size.Y - thumb) / 2);
+        DrawThumb(dl, path, kind, min, min + new Vector2(thumb, thumb));
 
-        // Thumbnail or badge.
-        float thumb = Theme.D(44);
-        var tMin = pos + new Vector2(Theme.S(8), (size.Y - thumb) / 2);
-        var tMax = tMin + new Vector2(thumb, thumb);
-        DrawThumb(dl, path, kind, tMin, tMax);
-
-        float textX = tMax.X + Theme.S(14);
-        float textWidth = pos.X + width - textX - Theme.S(44);
+        float x = min.X + thumb + Theme.S(10), textWidth = pos.X + width - x - Theme.S(6), mid = pos.Y + size.Y / 2;
         ImGui.PushFont(Theme.Regular);
-        var name = Truncate(Path.GetFileName(path), textWidth);
-        float lineH = ImGui.GetTextLineHeight();
-        dl.AddText(new Vector2(textX, pos.Y + size.Y / 2 - lineH), Theme.U32(Theme.Text), name);
+        dl.AddText(new Vector2(x, mid - ImGui.GetTextLineHeight()), Theme.U32(Theme.Text), Truncate(Path.GetFileName(path), textWidth));
         ImGui.PopFont();
         ImGui.PushFont(Theme.Small);
-        dl.AddText(new Vector2(textX, pos.Y + size.Y / 2 + Theme.S(2)), Theme.U32(Theme.TextMuted), Truncate(Describe(path, kind), textWidth));
+        dl.AddText(new Vector2(x, mid + Theme.S(1)), Theme.U32(Theme.TextMuted), Truncate(Describe(path, kind), textWidth));
         ImGui.PopFont();
-
-        // "More" button on the right, like the + on plugin rows.
-        var morePos = new Vector2(pos.X + width - Theme.S(36), pos.Y + (size.Y - Theme.S(28)) / 2);
-        var after = ImGui.GetCursorScreenPos();
-        ImGui.SetCursorScreenPos(morePos);
-        if (W.IconButton("##more", Icon.More, "Actions")) OpenMenu(path);
-        ImGui.SetCursorScreenPos(after);
         ImGui.PopID();
     }
 
@@ -646,12 +611,12 @@ sealed class AssetBrowser : IDisposable
 
     void EmptyState()
     {
-        W.Spacing(30);
+        W.Spacing(8);
         var text = _search.Length > 0 ? "No assets match your search." : "This folder is empty";
         W.Text(text, Theme.Text, Theme.Medium);
         if (_search.Length == 0)
-            W.Wrapped("Right-click here (or use New…) to create a script, scene, prefab or folder, or drag files from your " +
-                      "file manager onto the editor window to import them.", Theme.TextMuted, Theme.S(460));
+            W.Wrapped("Right-click here (or press +) to create a script, scene, prefab or folder, or drag files from your " +
+                      "file manager onto the editor window to import them.", Theme.TextMuted, MathF.Min(Theme.S(460), ImGui.GetContentRegionAvail().X));
     }
 
     static (Vector2, Vector2) Fit(Vector2 min, Vector2 max, int width, int height)
@@ -683,7 +648,7 @@ sealed class AssetBrowser : IDisposable
         if (path is null || (!File.Exists(path) && !Directory.Exists(path)))
         {
             W.Text("Nothing selected", Theme.Text, Theme.Medium);
-            W.Wrapped("Select an asset on the Assets page to see its details and preview here.", Theme.TextMuted, ImGui.GetContentRegionAvail().X);
+            W.Wrapped("Select an asset to see its details and preview here.", Theme.TextMuted, ImGui.GetContentRegionAvail().X);
             return;
         }
 
@@ -770,9 +735,11 @@ sealed class AssetBrowser : IDisposable
                 _text = length <= MaxPreviewTextBytes ? File.ReadAllText(path) : $"(File is {FormatBytes(length)}; too large to preview.)";
             }
             ImGui.PushStyleColor(ImGuiCol.FrameBg, Theme.Canvas);
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Theme.S(10));
             ImGui.PushFont(Theme.Small);
             ImGui.InputTextMultiline("##text", ref _text, (uint)_text.Length + 1,
                 new Vector2(-1, MathF.Max(Theme.S(160), ImGui.GetContentRegionAvail().Y)), ImGuiInputTextFlags.ReadOnly);
+            ImGui.PopStyleVar();
             ImGui.PopFont();
             ImGui.PopStyleColor();
         }
@@ -935,7 +902,8 @@ sealed class AssetBrowser : IDisposable
         _requestMenu = true;
     }
 
-    void DrawPopups()
+    /// <summary>Menus and dialogs, for the panel and the inspector. Call once per frame from the window root.</summary>
+    public void DrawPopups()
     {
         if (_requestMenu) { ImGui.OpenPopup("##assetmenu"); _requestMenu = false; }
         if (_requestCreateMenu) { ImGui.OpenPopup("##createmenu"); _requestCreateMenu = false; }
@@ -947,7 +915,7 @@ sealed class AssetBrowser : IDisposable
         {
             var kind = KindOf(target);
             if (kind == AssetKind.Folder && MenuRow(Icon.Folder, "Open")) Navigate(target);
-            if (kind == AssetKind.Scene && MenuRow(Icon.Cube, "Open scene")) OpenHandler?.Invoke(target);
+            if (kind == AssetKind.Scene && MenuRow(Icon.Scene, "Open scene")) OpenHandler?.Invoke(target);
             if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place)
             {
                 if (MenuRow(Icon.Plus, "Add to scene")) place(target);

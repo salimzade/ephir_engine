@@ -202,7 +202,7 @@ public abstract class EphirGame : IDisposable
             if (File.Exists(path))
             {
                 var json = File.ReadAllText(path);
-                if (reload && json == Input.Actions.ToJson()) return; // our own save (e.g. from the editor's Input page)
+                if (reload && json == Input.Actions.ToJson()) return; // our own save (e.g. from the editor's Input panel)
                 Input.Actions.Load(json);
                 if (reload) Log.Info($"Input actions reloaded ({Input.Actions.All.Count})");
             }

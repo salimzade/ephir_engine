@@ -24,19 +24,20 @@ sealed class SettingsDialog
 
     readonly EditorSettings _settings;
     readonly Toasts _toasts;
-    readonly Action _onStyleChanged, _onScaleChanged;
+    readonly Action _onStyleChanged, _onScaleChanged, _onLayoutReset;
     Page _page;
     string _search = "";
     bool _requestOpen;
 
     public bool IsOpen { get; private set; }
 
-    public SettingsDialog(EditorSettings settings, Toasts toasts, Action onStyleChanged, Action onScaleChanged)
+    public SettingsDialog(EditorSettings settings, Toasts toasts, Action onStyleChanged, Action onScaleChanged, Action onLayoutReset)
     {
         _settings = settings;
         _toasts = toasts;
         _onStyleChanged = onStyleChanged;
         _onScaleChanged = onScaleChanged;
+        _onLayoutReset = onLayoutReset;
     }
 
     public void Open() => _requestOpen = true;
@@ -112,7 +113,7 @@ sealed class SettingsDialog
         ImGui.SetCursorScreenPos(p + new Vector2(Theme.S(8), Theme.S(12)));
         var avatar = ImGui.GetCursorScreenPos();
         dl.AddCircleFilled(avatar + new Vector2(Theme.S(15), Theme.S(15)), Theme.S(15), Theme.U32(Theme.Mix(Theme.Raised, Theme.Accent, 0.35f)));
-        Icons.Draw(dl, Icon.Cube, avatar + new Vector2(Theme.S(15), Theme.S(15)), Theme.S(14), Theme.U32(Theme.Text));
+        Icons.Draw(dl, Icon.Logo, avatar + new Vector2(Theme.S(15), Theme.S(15)), Theme.S(14), Theme.U32(Theme.Text));
         ImGui.SetCursorScreenPos(avatar + new Vector2(Theme.S(40), 0));
         ImGui.BeginGroup();
         W.Text(GameName(game), Theme.Text, Theme.Regular);
@@ -186,6 +187,20 @@ sealed class SettingsDialog
             Changed();
         }
 
+        W.SectionTitle("Panels", "Drag the gaps between panels to resize them. Right-click an icon at the window's edge to move its panel.");
+        W.Spacing(4);
+        W.BeginRows();
+        SwitchRow("Full-height side panels", "The hierarchy and inspector reach the bottom; assets and console fit between them.",
+            () => _settings.Layout.TallSides, v => _settings.Layout.TallSides = v);
+        W.Row("Panel layout", "Put every panel back where it was at first.", new Vector2(W.PillWidth("Reset"), Theme.S(28)), () =>
+        {
+            if (!W.Pill("##resetlayout", "Reset", primary: false, height: Theme.S(28))) return;
+            _settings.Layout = new ToolLayout();
+            _onLayoutReset();
+            _settings.Save();
+        });
+        W.EndRows();
+
         W.SectionTitle("Startup");
         W.Spacing(4);
         W.BeginRows();
@@ -253,10 +268,9 @@ sealed class SettingsDialog
         W.SectionTitle("Display");
         W.Spacing(4);
         W.BeginRows();
-        SwitchRow("Side panel", "Show the Game / Inspector / Stats panel next to the viewport.", () => _settings.ShowSidePanel, v => _settings.ShowSidePanel = v);
         SwitchRow("Paused badge", "Show a PAUSED label over the game while it is paused.", () => _settings.ShowPausedBadge, v => _settings.ShowPausedBadge = v);
         SwitchRow("Input outline", "Outline the viewport while the game receives keyboard and mouse.", () => _settings.ShowInputOutline, v => _settings.ShowInputOutline = v);
-        SwitchRow("Frame rate in top bar", "Show FPS and the GPU name at the top of the window.", () => _settings.ShowFpsInTopBar, v => _settings.ShowFpsInTopBar = v);
+        SwitchRow("Frame rate in status bar", "Show FPS and the GPU name at the bottom of the window.", () => _settings.ShowFpsInTopBar, v => _settings.ShowFpsInTopBar = v);
         W.EndRows();
     }
 
@@ -270,7 +284,7 @@ sealed class SettingsDialog
         string[] levels = ["All", "Important", "Off"];
         SegmentedRow("Show notifications for", "Important: asset changes, warnings and errors. All: every log message too.", levels,
             () => _settings.Toasts, v => { _settings.Toasts = v; _settings.Save(); });
-        W.Row("Preview", "Show a sample notification.", new Vector2(Theme.S(70), Theme.S(28)), () =>
+        W.Row("Preview", "Show a sample notification.", new Vector2(W.PillWidth("Show"), Theme.S(28)), () =>
         {
             if (W.Pill("##testtoast", "Show", primary: false, height: Theme.S(28)))
                 _toasts.Push("Notifications are on", "This is how editor notifications look.", ToastKind.Info);
@@ -289,7 +303,8 @@ sealed class SettingsDialog
         ShortcutRow("Open settings", "Ctrl", ",");
         ShortcutRow("Play / stop (scene games) · play / pause", "Ctrl", "P");
         ShortcutRow("Pause while playing · step (other games)", "Ctrl", "Shift", "P");
-        ShortcutRow("Go to Viewport · Assets · Console · Stats", "Ctrl", "1–4");
+        ShortcutRow("Show or hide a panel (in the order Hierarchy, Inspector, Assets, …)", "Ctrl", "1–7");
+        ShortcutRow("Hide or bring back all panels", "Ctrl", "Shift", "M");
         ShortcutRow("Close dialog", "Esc");
         W.EndRows();
 
@@ -324,7 +339,7 @@ sealed class SettingsDialog
         W.SectionTitle("Location");
         W.Spacing(4);
         W.BeginRows();
-        W.Row("Assets folder", assetsRoot, new Vector2(Theme.S(70), Theme.S(28)), () =>
+        W.Row("Assets folder", assetsRoot, new Vector2(W.PillWidth("Open"), Theme.S(28)), () =>
         {
             if (W.Pill("##openassets", "Open", primary: false, height: Theme.S(28))) AssetBrowser.OpenExternally(assetsRoot);
         });
@@ -337,7 +352,7 @@ sealed class SettingsDialog
         var pos = ImGui.GetCursorScreenPos();
         float s = Theme.S(56);
         dl.AddRectFilled(pos, pos + new Vector2(s, s), Theme.U32(Theme.Mix(Theme.Raised, Theme.Accent, 0.3f)), Theme.S(14));
-        Icons.Draw(dl, Icon.Cube, pos + new Vector2(s, s) / 2, Theme.S(30), Theme.U32(Theme.Text));
+        Icons.Draw(dl, Icon.Logo, pos + new Vector2(s, s) / 2, Theme.S(30), Theme.U32(Theme.Text));
         ImGui.Dummy(new Vector2(s, s));
         W.Spacing(6);
         W.PageHeader("Ephir Engine", $"Version {EngineVersion} · a C# engine for 2D, 3D and isometric games.");
@@ -346,6 +361,7 @@ sealed class SettingsDialog
         ValueRow("Running game", GameName(game));
         ValueRow("Renderer", "WebGPU (wgpu-native) via Silk.NET");
         ValueRow("Interface", "Dear ImGui");
+        ValueRow("Icons", "Solar by 480 Design, CC BY 4.0");
         W.EndRows();
     }
 

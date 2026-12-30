@@ -48,6 +48,9 @@ public abstract class SceneGame : EphirGame
     /// <summary>Raised after a scene was loaded or replaced through <see cref="LoadScene"/>.</summary>
     public event Action<Scene>? SceneLoaded;
 
+    /// <summary>Where the player's own key choices live in <see cref="Saving.Settings"/>.</summary>
+    const string BindingsSetting = "inputBindings";
+
     readonly Camera _fallbackCamera = Camera.Isometric(Vector3.Zero, 12f);
     double _settingsFlushAt;
 
@@ -81,6 +84,8 @@ public abstract class SceneGame : EphirGame
         Renderer = new SceneRenderer(Graphics, Textures);
         var folder = SaveFolder;
         Saving.Settings.Folder = folder;
+        Input.Actions.LoadPlayerBindings(Saving.Settings.Get<Dictionary<string, string[]>>(BindingsSetting));
+        Input.Actions.PlayerBindingsChanged += () => Saving.Settings.Set(BindingsSetting, new Dictionary<string, string[]>(Input.Actions.PlayerBindings));
         Saves = new Saving.SaveGame(folder) { Scenes = Scenes, CurrentScene = () => _scene };
         Scenes.Saves = Saves;
         Saving.SaveGame.Current = Saves;

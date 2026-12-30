@@ -10,7 +10,7 @@ namespace Ephir.Scenes.Audio;
 [ComponentMenu("Audio/Audio Source")]
 public sealed class AudioSource : Component
 {
-    [Asset(".wav"), Tooltip("The sound file (WAV).")]
+    [Asset(".wav", ".ogg"), Tooltip("The sound file (WAV or OGG).")]
     public string Clip = "";
 
     [Range(0f, 2f)] public float Volume = 1f;

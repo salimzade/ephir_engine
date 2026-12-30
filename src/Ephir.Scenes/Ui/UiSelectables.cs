@@ -83,7 +83,7 @@ public sealed class UiButton : UiSelectable
     /// <summary>Clicked, or pressed with Enter/Space/gamepad A while focused.</summary>
     public event Action? Clicked;
 
-    [Asset(".wav"), Tooltip("Played when pressed. Empty: the canvas's Click Sound.")]
+    [Asset(".wav", ".ogg"), Tooltip("Played when pressed. Empty: the canvas's Click Sound.")]
     public string ClickSound = "";
 
     /// <summary>Presses the button from code.</summary>

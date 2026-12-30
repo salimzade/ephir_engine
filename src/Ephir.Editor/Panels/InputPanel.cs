@@ -6,7 +6,7 @@ using ImGuiNET;
 namespace Ephir.Editor.Panels;
 
 /// <summary>
-/// The Input page: the game's named actions (Assets/Input.json), their bindings, "press a key" recording
+/// The Input panel: the game's named actions (Assets/Input.json), their bindings, "press a key" recording
 /// and a live preview of each action's value.
 /// </summary>
 sealed class InputPanel
@@ -33,13 +33,11 @@ sealed class InputPanel
     InputActionSet Actions => _input.Actions;
     static string FilePath => Assets.Path(InputActionSet.DefaultFile);
 
-    public void DrawPage()
+    public void DrawPanel()
     {
-        W.PageHeader("Input", "Named actions your scripts read, such as Input.Action(\"Jump\").Pressed or Input.Axis2D(\"Move\"). " +
-                              "Each can have several bindings: keyboard, mouse and gamepad all work at once.");
-        W.Spacing(6);
-        W.Caption(File.Exists(FilePath) ? $"Saved in Assets/{InputActionSet.DefaultFile}" :
-            $"Default actions. Change anything to save them to Assets/{InputActionSet.DefaultFile}.");
+        W.Wrapped(File.Exists(FilePath) ? $"Saved in Assets/{InputActionSet.DefaultFile}" :
+            $"Default actions. Change anything to save them to Assets/{InputActionSet.DefaultFile}.",
+            Theme.TextMuted, ImGui.GetContentRegionAvail().X, Theme.Small);
         W.Spacing(10);
 
         DrawAddRow();
@@ -68,7 +66,7 @@ sealed class InputPanel
 
     void DrawAddRow()
     {
-        ImGui.SetNextItemWidth(Theme.S(260));
+        ImGui.SetNextItemWidth(MathF.Min(Theme.S(260), ImGui.GetContentRegionAvail().X * 0.5f));
         bool submit = ImGui.InputTextWithHint("##newaction", "New action name, e.g. Jump", ref _newName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.SameLine();
         submit |= W.Pill("##addaction", "Add action", Icon.Plus);
@@ -141,7 +139,7 @@ sealed class InputPanel
             bool valid = Actions.IsValidBinding(text, action.Type);
             bool listening = _listenAction == index && _listenBinding == b;
 
-            ImGui.SetNextItemWidth(Theme.S(340));
+            ImGui.SetNextItemWidth(MathF.Min(Theme.S(340), MathF.Max(Theme.S(120), ImGui.GetContentRegionAvail().X - Theme.S(90))));
             if (!valid) ImGui.PushStyleColor(ImGuiCol.Text, Theme.Danger);
             var shown = listening ? ListenPrompt(action.Type) : text;
             if (ImGui.InputText("##binding", ref shown, 128, listening ? ImGuiInputTextFlags.ReadOnly : ImGuiInputTextFlags.None) && !listening)
@@ -169,6 +167,15 @@ sealed class InputPanel
             bindings.RemoveAt(removeAt);
             changed = true;
             StopListening();
+        }
+
+        // Keys changed in the game's own options win over the ones above, which would be puzzling without a note.
+        if (action.PlayerBindings is { } own)
+        {
+            W.Text($"Changed by the player: {(own.Count == 0 ? "off" : string.Join("  |  ", own))}", Theme.Accent, Theme.Small);
+            ImGui.SameLine(0, Theme.S(10));
+            if (W.Pill("##resetplayer", "Reset", primary: false)) Actions.ResetPlayerBindings(action);
+            W.Spacing(4);
         }
 
         // Add binding: single control, or a composite from keys for axes and vectors.
