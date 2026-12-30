@@ -132,6 +132,13 @@ public sealed unsafe class Texture2D : IDisposable
         return FromPixels(device, image.Width, image.Height, image.Data, filter, repeat, assetPath);
     }
 
+    /// <summary>Decodes a PNG, JPG, BMP, TGA or GIF from a stream, such as an embedded resource.</summary>
+    public static Texture2D FromImage(GraphicsDevice device, Stream stream, TextureFilter filter = TextureFilter.Nearest, string name = "image")
+    {
+        var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+        return FromPixels(device, image.Width, image.Height, image.Data, filter, name: name);
+    }
+
     /// <summary>A 1x1 white texture, handy for drawing solid-colored sprites.</summary>
     public static Texture2D White(GraphicsDevice device) =>
         FromPixels(device, 1, 1, [255, 255, 255, 255], name: "white");

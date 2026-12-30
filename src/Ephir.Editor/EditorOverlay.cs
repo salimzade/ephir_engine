@@ -21,7 +21,7 @@ namespace Ephir.Editor;
 public sealed unsafe partial class EditorOverlay : IGameOverlay
 {
     EphirGame _game = null!;
-    EditorSettings _settings = null!;
+    readonly EditorSettings _settings = EditorSettings.Load();
     ImGuiRenderer _renderer = null!;
     ImGuiInput _input = null!;
     Toasts _toasts = null!;
@@ -44,20 +44,9 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
     public void Attach(EphirGame game)
     {
         _game = game;
-        _settings = EditorSettings.Load();
         _visible = _settings.ShowEditorOnLaunch;
         _paused = _settings.StartPaused;
-
-        ImGui.CreateContext();
-        var io = ImGui.GetIO();
-        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
-        io.NativePtr->IniFilename = null; // the layout is fixed; preferences live in EditorSettings
-
-        Theme.LoadFonts(ScaleSetting);
-        Theme.Apply(_settings);
-
-        _renderer = new ImGuiRenderer(game.Graphics);
-        _renderer.RebuildFontAtlas();
+        CreateRenderer(game);
         _input = new ImGuiInput(game.Input.Raw);
         _toasts = new Toasts { Muted = _settings.Toasts == 2 };
         _inputPage = new InputPanel(game.Input, _toasts);
@@ -109,6 +98,22 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         Log.Info(_scene is null
             ? "Editor ready. F1 hides/shows the editor; click the game to control it."
             : "Editor ready. Press Play (Ctrl+P) to run the scene; edit it in the Hierarchy and Inspector.");
+    }
+
+    /// <summary>ImGui and its fonts: at the first splash frame, or in <see cref="Attach"/> without a splash.</summary>
+    void CreateRenderer(EphirGame game)
+    {
+        if (_renderer is not null) return;
+        ImGui.CreateContext();
+        var io = ImGui.GetIO();
+        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
+        io.NativePtr->IniFilename = null; // the layout is fixed; preferences live in EditorSettings
+
+        Theme.LoadFonts(ScaleSetting);
+        Theme.Apply(_settings);
+
+        _renderer = new ImGuiRenderer(game.Graphics);
+        _renderer.RebuildFontAtlas();
     }
 
     void OpenAnimation(string path)
@@ -167,10 +172,42 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         _toasts.Push(title, message, kind, level == LogLevel.Error ? 10 : 6);
     }
 
+    // ---------------------------------------------------------------- splash
+
+    SplashScreen? _splash;
+
+    public (int Width, int Height)? SplashSize => _settings.ShowEditorOnLaunch ? SplashScreen.SizeFor(ScaleSetting) : null;
+    public bool IsLoading { get; private set; }
+
+    public void Loading(EphirGame game, string step, float progress)
+    {
+        CreateRenderer(game);
+        _splash ??= new SplashScreen(game.Graphics, _renderer);
+        IsLoading = true;
+        game.Window.PollEvents(); // keeps the OS from calling the window unresponsive
+        // The surface may need a second try right after the window opened.
+        for (int i = 0; i < 3; i++)
+        {
+            if (!game.Graphics.TryBeginFrame(out var frame)) continue;
+            _splash.Draw(frame, game.Window, step, progress, 0);
+            game.Graphics.EndFrame();
+            return;
+        }
+    }
+
     // ---------------------------------------------------------------- frame hooks
 
     public void BeginFrame(GameTime time)
     {
+        if (IsLoading)
+        {
+            _input.ConsumeToggle();
+            _scene?.PrepareFrame(true, time.DeltaTime); // compiles the scripts and swaps them in
+            IsLoading = _scene is { ScriptStatus: Scripting.ScriptStatus.Compiling };
+            if (IsLoading) return;
+            _splash?.Dispose();
+            _splash = null;
+        }
         if (_input.ConsumeToggle()) _visible = !_visible;
         _stats.Record(time);
         _toasts.Muted = _settings.Toasts == 2;
@@ -198,6 +235,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
 
     public bool ShouldUpdateGame()
     {
+        if (IsLoading) return false;
         if (!_visible || !_paused) return true;
         if (!_stepRequested) return false;
         _stepRequested = false;
@@ -212,6 +250,12 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             Theme.LoadFonts(ScaleSetting);
             _renderer.RebuildFontAtlas();
             Theme.Apply(_settings);
+        }
+
+        if (_splash is { } splash)
+        {
+            splash.Draw(frame, _game.Window, "Compiling scripts", 0.65f, _game.Time.UnscaledDeltaTime);
+            return;
         }
 
         var io = ImGui.GetIO();
@@ -538,6 +582,15 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
     public void Dispose()
     {
         if (_renderer is null) return;
+        _splash?.Dispose();
+        _splash = null;
+        if (_game is null) // the game failed to load: only the splash was up
+        {
+            _renderer.Dispose();
+            ImGui.DestroyContext();
+            _renderer = null!;
+            return;
+        }
         Log.Logged -= OnLogged;
         _game.Window.FilesDropped -= _onDrop;
         _game.Input.BlockMouse = _game.Input.BlockKeyboard = false;

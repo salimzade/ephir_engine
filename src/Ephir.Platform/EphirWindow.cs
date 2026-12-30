@@ -22,15 +22,19 @@ public sealed class EphirWindow : IDisposable
     /// <summary>Raised with full paths when files or folders are dragged from the OS onto the window.</summary>
     public event Action<string[]>? FilesDropped;
 
-    public EphirWindow(WindowSettings settings)
+    /// <param name="settings">The game's window.</param>
+    /// <param name="splash">Starts as a hidden borderless window of this size instead: see <see cref="ShowSplash"/>.</param>
+    public EphirWindow(WindowSettings settings, (int Width, int Height)? splash = null)
     {
         Settings = settings;
+        IsSplash = splash is not null;
         var options = WindowOptions.Default with
         {
             Title = settings.Title,
-            Size = new Vector2D<int>(settings.Width, settings.Height),
+            Size = splash is { } s ? new Vector2D<int>(s.Width, s.Height) : new Vector2D<int>(settings.Width, settings.Height),
+            IsVisible = splash is null,
             API = GraphicsAPI.None,
-            WindowBorder = settings.Resizable ? WindowBorder.Resizable : WindowBorder.Fixed,
+            WindowBorder = splash is null ? Border : WindowBorder.Hidden,
             ShouldSwapAutomatically = false,
             IsEventDriven = false,
         };
@@ -43,6 +47,37 @@ public sealed class EphirWindow : IDisposable
     {
         _window.Initialize();
         Input = new Input(_window.CreateInput());
+    }
+
+    WindowBorder Border => Settings.Resizable ? WindowBorder.Resizable : WindowBorder.Fixed;
+
+    /// <summary>The window is still the small one shown while loading.</summary>
+    public bool IsSplash { get; private set; }
+
+    /// <summary>Shows the splash window. Call when there is something to draw in it, so it doesn't open empty.</summary>
+    public void ShowSplash()
+    {
+        Center();
+        _window.IsVisible = true;
+    }
+
+    /// <summary>Turns the splash window into the game's.</summary>
+    public void OpenMain()
+    {
+        if (!IsSplash) return;
+        IsSplash = false;
+        _window.IsVisible = false; // or the frame and the size would be seen changing one after the other
+        _window.WindowBorder = Border;
+        _window.Size = new Vector2D<int>(Settings.Width, Settings.Height);
+        Center();
+        _window.IsVisible = true;
+        _window.DoEvents(); // takes in the new size before the next frame
+    }
+
+    void Center()
+    {
+        try { _window.Center(); }
+        catch (Exception e) { Log.Trace($"The window can't be centered: {e.Message}"); } // Wayland places windows itself
     }
 
     public bool IsClosing => _window.IsClosing;

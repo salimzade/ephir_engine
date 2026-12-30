@@ -8,6 +8,18 @@ namespace Ephir;
 /// </summary>
 public interface IGameOverlay : IDisposable
 {
+    /// <summary>
+    /// Size of a small borderless window to show while the game loads; the game's own window opens when
+    /// <see cref="IsLoading"/> turns false. Null opens the game's window right away.
+    /// </summary>
+    (int Width, int Height)? SplashSize => null;
+
+    /// <summary>Called before each step of loading, with the splash window open: draw a frame that says what comes next.</summary>
+    void Loading(EphirGame game, string step, float progress) { }
+
+    /// <summary>True while the overlay is still getting ready after <see cref="Attach"/>. It draws the splash itself meanwhile.</summary>
+    bool IsLoading => false;
+
     /// <summary>Called once, after the game's <c>Init</c>.</summary>
     void Attach(EphirGame game);
 

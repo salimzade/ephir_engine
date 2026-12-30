@@ -103,20 +103,29 @@ public abstract class EphirGame : IDisposable
     {
         Log.Info("Ephir starting");
         NativeLibraries.Install();
-        Window = new EphirWindow(ConfigureWindow());
+        var splash = Overlay?.SplashSize;
+        Window = new EphirWindow(ConfigureWindow(), splash);
         Window.Initialize();
         Graphics = new GraphicsDevice(Window);
+        void Loading(string step, float progress)
+        {
+            if (splash is not null) Overlay!.Loading(this, step, progress);
+        }
+        if (splash is not null) Window.ShowSplash();
+        Loading("Starting", 0.1f);
         Audio = new Audio.AudioEngine(useDevice: Environment.GetEnvironmentVariable("EPHIR_NO_AUDIO") != "1");
 
-        var (ww, wh) = Window.Size;
+        var (ww, wh) = splash is null ? Window.Size : (Window.Settings.Width, Window.Settings.Height);
         Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
         LoadInputActions();
+        Loading("Loading the game", 0.25f);
         Init();
+        Loading("Opening the editor", 0.5f);
         Overlay?.Attach(this);
 
         var clock = Stopwatch.StartNew();
         double previous = 0, accumulator = 0, fpsTimer = 0;
-        long frames = 0;
+        long frames = 0, shown = 0; // shown: without those of the splash
         int fpsFrames = 0;
         float fps = 0;
 
@@ -150,6 +159,8 @@ public abstract class EphirGame : IDisposable
             (ww, wh) = Window.Size;
             Viewport = new GameViewport(Vector2.Zero, new Vector2(ww, wh));
             Overlay?.BeginFrame(realTime); // tools run in real time, paused or not
+            bool loading = Overlay?.IsLoading ?? false;
+            if (Window.IsSplash && !loading) Window.OpenMain();
 
             if (Overlay?.ShouldUpdateGame() ?? true)
             {
@@ -184,7 +195,7 @@ public abstract class EphirGame : IDisposable
                     });
                 }
                 Graphics.EndFrame();
-                AutoScreenshot(frames);
+                if (!loading) AutoScreenshot(shown++);
                 frames++;
             }
         }

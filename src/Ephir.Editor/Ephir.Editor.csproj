@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Icons\*.svg" LogicalName="icons/%(Filename).svg" />
+    <EmbeddedResource Include="Images\*.png" LogicalName="images/%(Filename).png" />
     <InternalsVisibleTo Include="Ephir.Tests" />
   </ItemGroup>
 </Project>

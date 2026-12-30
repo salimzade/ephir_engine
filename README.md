@@ -9,7 +9,8 @@ dotnet run --project samples/Ephir.Sandbox
 ```
 
 An isometric playground (grass-and-stone grid, instanced 3D blocks, trees, a pixel-art hero) inside the
-Ephir editor. Add `--no-editor` to run the bare game.
+Ephir editor. A small splash window shows while the scene loads and the scripts compile. Add `--no-editor` to run the
+bare game.
 
 In VS Code, install the C# extension and press F5 (Run and Debug): **Ephir: Editor** or **Ephir: Game without the
 editor**. It builds first, and breakpoints work in the engine and in `Assets/Scripts`.
