@@ -1,6 +1,7 @@
 using System.Numerics;
 using Ephir.Editor.Ui;
 using Ephir.Scenes;
+using Ephir.Scenes.Components;
 using ImGuiNET;
 
 namespace Ephir.Editor.SceneEditing;
@@ -243,7 +244,17 @@ sealed partial class SceneEditor
         ImGui.TextUnformatted(m.Label);
         ImGui.PopStyleColor();
         ImGui.PopFont();
-        if (ImGui.IsItemHovered() && (m.Tooltip is not null || overridden))
+        // The animator writes these every frame, so an edit here would be lost at once.
+        bool animated = c is SpriteRenderer && m.Name is nameof(SpriteRenderer.Texture) or nameof(SpriteRenderer.Columns)
+                            or nameof(SpriteRenderer.Rows) or nameof(SpriteRenderer.Frame)
+                        && c.GetComponent<SpriteAnimator>() is { Asset: not null };
+        // A curve or gradient takes over from the plain start and end values.
+        bool replaced = c is ParticleSystem ps && (m.Name == nameof(ParticleSystem.EndSize) && ps.SizeOverLife is not null
+            || m.Name is nameof(ParticleSystem.StartColor) or nameof(ParticleSystem.EndColor) && ps.ColorOverLife is not null);
+        if (replaced && ImGui.IsItemHovered())
+            W.Tooltip(m.Name == nameof(ParticleSystem.EndSize) ? "Size Over Life is used instead." : "Color Over Life is used instead.");
+        else if (animated && ImGui.IsItemHovered()) W.Tooltip("Set by the Sprite Animator on this entity: change it in the animation file.");
+        else if (ImGui.IsItemHovered() && (m.Tooltip is not null || overridden))
             W.Tooltip((m.Tooltip ?? "") + (overridden ? (m.Tooltip is null ? "" : "\n\n") + "Differs from the prefab. Right-click to revert." : ""));
         if (overridden && ImGui.BeginPopupContextItem($"##ov{m.Name}"))
         {
@@ -258,6 +269,7 @@ sealed partial class SceneEditor
         object? result = value;
         bool changed = false;
         ImGui.PushFont(Theme.Regular);
+        ImGui.BeginDisabled(animated || replaced);
 
         switch (value)
         {
@@ -266,7 +278,7 @@ sealed partial class SceneEditor
                 result = b;
                 break;
             case int i when m.Range is { } r:
-                changed = ImGui.SliderInt(id, ref i, (int)r.Min, (int)r.Max);
+                changed = ImGui.SliderInt(id, ref i, (int)r.Min, (int)r.Max, "%d", SliderFlags(r));
                 result = i;
                 break;
             case int i:
@@ -274,7 +286,7 @@ sealed partial class SceneEditor
                 result = i;
                 break;
             case float f when m.Range is { } r:
-                changed = ImGui.SliderFloat(id, ref f, r.Min, r.Max, "%.2f");
+                changed = ImGui.SliderFloat(id, ref f, r.Min, r.Max, "%.2f", SliderFlags(r));
                 result = f;
                 break;
             case float f:
@@ -322,6 +334,16 @@ sealed partial class SceneEditor
                     changed = AssetPicker(id, new AssetAttribute(Prefabs.Extension), ref s);
                     result = s.Length == 0 ? null : new Prefab(s);
                 }
+                else if (m.Type == typeof(Curve))
+                {
+                    changed = CurveField(id, (Curve?)value, () => DefaultCurve(c, m), m.Tooltip, out var curve);
+                    result = curve;
+                }
+                else if (m.Type == typeof(Gradient))
+                {
+                    changed = GradientField(id, (Gradient?)value, () => DefaultGradient(c), m.Tooltip, out var gradient);
+                    result = gradient;
+                }
                 else if (m.Type == typeof(Entity))
                 {
                     changed = EntityPicker(id, (Entity?)value, out var picked);
@@ -330,6 +352,7 @@ sealed partial class SceneEditor
                 else W.Text($"({m.Type.Name})", Theme.TextMuted);
                 break;
         }
+        ImGui.EndDisabled();
         ImGui.PopFont();
 
         if (changed)
@@ -339,6 +362,13 @@ sealed partial class SceneEditor
             Scene.SafeCall(c, c.OnValidate, "OnValidate");
         }
     }
+
+    /// <summary>
+    /// Wide ranges (a radius of 0.01 to 50) use a logarithmic scale: on a linear one a single pixel would jump past every
+    /// small value.
+    /// </summary>
+    static ImGuiSliderFlags SliderFlags(RangeAttribute range) =>
+        range.Min > 0 && range.Max / range.Min >= 500 ? ImGuiSliderFlags.Logarithmic : ImGuiSliderFlags.None;
 
     static Vector4 ToSrgb(Color c) => new(Encode(c.R), Encode(c.G), Encode(c.B), c.A);
     static Color FromSrgb(Vector4 v) => new(Decode(v.X), Decode(v.Y), Decode(v.Z), v.W);

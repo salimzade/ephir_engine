@@ -2,6 +2,7 @@ using System.Numerics;
 using Ephir.Editor.Ui;
 using Ephir.Graphics;
 using Ephir.Scenes;
+using Ephir.Scenes.Ui;
 using ImGuiNET;
 
 namespace Ephir.Editor.SceneEditing;
@@ -426,10 +427,20 @@ sealed partial class SceneEditor
 
     // ---------------------------------------------------------------- drawing
 
+    /// <summary>Outlines the selected UI element, which may have nothing visible of its own.</summary>
+    void DrawUiFrame(Vector2 origin, Vector2 size)
+    {
+        if (_shownCanvas is not { } canvas || canvas.Bounds.Width <= 0 || canvas.Bounds.Height <= 0) return;
+        if (Selected is not { ActiveInHierarchy: true } e || e.GetComponent<UiTransform>() is not { } ui) return;
+        var scale = size / canvas.Bounds.Size;
+        ImGui.GetWindowDrawList().AddRect(origin + ui.Rect.Min * scale, origin + ui.Rect.Max * scale, Theme.U32(Theme.Accent), 0, ImDrawFlags.None, Theme.S(1.5f));
+    }
+
     /// <summary>Draws the handles over the viewport image. Call after the image so they sit on top.</summary>
     public void DrawGizmo(Vector2 origin, Vector2 size)
     {
         if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
+        DrawUiFrame(origin, size);
         if (BuildGizmo(cam, origin, size) is not { } g) return;
         var dl = ImGui.GetWindowDrawList();
         dl.PushClipRect(origin, origin + size, true);
