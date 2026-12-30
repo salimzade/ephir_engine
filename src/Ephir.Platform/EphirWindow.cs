@@ -1,7 +1,10 @@
+using Silk.NET.Core;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
+using Silk.NET.Input.Glfw;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;
+using Silk.NET.Windowing.Glfw;
 
 namespace Ephir.Platform;
 
@@ -26,6 +29,9 @@ public sealed class EphirWindow : IDisposable
     /// <param name="splash">Starts as a hidden borderless window of this size instead: see <see cref="ShowSplash"/>.</param>
     public EphirWindow(WindowSettings settings, (int Width, int Height)? splash = null)
     {
+        // Silk looks for these by the files next to the program, which a built game doesn't have (one executable).
+        GlfwWindowing.RegisterPlatform();
+        GlfwInput.RegisterPlatform();
         Settings = settings;
         IsSplash = splash is not null;
         var options = WindowOptions.Default with
@@ -46,7 +52,22 @@ public sealed class EphirWindow : IDisposable
     public void Initialize()
     {
         _window.Initialize();
+        if (Settings.Fullscreen && !IsSplash) _window.WindowState = WindowState.Fullscreen;
         Input = new Input(_window.CreateInput());
+    }
+
+    /// <summary>
+    /// Shows a picture (RGBA) as the window's icon. Does nothing where the system takes the icon from elsewhere:
+    /// macOS from the app, Wayland from the desktop file.
+    /// </summary>
+    public void SetIcon(int width, int height, byte[] rgba)
+    {
+        try
+        {
+            int[] sizes = [16, 32, 48, 256];
+            _window.SetWindowIcon(sizes.Select(s => new RawImage(s, s, IconImage.Square(width, height, rgba, s))).ToArray());
+        }
+        catch (Exception e) { Log.Trace($"No window icon: {e.Message}"); }
     }
 
     WindowBorder Border => Settings.Resizable ? WindowBorder.Resizable : WindowBorder.Fixed;

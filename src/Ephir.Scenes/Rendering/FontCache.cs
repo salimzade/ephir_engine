@@ -24,7 +24,7 @@ public sealed class FontCache : IDisposable
         {
             try
             {
-                font = Font.FromTrueType(_device, File.ReadAllBytes(Assets.Path(key)), Path.GetFileNameWithoutExtension(key));
+                font = Font.FromTrueType(_device, Assets.ReadBytes(key), Path.GetFileNameWithoutExtension(key));
             }
             catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
             {

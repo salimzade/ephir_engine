@@ -140,7 +140,7 @@ public sealed unsafe class Texture2D : IDisposable
     public static Texture2D Load(GraphicsDevice device, string assetPath,
         TextureFilter filter = TextureFilter.Nearest, bool repeat = false)
     {
-        var bytes = File.ReadAllBytes(Assets.Path(assetPath));
+        var bytes = Assets.ReadBytes(assetPath);
         var image = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlueAlpha);
         return FromPixels(device, image.Width, image.Height, image.Data, filter, repeat, assetPath);
     }

@@ -8,7 +8,7 @@ namespace Ephir.Audio;
 /// </summary>
 public sealed class AudioClip
 {
-    AudioClip(string name, int channels, int sampleRate, long frames, float[]? samples, string? streamPath)
+    AudioClip(string name, int channels, int sampleRate, long frames, float[]? samples, string? streamPath, Func<Stream>? open = null)
     {
         Name = name;
         Channels = channels;
@@ -16,6 +16,7 @@ public sealed class AudioClip
         Frames = frames;
         Samples = samples;
         StreamPath = streamPath;
+        _open = open;
     }
 
     public string Name { get; }
@@ -36,6 +37,11 @@ public sealed class AudioClip
     /// <summary>The file a streamed clip plays from.</summary>
     internal string? StreamPath { get; }
 
+    readonly Func<Stream>? _open;
+
+    /// <summary>A new reader for a streamed clip, from its start.</summary>
+    internal SoundReader OpenStream() => SoundReader.Open(StreamPath!, _open);
+
     public bool IsStreamed => StreamPath is not null;
 
     /// <summary>A clip from samples in -1..1 (interleaved when stereo): generated sounds, tests.</summary>
@@ -50,11 +56,16 @@ public sealed class AudioClip
     /// Reads a sound file. With <paramref name="stream"/> only the header is read now and the samples come from the
     /// file while it plays (for music). Throws <see cref="FormatException"/> for files it can't read.
     /// </summary>
-    public static AudioClip Load(string path, bool stream = false)
+    public static AudioClip Load(string path, bool stream = false) => Load(path, stream, null);
+
+    /// <summary>Like <see cref="Load(string, bool)"/> for a sound in the game's Assets, packed or not.</summary>
+    public static AudioClip LoadAsset(string assetPath, bool stream = false) => Load(assetPath, stream, () => Assets.OpenRead(assetPath));
+
+    static AudioClip Load(string path, bool stream, Func<Stream>? open)
     {
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        using var reader = SoundReader.Open(path);
-        if (stream) return new AudioClip(name, reader.Channels, reader.SampleRate, reader.Frames, null, path);
+        using var reader = SoundReader.Open(path, open);
+        if (stream) return new AudioClip(name, reader.Channels, reader.SampleRate, reader.Frames, null, path, open);
         var samples = new float[reader.Frames * reader.Channels];
         int read = reader.Read(samples, (int)reader.Frames);
         if (read < reader.Frames) Array.Resize(ref samples, read * reader.Channels);

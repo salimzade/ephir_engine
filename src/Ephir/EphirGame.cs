@@ -71,7 +71,12 @@ public abstract class EphirGame : IDisposable
     /// <summary>Largest frame time the loop will simulate, so a hitch doesn't cause a spiral of catch-up steps.</summary>
     const double MaxFrameTime = 0.25;
 
-    protected virtual WindowSettings ConfigureWindow() => new();
+    /// <summary>How the window opens. By default as <c>Assets/Game.json</c> says (<see cref="GameSettings"/>).</summary>
+    protected virtual WindowSettings ConfigureWindow() => WindowSettings.From(GameSettings.Current);
+
+    /// <summary>A file that gets the log as well, or null.</summary>
+    protected virtual string? LogFile => null;
+
     protected virtual void Init() { }
     protected virtual void FixedUpdate(float dt) { }
     protected virtual void Update(GameTime time) { }
@@ -101,11 +106,40 @@ public abstract class EphirGame : IDisposable
 
     public void Run()
     {
+        if (LogFile is { } file) Log.ToFile(file);
+        try { RunLoop(); }
+        catch (Exception e) when (Report(e)) { throw; }
+        finally { Log.CloseFile(); }
+
+        static bool Report(Exception e)
+        {
+            Log.Error($"The game crashed: {e}");
+            return false;
+        }
+    }
+
+    /// <summary>Gives the window the icon from its settings.</summary>
+    void LoadIcon(string assetPath)
+    {
+        if (assetPath.Length == 0) return;
+        try
+        {
+            var image = StbImageSharp.ImageResult.FromMemory(Assets.ReadBytes(assetPath), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+            Window.SetIcon(image.Width, image.Height, image.Data);
+        }
+        catch (Exception e) { Log.Warn($"Icon {assetPath} could not be loaded: {e.Message}"); }
+    }
+
+    void RunLoop()
+    {
         Log.Info("Ephir starting");
         NativeLibraries.Install();
         var splash = Overlay?.SplashSize;
-        Window = new EphirWindow(ConfigureWindow(), splash);
+        var settings = ConfigureWindow();
+        if (Overlay is not null) settings = settings with { Fullscreen = false }; // the editor needs its window
+        Window = new EphirWindow(settings, splash);
         Window.Initialize();
+        if (Overlay is null) LoadIcon(settings.Icon);
         Graphics = new GraphicsDevice(Window);
         void Loading(string step, float progress)
         {
@@ -207,12 +241,11 @@ public abstract class EphirGame : IDisposable
     /// <summary>Loads <c>Assets/Input.json</c> (or default actions when the game has none) and watches it for edits.</summary>
     void LoadInputActions(bool reload = false)
     {
-        var path = Assets.Path(InputActionSet.DefaultFile);
         try
         {
-            if (File.Exists(path))
+            if (Assets.Exists(InputActionSet.DefaultFile))
             {
-                var json = File.ReadAllText(path);
+                var json = Assets.ReadText(InputActionSet.DefaultFile);
                 if (reload && json == Input.Actions.ToJson()) return; // our own save (e.g. from the editor's Input panel)
                 Input.Actions.Load(json);
                 if (reload) Log.Info($"Input actions reloaded ({Input.Actions.All.Count})");
@@ -223,7 +256,7 @@ public abstract class EphirGame : IDisposable
         {
             Log.Error($"{InputActionSet.DefaultFile} could not be read: {e.Message}");
         }
-        if (_inputWatcher is null && Assets.IsSourceFolder && Directory.Exists(Assets.Root)) _inputWatcher = new FileWatcher(path);
+        if (_inputWatcher is null && Assets.IsSourceFolder && Directory.Exists(Assets.Root)) _inputWatcher = new FileWatcher(Assets.Path(InputActionSet.DefaultFile));
     }
 
     public virtual void Dispose()

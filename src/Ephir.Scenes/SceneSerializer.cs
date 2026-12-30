@@ -52,7 +52,7 @@ public static partial class SceneSerializer
         scene.Path = assetPath;
     }
 
-    public static Scene Load(string assetPath) => FromJson(File.ReadAllText(Assets.Path(assetPath)), assetPath);
+    public static Scene Load(string assetPath) => FromJson(Assets.ReadText(assetPath), assetPath);
 
     // ---------------------------------------------------------------- entities
 

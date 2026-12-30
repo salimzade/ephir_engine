@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\Ephir.Build\Ephir.Build.csproj" />
     <ProjectReference Include="..\Ephir.Scenes\Ephir.Scenes.csproj" />
   </ItemGroup>
   <ItemGroup>

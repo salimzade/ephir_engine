@@ -1,5 +1,4 @@
 using System.Numerics;
-using Ephir.Platform;
 using Ephir.Render2D;
 using Ephir.Physics;
 using Ephir.Scenes;
@@ -9,16 +8,13 @@ namespace Ephir.Sandbox;
 
 /// <summary>
 /// Isometric playground built from scene components (see Town.cs): tile ground, block stacks, trees, a hero
-/// and a follow camera. The scene lives in Assets/Scenes/Town.scene; edit it in the editor or by hand.
+/// and a follow camera. The scene lives in Assets/Scenes/Town.scene; edit it in the editor or by hand. The game's name,
+/// icon and window are in Assets/Game.json.
 /// Play mode: WASD move · Q/E rotate · scroll zoom · Tab camera style · LMB raise block · RMB lower block.
 /// </summary>
 public sealed class SandboxGame : SceneGame
 {
     const int GridSize = 20;
-
-    public override string StartScene => "Scenes/Town.scene";
-
-    protected override WindowSettings ConfigureWindow() => new() { Title = "Ephir Sandbox", Width = 1600, Height = 900 };
 
     protected override void OnInit()
     {
@@ -95,7 +91,7 @@ public sealed class SandboxGame : SceneGame
     static Prefab EnsureTreePrefab(Scene scene)
     {
         var prefab = new Prefab("Prefabs/Tree.prefab");
-        if (File.Exists(Assets.Path(prefab.Path))) return prefab;
+        if (Assets.Exists(prefab.Path)) return prefab;
         var tree = scene.CreateEntity("Tree");
         var sprite = tree.AddComponent<SpriteRenderer>();
         sprite.Texture = "Sprites/tree.png";

@@ -55,6 +55,7 @@ public sealed class SpriteAnimation
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        TypeInfoResolver = SceneJson.Resolver,
     };
 
     /// <summary>Reads and checks an animation. Throws <see cref="FormatException"/> with a readable message when it's wrong.</summary>
@@ -73,7 +74,7 @@ public sealed class SpriteAnimation
         return anim;
     }
 
-    static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, TypeInfoResolver = SceneJson.Resolver };
 
     /// <summary>The file's text: one clip and one transition per line, defaults left out, as you would write it by hand.</summary>
     public string ToJson()
@@ -322,8 +323,7 @@ public static class SpriteAnimations
             if (Cache.TryGetValue(key, out var entry) && now - entry.CheckedAt < CheckIntervalMs) return entry.Animation;
             entry ??= Cache[key] = new Entry();
             entry.CheckedAt = now;
-            var full = Assets.Path(key);
-            var stamp = File.Exists(full) ? File.GetLastWriteTimeUtc(full) : DateTime.MinValue;
+            var stamp = Assets.Stamp(key);
             if (stamp == entry.Stamp) return entry.Animation;
             bool reload = entry.Stamp != default;
             entry.Stamp = stamp;
@@ -334,7 +334,7 @@ public static class SpriteAnimations
             }
             try
             {
-                entry.Animation = SpriteAnimation.Parse(File.ReadAllText(full));
+                entry.Animation = SpriteAnimation.Parse(Assets.ReadText(key));
                 if (reload) Log.Info($"Animation reloaded: {key}");
             }
             catch (Exception e) when (e is FormatException or IOException)
