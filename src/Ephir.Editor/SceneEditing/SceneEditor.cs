@@ -74,7 +74,8 @@ sealed partial class SceneEditor : IDisposable
     public void RecordChange()
     {
         if (IsPlaying) return;
-        _undo.Changing(Scene);
+        if (_pose is { } pose) pose.Suspend(() => _undo.Changing(Scene));
+        else _undo.Changing(Scene);
         Dirty = true;
     }
 
@@ -87,7 +88,8 @@ sealed partial class SceneEditor : IDisposable
         EnsureCamera();
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
-        PreviewSelection(dt);
+        UpdateTimeline(dt);
+        using (PoseTimeline()) PreviewSelection(dt);
         PreviewUi();
     }
 
@@ -379,7 +381,7 @@ sealed partial class SceneEditor : IDisposable
     {
         if (parent is not null && parent.IsSelfOrDescendantOf(e)) return;
         RecordChange();
-        e.SetParent(parent, keepWorldPosition: true, index);
+        KeepTimelineTargets(() => e.SetParent(parent, keepWorldPosition: true, index));
         if (parent is not null) _expanded.Add(parent.Id);
     }
 
@@ -418,6 +420,7 @@ sealed partial class SceneEditor : IDisposable
     public void HandleViewportInput(Vector2 origin, Vector2 size, bool hovered)
     {
         if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
+        using var pose = PoseTimeline(capture: true);
         var io = ImGui.GetIO();
         var mouse = io.MousePos - origin;
         var ray = cam.ScreenPointToRay(mouse, (int)size.X, (int)size.Y);

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -38,6 +40,9 @@ public sealed class SpriteAnimation
     /// <summary>Checked in order every frame; the first that matches switches the clip.</summary>
     public List<AnimationTransition> Transitions { get; set; } = [];
 
+    /// <summary>Where the editor's transition graph shows each clip (and <c>*</c>), in units from its middle.</summary>
+    public Dictionary<string, float[]>? Layout { get; set; }
+
     public AnimationClip? Clip(string? name) =>
         string.IsNullOrEmpty(name) ? null : Clips.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -50,8 +55,6 @@ public sealed class SpriteAnimation
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     /// <summary>Reads and checks an animation. Throws <see cref="FormatException"/> with a readable message when it's wrong.</summary>
@@ -70,7 +73,64 @@ public sealed class SpriteAnimation
         return anim;
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
+    static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The file's text: one clip and one transition per line, defaults left out, as you would write it by hand.</summary>
+    public string ToJson()
+    {
+        static string V<T>(T value) => JsonSerializer.Serialize(value, Plain);
+        static string Block(IEnumerable<string> lines) => "[\n    " + string.Join(",\n    ", lines) + "\n  ]";
+        var parts = new List<string>
+        {
+            $"\"texture\": {V(Texture)}",
+            $"\"columns\": {Columns}",
+            $"\"rows\": {Rows}",
+            "\"clips\": " + Block(Clips.Select(c =>
+            {
+                var s = new StringBuilder($"{{ \"name\": {V(c.Name)}, \"frames\": [{string.Join(", ", c.Frames)}], \"fps\": {V(c.Fps)}");
+                if (!c.Loop) s.Append(", \"loop\": false");
+                if (c.Events.Count > 0)
+                    s.Append($", \"events\": [{string.Join(", ", c.Events.Select(e => $"{{ \"frame\": {e.Frame}, \"name\": {V(e.Name)} }}"))}]");
+                return s.Append(" }").ToString();
+            })),
+        };
+        if (!string.IsNullOrEmpty(Start)) parts.Add($"\"start\": {V(Start)}");
+        if (Transitions.Count > 0)
+            parts.Add("\"transitions\": " + Block(Transitions.Select(t => $"{{ \"from\": {V(t.From)}, \"to\": {V(t.To)}"
+                + (string.IsNullOrWhiteSpace(t.When) ? "" : $", \"when\": {V(t.When)}") + (t.AfterClip ? ", \"afterClip\": true }" : " }"))));
+        if (Layout is { Count: > 0 })
+            parts.Add("\"layout\": { " + string.Join(", ", Layout.Select(l => $"{V(l.Key)}: [{string.Join(", ", l.Value.Select(V))}]")) + " }");
+        return "{\n  " + string.Join(",\n  ", parts) + "\n}\n";
+    }
+
+    // ---------------------------------------------------------------- editing
+
+    /// <summary>Renames a clip wherever the file mentions it. False when the name is empty or taken.</summary>
+    public bool RenameClip(AnimationClip clip, string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0 || name == "*" || Clip(name) is { } other && other != clip) return false;
+        bool Same(string? n) => string.Equals(n, clip.Name, StringComparison.OrdinalIgnoreCase);
+        if (Same(Start)) Start = name;
+        foreach (var t in Transitions)
+        {
+            if (Same(t.From)) t.From = name;
+            if (Same(t.To)) t.To = name;
+        }
+        if (Layout?.Remove(clip.Name, out var at) == true) Layout[name] = at;
+        clip.Name = name;
+        return true;
+    }
+
+    /// <summary>Removes a clip and the transitions from and to it.</summary>
+    public void RemoveClip(AnimationClip clip)
+    {
+        bool Same(string? n) => string.Equals(n, clip.Name, StringComparison.OrdinalIgnoreCase);
+        Clips.Remove(clip);
+        Transitions.RemoveAll(t => Same(t.From) || Same(t.To));
+        Layout?.Remove(clip.Name);
+        if (Same(Start)) Start = null;
+    }
 
     void Validate()
     {
@@ -123,6 +183,29 @@ public sealed class AnimationClip
     public bool Loop { get; set; } = true;
     /// <summary>Named moments, sent to scripts when the clip reaches a frame (footsteps, the hit frame of an attack).</summary>
     public List<AnimationEventMark> Events { get; set; } = [];
+
+    /// <summary>Moves a frame within the clip; its events go with it.</summary>
+    public void MoveFrame(int from, int to)
+    {
+        int frame = Frames[from];
+        Frames.RemoveAt(from);
+        Frames.Insert(to, frame);
+        foreach (var e in Events)
+        {
+            if (e.Frame == from) e.Frame = to;
+            else if (from < e.Frame && e.Frame <= to) e.Frame--;
+            else if (to <= e.Frame && e.Frame < from) e.Frame++;
+        }
+    }
+
+    /// <summary>Removes a frame with its events.</summary>
+    public void RemoveFrame(int index)
+    {
+        Frames.RemoveAt(index);
+        Events.RemoveAll(e => e.Frame == index);
+        foreach (var e in Events)
+            if (e.Frame > index) e.Frame--;
+    }
 
     /// <summary>Length of one play-through in seconds.</summary>
     [JsonIgnore] public float Length => Frames.Count / Fps;

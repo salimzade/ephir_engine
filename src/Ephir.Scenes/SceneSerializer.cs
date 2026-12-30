@@ -250,6 +250,7 @@ public static partial class SceneSerializer
         Prefab p => p.Path,
         Curve c => c.ToJson(),
         Gradient g => g.ToJson(),
+        Animation.Timeline t => t.ToJson(),
         _ => throw new NotSupportedException($"Cannot save values of type {value.GetType().Name}."),
     };
 
@@ -264,6 +265,7 @@ public static partial class SceneSerializer
         if (type == typeof(Prefab)) return node.GetValue<string>() is { Length: > 0 } p ? new Prefab(p) : null;
         if (type == typeof(Curve))
             return new Curve(Rows(node["keys"]).Select(k => new CurveKey(k[0], k[1])), node["smooth"]?.GetValue<bool>() ?? false);
+        if (type == typeof(Animation.Timeline)) return Animation.Timeline.FromJson(node);
         if (type == typeof(Gradient))
             return new Gradient(Rows(node, 5).Select(s => new GradientStop(s[0], new Color(s[1], s[2], s[3], s[4]))));
         if (type.IsEnum) return Enum.Parse(type, node.GetValue<string>(), ignoreCase: true);
@@ -287,7 +289,7 @@ public static partial class SceneSerializer
     }
 
     /// <summary>A number from parsed JSON text or from an in-memory node (which may hold a float or int).</summary>
-    static double Number(JsonNode? node)
+    internal static double Number(JsonNode? node)
     {
         if (node is not JsonValue v) return 0;
         if (v.TryGetValue<double>(out var d)) return d;

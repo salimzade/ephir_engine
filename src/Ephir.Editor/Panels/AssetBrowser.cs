@@ -267,6 +267,14 @@ sealed class AssetBrowser : IDisposable
         }
     }
 
+    /// <summary>An image asset for drawing in other panels; null while it loads or when it doesn't exist.</summary>
+    public (nint Id, int Width, int Height)? ImageFor(string assetPath)
+    {
+        if (assetPath.Length == 0) return null;
+        var full = Path.GetFullPath(Path.Combine(_root, assetPath));
+        return File.Exists(full) && ThumbnailFor(full) is { Texture: { } t } thumb ? (thumb.Id, t.Width, t.Height) : null;
+    }
+
     Thumbnail? ThumbnailFor(string path)
     {
         if (!_thumbnails.TryGetValue(path, out var thumb))

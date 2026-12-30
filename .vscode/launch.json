@@ -1,0 +1,26 @@
+{
+  // The dll is started through dotnet, so the same settings work on Windows and Linux.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Ephir: Editor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    },
+    {
+      "name": "Ephir: Game without the editor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
+      "args": ["--no-editor"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    }
+  ]
+}

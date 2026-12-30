@@ -440,6 +440,7 @@ sealed partial class SceneEditor
     public void DrawGizmo(Vector2 origin, Vector2 size)
     {
         if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
+        using var pose = PoseTimeline();
         DrawUiFrame(origin, size);
         if (BuildGizmo(cam, origin, size) is not { } g) return;
         var dl = ImGui.GetWindowDrawList();
