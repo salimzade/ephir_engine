@@ -248,6 +248,8 @@ public static partial class SceneSerializer
         Color c => new JsonArray(c.R, c.G, c.B, c.A),
         Entity e => e.Id.ToString("N"),
         Prefab p => p.Path,
+        Curve c => c.ToJson(),
+        Gradient g => g.ToJson(),
         _ => throw new NotSupportedException($"Cannot save values of type {value.GetType().Name}."),
     };
 
@@ -260,6 +262,10 @@ public static partial class SceneSerializer
         if (type == typeof(double)) return Number(node);
         if (type == typeof(string)) return node.GetValue<string>();
         if (type == typeof(Prefab)) return node.GetValue<string>() is { Length: > 0 } p ? new Prefab(p) : null;
+        if (type == typeof(Curve))
+            return new Curve(Rows(node["keys"]).Select(k => new CurveKey(k[0], k[1])), node["smooth"]?.GetValue<bool>() ?? false);
+        if (type == typeof(Gradient))
+            return new Gradient(Rows(node, 5).Select(s => new GradientStop(s[0], new Color(s[1], s[2], s[3], s[4]))));
         if (type.IsEnum) return Enum.Parse(type, node.GetValue<string>(), ignoreCase: true);
         var a = node.AsArray().Select(n => (float)Number(n)).ToArray();
         float At(int i) => i < a.Length ? a[i] : 0f;
@@ -268,6 +274,16 @@ public static partial class SceneSerializer
         if (type == typeof(Vector4)) return new Vector4(At(0), At(1), At(2), At(3));
         if (type == typeof(Color)) return new Color(At(0), At(1), At(2), a.Length > 3 ? a[3] : 1f);
         throw new NotSupportedException($"Cannot read values of type {type.Name}.");
+    }
+
+    /// <summary>An array of number arrays, each with at least <paramref name="width"/> numbers.</summary>
+    static IEnumerable<float[]> Rows(JsonNode? node, int width = 2)
+    {
+        foreach (var row in node as JsonArray ?? [])
+        {
+            var numbers = (row as JsonArray ?? []).Select(n => (float)Number(n)).ToArray();
+            yield return numbers.Length >= width ? numbers : throw new FormatException($"Expected {width} numbers, found {numbers.Length}.");
+        }
     }
 
     /// <summary>A number from parsed JSON text or from an in-memory node (which may hold a float or int).</summary>

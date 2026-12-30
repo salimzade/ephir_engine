@@ -5,6 +5,7 @@ using Ephir.Graphics;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Rendering;
+using Ephir.Scenes.Ui;
 using ImGuiNET;
 
 namespace Ephir.Editor.SceneEditing;
@@ -87,6 +88,20 @@ sealed partial class SceneEditor : IDisposable
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
         PreviewSelection(dt);
+        PreviewUi();
+    }
+
+    UiCanvas? _shownCanvas;
+
+    /// <summary>The scene view leaves the game's UI out, except the canvas being edited.</summary>
+    void PreviewUi()
+    {
+        UiCanvas? canvas = null;
+        for (var e = Selected; e is not null && canvas is null; e = e.Parent) canvas = e.GetComponent<UiCanvas>();
+        if (canvas == _shownCanvas) return;
+        if (_shownCanvas is not null) _shownCanvas.ShowInSceneView = false;
+        if (canvas is not null) canvas.ShowInSceneView = true;
+        _shownCanvas = canvas;
     }
 
     HashSet<IEditorPreview> _previewing = [], _previewNext = [];
@@ -501,8 +516,11 @@ sealed partial class SceneEditor : IDisposable
     {
         if (ctx.IsEditorView && _settings.ShowGrid) DrawGrid(ctx);
         if (_settings.ShowColliders && (ctx.IsEditorView || !IsPlaying)) DrawColliders(ctx);
-        if (GameGetsInput || Selected is not { } e || !e.ActiveInHierarchy) return;
-        DrawColliders(ctx, e);
+        if (Selected is not { } e || !e.ActiveInHierarchy) return;
+        // Also while the game plays, so collider settings can be tuned against the moving game.
+        if (!GameGetsInput || _settings.ShowColliders) DrawColliders(ctx, e);
+        if (GameGetsInput) return;
+        if (ctx.IsEditorView && e.GetComponent<SceneCamera>() is { Enabled: true } camera) DrawCameraView(ctx, camera.Camera);
 
         var accent = Linear(Theme.Accent, 1f);
         if (BoundsOf(e) is { } b)
@@ -541,6 +559,23 @@ sealed partial class SceneEditor : IDisposable
                     c.DrawOutline((a, b) => ctx.DrawOverlayLine(a, b, bright));
                 }
             }
+        }
+    }
+
+    /// <summary>What a camera sees: its frame at the point it looks at, and the lines from the eye for a perspective one.</summary>
+    static void DrawCameraView(RenderContext ctx, Camera camera)
+    {
+        var color = new Color(1f, 1f, 1f, 0.8f);
+        float halfHeight = camera.Projection == CameraProjection.Orthographic
+            ? camera.OrthoSize / 2
+            : camera.Distance * MathF.Tan(camera.FieldOfView * MathF.PI / 360f);
+        var right = camera.Right * (halfHeight * ctx.AspectRatio);
+        var up = camera.Up * halfHeight;
+        Span<Vector3> corners = [camera.Target - right - up, camera.Target + right - up, camera.Target + right + up, camera.Target - right + up];
+        for (int i = 0; i < 4; i++)
+        {
+            ctx.DrawOverlayLine(corners[i], corners[(i + 1) % 4], color);
+            if (camera.Projection == CameraProjection.Perspective) ctx.DrawOverlayLine(camera.Position, corners[i], color);
         }
     }
 

@@ -181,7 +181,7 @@ public sealed class SphereCollider : Collider
 public sealed class CapsuleCollider : Collider
 {
     [Range(0.01f, 50f)] public float Radius = 0.25f;
-    [Range(0.02f, 100f), Tooltip("Total height, round ends included.")] public float Height = 1f;
+    [Range(0.02f, 100f), Tooltip("Total height, round ends included. Never less than twice the radius: below that the shape is a ball.")] public float Height = 1f;
 
     protected override void Fit(Vector3 min, Vector3 max)
     {

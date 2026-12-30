@@ -10,21 +10,9 @@
           "type": "Ephir.Scenes.Transform",
           "data": {
             "Enabled": true,
-            "LocalPosition": [
-              0,
-              0,
-              0
-            ],
-            "LocalEulerAngles": [
-              0,
-              0,
-              0
-            ],
-            "LocalScale": [
-              1,
-              1,
-              1
-            ]
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
           }
         },
         {
@@ -39,50 +27,21 @@
             "DestroyWhenDone": true,
             "MaxParticles": 64,
             "Burst": 14,
-            "Lifetime": [
-              0.45,
-              0.9
-            ],
-            "Speed": [
-              0.8,
-              1.8
-            ],
-            "StartSize": [
-              0.22,
-              0.36
-            ],
+            "Lifetime": [0.45, 0.9],
+            "Speed": [0.8, 1.8],
+            "StartSize": [0.22, 0.36],
             "EndSize": 2.2,
-            "StartRotation": [
-              0,
-              360
-            ],
-            "RotationSpeed": [
-              -60,
-              60
-            ],
+            "StartRotation": [0, 360],
+            "RotationSpeed": [-60, 60],
             "Gravity": -0.6,
             "Drag": 3.5,
-            "StartColor": [
-              0.93,
-              0.86,
-              0.72,
-              0.9
-            ],
-            "EndColor": [
-              0.93,
-              0.86,
-              0.72,
-              0
-            ],
+            "StartColor": [0.93, 0.86, 0.72, 0.9],
+            "EndColor": [0.93, 0.86, 0.72, 0],
             "FadeIn": 0,
             "Shape": "Circle",
             "Radius": 0.5,
             "ConeAngle": 25,
-            "BoxSize": [
-              1,
-              1,
-              1
-            ],
+            "BoxSize": [1, 1, 1],
             "Space": "World",
             "Texture": "Sprites/puff.png",
             "Blend": "Alpha",
@@ -91,7 +50,8 @@
             "SheetRows": 1,
             "SheetMode": "OverLifetime",
             "SheetCycles": 1,
-            "Seed": 0
+            "Seed": 0,
+            "Softness": 0.2
           }
         }
       ]

@@ -181,7 +181,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         if (_depthTexture is not null) Api.TextureRelease(_depthTexture);
         var desc = new TextureDescriptor
         {
-            Usage = TextureUsage.RenderAttachment,
+            Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding,
             Dimension = TextureDimension.Dimension2D,
             Size = new Extent3D((uint)width, (uint)height, 1),
             Format = DepthFormat,

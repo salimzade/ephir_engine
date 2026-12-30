@@ -142,9 +142,10 @@ from every system are sorted back to front together; additive ones glow on top. 
 | Group | Settings |
 |---|---|
 | Emission | Play on start, looping, duration, rate over time, rate over distance (trails, footstep dust), burst, max particles, destroy when done |
-| Particles | Lifetime, speed, start size and end size, rotation and spin, gravity (negative rises), drag, start and end color, fade in |
+| Particles | Lifetime, speed, start size and end size, rotation and spin, gravity (negative rises), drag, start and end color, fade in; size, speed and color over life as curves and a gradient |
+| Collisions | Collide (bounce, surface friction, life lost on hit), emit on hit, emit on death, inherit velocity |
 | Shape | Point, sphere, hemisphere, circle (flat on the ground), cone, box; world or local space |
-| Look | Texture or sheet (columns × rows, over lifetime or random frame), alpha or additive blend, facing |
+| Look | Texture or sheet (columns × rows, over lifetime or random frame), alpha or additive blend, softness, facing |
 
 Select an entity in the editor and its particle systems (and its children's) play right there, without Play. For a
 one-shot effect make a prefab with Looping off and Destroy When Done on, then spawn it:
@@ -157,6 +158,17 @@ var sparks = GetComponent<ParticleSystem>()!;
 sparks.Emit(20);            // a burst now
 sparks.Play(); sparks.Stop();
 ```
+
+**Curves and gradients.** Click *None* next to **Size Over Life** or **Color Over Life** to start from the plain values
+and open the editor: click to add a point, drag to move it, right-click to remove it. Your own components can have such
+fields too: `public Curve? Falloff;`, `public Gradient? Tint;`, read with `Falloff.Evaluate(t)` for `t` in 0..1.
+
+**Collisions.** **Collide** makes particles bounce off colliders (one raycast per particle and frame, so use it for
+tens or hundreds of particles, not thousands). For sparks or splashes add a child with its own Particle System and
+point **Emit On Hit** or **Emit On Death** at it: it emits its **Burst** there and no longer plays on its own.
+
+**Soft particles.** **Softness** fades a particle out just in front of solid things, so smoke doesn't end in a hard line
+where it meets the ground.
 
 ### Text and UI
 

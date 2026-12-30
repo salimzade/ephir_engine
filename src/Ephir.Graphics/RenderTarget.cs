@@ -26,7 +26,7 @@ public sealed unsafe class RenderTarget : IDisposable
 
         var desc = new TextureDescriptor
         {
-            Usage = TextureUsage.RenderAttachment,
+            Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding,
             Dimension = TextureDimension.Dimension2D,
             Size = new Extent3D((uint)Width, (uint)Height, 1),
             Format = GraphicsDevice.DepthFormat,

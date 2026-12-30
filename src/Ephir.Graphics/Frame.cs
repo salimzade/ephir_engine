@@ -25,6 +25,11 @@ public sealed unsafe class Frame
     public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
     public int Height => _target?.Height ?? _device.Height;
 
+    internal TextureView* DepthView => _target is null ? _device.DepthView : _target.DepthView;
+
+    /// <summary>Identifies the current depth buffer: bind groups made with <see cref="BindingEntry.Depth"/> last until it changes.</summary>
+    public nint DepthBufferId => (nint)DepthView;
+
     /// <summary>
     /// Redirects following passes into <paramref name="target"/> (null = the window).
     /// Game code calling <see cref="BeginPass"/> needs no changes; this is how the editor shows the game in a panel.
@@ -75,8 +80,10 @@ public sealed unsafe class Frame
     /// Opens a render pass that draws into the back buffer.
     /// Pass a color to clear first, or null to keep what is already there.
     /// The depth buffer is cleared too unless <paramref name="clearDepth"/> is false.
+    /// With <paramref name="readDepth"/> it is kept and can't be written, so shaders may read it
+    /// (see <see cref="BindingEntry.Depth"/>); depth testing still works.
     /// </summary>
-    public RenderPass BeginPass(Color? clear = null, bool clearDepth = true)
+    public RenderPass BeginPass(Color? clear = null, bool clearDepth = true, bool readDepth = false)
     {
         var c = clear ?? Color.Black;
         var attachment = new RenderPassColorAttachment
@@ -89,9 +96,10 @@ public sealed unsafe class Frame
         };
         var depth = new RenderPassDepthStencilAttachment
         {
-            View = _target is null ? _device.DepthView : _target.DepthView,
-            DepthLoadOp = clearDepth ? LoadOp.Clear : LoadOp.Load,
-            DepthStoreOp = StoreOp.Store,
+            View = DepthView,
+            DepthReadOnly = readDepth,
+            DepthLoadOp = readDepth ? LoadOp.Undefined : clearDepth ? LoadOp.Clear : LoadOp.Load,
+            DepthStoreOp = readDepth ? StoreOp.Undefined : StoreOp.Store,
             DepthClearValue = 1f,
             StencilLoadOp = LoadOp.Undefined, // depth-only format: no stencil aspect
             StencilStoreOp = StoreOp.Undefined,

@@ -111,6 +111,9 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     [Tooltip("Size at death, as a multiple of the start size (2 = grows to double, 0 = shrinks away).")]
     public float EndSize = 1f;
 
+    [Tooltip("Size over the particle's life, as a multiple of the start size. Replaces End Size.")]
+    public Curve? SizeOverLife;
+
     [Tooltip("Start rotation in degrees (min, max).")]
     public Vector2 StartRotation;
 
@@ -123,10 +126,16 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     [Tooltip("Air resistance: how fast particles lose speed.")]
     [Range(0f, 10f)] public float Drag;
 
+    [Tooltip("Multiplies the particle's movement over its life (1 = as is, 0 = standing still).")]
+    public Curve? SpeedOverLife;
+
     [Tooltip("Color (and opacity) at birth, blended to End Color over the particle's life.")]
     public Color StartColor = Color.White;
 
     public Color EndColor = new(1f, 1f, 1f, 0f);
+
+    [Tooltip("Color and opacity over the particle's life. Replaces Start Color and End Color.")]
+    public Gradient? ColorOverLife;
 
     [Tooltip("Fraction of the life spent fading in from transparent (soft smoke).")]
     [Range(0f, 1f)] public float FadeIn;
@@ -144,6 +153,29 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
     public ParticleSpace Space = ParticleSpace.World;
 
+    // ---------------------------------------------------------------- collisions and sub-emitters
+
+    [Tooltip("Bounce off colliders (not triggers). Costs a raycast per particle and frame.")]
+    public bool Collide;
+
+    [Tooltip("Speed kept when bouncing: 0 = stays on the surface, 1 = bounces back at full speed.")]
+    [Range(0f, 1f)] public float Bounce = 0.4f;
+
+    [Tooltip("Speed along the surface lost at each bounce, and while lying on it.")]
+    [Range(0f, 1f)] public float SurfaceFriction = 0.3f;
+
+    [Tooltip("Share of its lifetime a particle loses at each bounce. 1 = dies on contact (rain, bullets).")]
+    [Range(0f, 1f)] public float LifeLostOnHit;
+
+    [Tooltip("An entity (usually a child) whose Particle System emits its Burst where a particle dies: sparks, splashes.")]
+    public Entity? EmitOnDeath;
+
+    [Tooltip("An entity (usually a child) whose Particle System emits its Burst where a particle hits something. Needs Collide.")]
+    public Entity? EmitOnHit;
+
+    [Tooltip("Share of the particle's velocity passed on to the particles emitted on its death or hit.")]
+    [Range(0f, 1f)] public float InheritVelocity;
+
     // ---------------------------------------------------------------- look
 
     [Tooltip("Particle image or sprite sheet. Empty: a soft round dot.")]
@@ -151,6 +183,9 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     public string Texture = "";
 
     public ParticleBlend Blend = ParticleBlend.Alpha;
+
+    [Tooltip("Fade out within this distance (world units) in front of solid things, so smoke doesn't end in a hard line. 0: off.")]
+    [Range(0f, 2f)] public float Softness;
 
     [Tooltip("Billboard: faces the camera. Ground: lies flat (rings, splats). Upright billboard: stands vertical.")]
     public SpriteFacing Facing = SpriteFacing.Billboard;
@@ -174,6 +209,7 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     int _count;
     float _time, _emitDebt, _previewIdle;
     bool _emitting, _burstPending, _played;
+    bool _isSubEmitter, _previewDriven;
     Vector3? _lastPosition;
     Random? _random;
 
@@ -187,6 +223,12 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
     /// <summary>True while emitting or while any particle is still alive.</summary>
     public bool IsAlive => _emitting || _count > 0;
+
+    /// <summary>Like <see cref="IsAlive"/>, including the systems this one emits from when particles die or hit.</summary>
+    bool IsEffectAlive => IsAlive || SubEmitter(EmitOnDeath) is { IsAlive: true } || SubEmitter(EmitOnHit) is { IsAlive: true };
+
+    ParticleSystem? SubEmitter(Entity? entity) =>
+        entity is { IsDestroyed: false } && entity.GetComponent<ParticleSystem>() is { } ps && ps != this ? ps : null;
 
     Random Rng => _random ??= Seed != 0 ? new Random(Seed) : new Random();
 
@@ -224,28 +266,141 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
         _played = true;
     }
 
+    /// <summary>
+    /// Emits <paramref name="count"/> particles as if the entity stood at <paramref name="position"/> (world space),
+    /// each with <paramref name="extraVelocity"/> added.
+    /// </summary>
+    public void EmitAt(Vector3 position, int count, Vector3 extraVelocity = default)
+    {
+        int first = _count;
+        Emit(count);
+        var offset = position - Transform.Position;
+        if (Space == ParticleSpace.Local)
+        {
+            if (!Matrix4x4.Invert(Transform.WorldMatrix, out var inverse)) return;
+            offset = Vector3.TransformNormal(offset, inverse);
+            extraVelocity = Vector3.Transform(extraVelocity, Quaternion.Inverse(Transform.Rotation));
+        }
+        for (int i = first; i < _count; i++)
+        {
+            _particles[i].Position += offset;
+            _particles[i].Velocity += extraVelocity;
+        }
+    }
+
     /// <summary>Advances the effect by <paramref name="dt"/> seconds: ages and moves particles, then emits new ones.</summary>
     public void Simulate(float dt)
     {
         if (dt <= 0) return;
         EnsureCapacity();
 
+        var onDeath = SubEmitter(EmitOnDeath);
+        var onHit = SubEmitter(EmitOnHit);
+        onDeath?.BecomeSubEmitter();
+        onHit?.BecomeSubEmitter();
+        if (Collide && _count > 0)
+        {
+            using var _ = Scene.Physics.BeginQueries(); // one snapshot of the scene for all rays
+            Advance(dt, onDeath, onHit);
+        }
+        else Advance(dt, onDeath, onHit);
+        EmitDue(dt);
+    }
+
+    /// <summary>A system other particles emit from doesn't play on its own.</summary>
+    void BecomeSubEmitter()
+    {
+        if (_isSubEmitter) return;
+        _isSubEmitter = true;
+        Stop(clear: true);
+    }
+
+    void Advance(float dt, ParticleSystem? onDeath, ParticleSystem? onHit)
+    {
         float drag = 1f / (1f + Drag * dt);
         for (int i = 0; i < _count; i++)
         {
             ref var p = ref _particles[i];
             p.Age += dt;
-            if (p.Age >= p.Lifetime)
+            if (p.Age < p.Lifetime)
             {
-                _particles[i--] = _particles[--_count]; // swap-remove; order doesn't matter, the renderer sorts
-                continue;
+                p.Velocity.Y -= Gravity * dt;
+                p.Velocity *= drag;
+                var step = p.Velocity * dt;
+                if (SpeedOverLife is { } speed) step *= speed.Evaluate(p.Age / p.Lifetime);
+                if (Collide) MoveAndBounce(ref p, step, dt, onHit);
+                else p.Position += step;
+                p.Rotation += p.AngularVelocity * dt;
             }
-            p.Velocity.Y -= Gravity * dt;
-            p.Velocity *= drag;
-            p.Position += p.Velocity * dt;
-            p.Rotation += p.AngularVelocity * dt;
+            if (p.Age < p.Lifetime) continue;
+            var dead = p;
+            _particles[i--] = _particles[--_count]; // swap-remove; order doesn't matter, the renderer sorts
+            if (onDeath is { IsActive: true }) EmitFrom(onDeath, ToWorld(dead.Position), VelocityToWorld(dead.Velocity));
+        }
+    }
+
+    Vector3 ToWorld(Vector3 position) => Space == ParticleSpace.Local ? Vector3.Transform(position, Transform.WorldMatrix) : position;
+    Vector3 VelocityToWorld(Vector3 v) => Space == ParticleSpace.Local ? Vector3.Transform(v, Transform.Rotation) : v;
+
+    void EmitFrom(ParticleSystem system, Vector3 position, Vector3 velocity) =>
+        system.EmitAt(position, Math.Max(1, system.Burst), velocity * InheritVelocity);
+
+    /// <summary>Moves a particle by <paramref name="step"/>, bouncing off the first collider on the way.</summary>
+    void MoveAndBounce(ref Particle p, Vector3 step, float dt, ParticleSystem? onHit)
+    {
+        bool local = Space == ParticleSpace.Local;
+        var from = ToWorld(p.Position);
+        var move = local ? Vector3.TransformNormal(step, Transform.WorldMatrix) : step;
+        float distance = move.Length();
+        float radius = SizeOf(p, p.Age / p.Lifetime) * WorldScale() * 0.25f; // images rarely fill their quad
+        // A hit at no distance means the particle started inside something: let it fly out.
+        if (distance < 1e-6f || !Scene.Physics.Raycast(from, move, out var hit, distance + radius) || hit.Distance < 1e-4f)
+        {
+            p.Position += step;
+            return;
         }
 
+        var position = hit.Point + hit.Normal * radius;
+        var velocity = VelocityToWorld(p.Velocity);
+        float into = -Vector3.Dot(velocity, hit.Normal);
+        var along = velocity + hit.Normal * into;
+        if (into > MathF.Max(0.3f, MathF.Abs(Gravity) * dt * 1.5f))
+        {
+            velocity = along * (1f - SurfaceFriction) + hit.Normal * (into * Bounce);
+            p.AngularVelocity *= 1f - SurfaceFriction;
+            p.Age += p.Lifetime * LifeLostOnHit;
+            if (onHit is { IsActive: true }) EmitFrom(onHit, position, velocity);
+        }
+        else
+        {
+            // Lying on the surface: only gravity presses it down.
+            float slow = MathF.Exp(-10f * SurfaceFriction * dt);
+            velocity = along * slow;
+            p.AngularVelocity *= slow;
+            // Slide, but not into the next collider: from inside it the particle would fall through the floor.
+            var slide = velocity * dt;
+            float length = slide.Length();
+            if (length > 1e-6f)
+            {
+                if (Scene.Physics.Raycast(position, slide, out var wall, length + radius))
+                    velocity -= wall.Normal * MathF.Min(0f, Vector3.Dot(velocity, wall.Normal));
+                else position += slide;
+            }
+            if (LifeLostOnHit >= 1f) p.Age = p.Lifetime;
+        }
+
+        if (local)
+        {
+            if (!Matrix4x4.Invert(Transform.WorldMatrix, out var inverse)) return;
+            position = Vector3.Transform(position, inverse);
+            velocity = Vector3.Transform(velocity, Quaternion.Inverse(Transform.Rotation));
+        }
+        p.Position = position;
+        p.Velocity = velocity;
+    }
+
+    void EmitDue(float dt)
+    {
         if (!_emitting) return;
         if (_burstPending)
         {
@@ -280,7 +435,16 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     /// </summary>
     public void Preview(float dt)
     {
-        if (!IsAlive)
+        // The parent system comes first and decides when this one emits. Selected on its own, it plays by itself.
+        SubEmitter(EmitOnDeath)?.DriveNextPreview();
+        SubEmitter(EmitOnHit)?.DriveNextPreview();
+        if (_previewDriven)
+        {
+            _previewDriven = false;
+            Simulate(dt);
+            return;
+        }
+        if (!IsEffectAlive)
         {
             _previewIdle += dt;
             if (_previewIdle < 0.4f && _played) return;
@@ -290,7 +454,13 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
         Simulate(dt);
     }
 
-    void IEditorPreview.StopPreview() => Stop(clear: true);
+    void DriveNextPreview() => _previewDriven = true;
+
+    void IEditorPreview.StopPreview()
+    {
+        Stop(clear: true);
+        _isSubEmitter = _previewDriven = false;
+    }
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -299,13 +469,15 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
         Clear(); // drop anything left over from an editor preview
         _emitting = false;
         _played = false;
-        if (PlayOnStart) Play();
+        SubEmitter(EmitOnDeath)?.BecomeSubEmitter();
+        SubEmitter(EmitOnHit)?.BecomeSubEmitter();
+        if (PlayOnStart && !_isSubEmitter) Play();
     }
 
     protected internal override void Update(GameTime time)
     {
         Simulate(time.DeltaTime);
-        if (DestroyWhenDone && _played && !IsAlive) Destroy(Entity);
+        if (DestroyWhenDone && !_isSubEmitter && _played && !IsEffectAlive) Destroy(Entity);
     }
 
     protected internal override void OnValidate()
@@ -398,8 +570,14 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
     // ---------------------------------------------------------------- rendering
 
-    static Color Lerp(Color a, Color b, float t) =>
-        new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.A + (b.A - a.A) * t);
+    /// <summary>A particle's height at <paramref name="t"/> of its life, before the entity's scale.</summary>
+    float SizeOf(in Particle p, float t) => p.Size * (SizeOverLife?.Evaluate(t) ?? 1f + (EndSize - 1f) * t);
+
+    float WorldScale()
+    {
+        var s = Transform.LossyScale;
+        return (MathF.Abs(s.X) + MathF.Abs(s.Y) + MathF.Abs(s.Z)) / 3f;
+    }
 
     public void Render(RenderContext ctx)
     {
@@ -409,17 +587,16 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
         int cols = Math.Max(1, SheetColumns), rows = Math.Max(1, SheetRows), frames = cols * rows;
         float aspect = (texture.Width / (float)cols) / (texture.Height / (float)rows);
-        var s = Transform.LossyScale;
-        float scale = (MathF.Abs(s.X) + MathF.Abs(s.Y) + MathF.Abs(s.Z)) / 3f;
+        float scale = WorldScale();
         bool local = Space == ParticleSpace.Local;
         var world = local ? Transform.WorldMatrix : Matrix4x4.Identity;
 
         foreach (ref readonly var p in Particles)
         {
             float t = p.Age / p.Lifetime;
-            float size = p.Size * (1f + (EndSize - 1f) * t) * scale;
+            float size = SizeOf(p, t) * scale;
             if (size <= 0) continue;
-            var color = Lerp(StartColor, EndColor, t);
+            var color = ColorOverLife?.Evaluate(t) ?? Gradient.Lerp(StartColor, EndColor, t);
             if (FadeIn > 0 && t < FadeIn) color = color with { A = color.A * (t / FadeIn) };
             if (color.A <= 0.001f) continue;
 
@@ -430,7 +607,7 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
             var uv = new Vector4((float)col / cols, (float)row / rows, (float)(col + 1) / cols, (float)(row + 1) / rows);
 
             var position = local ? Vector3.Transform(p.Position, world) : p.Position;
-            feature.Add(texture, Blend, position, new Vector2(size * aspect, size), p.Rotation, color, uv, Facing);
+            feature.Add(texture, Blend, position, new Vector2(size * aspect, size), p.Rotation, color, uv, Facing, Softness);
         }
     }
 

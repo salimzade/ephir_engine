@@ -84,6 +84,9 @@ public sealed class UiCanvas : Component, IRenderer
     float _navRepeat;
     bool _laidOut;
 
+    /// <summary>Set by the editor while part of this canvas is selected, so its settings can be tuned in the scene view too.</summary>
+    [NotSerialized] public bool ShowInSceneView { get; set; }
+
     /// <summary>Pixels per canvas unit, from the last layout.</summary>
     public float Scale { get; private set; } = 1f;
 
@@ -249,7 +252,7 @@ public sealed class UiCanvas : Component, IRenderer
 
     public void Render(RenderContext ctx)
     {
-        if (ctx.IsEditorView) return; // screen-space UI belongs to the Game view
+        if (ctx.IsEditorView && !ShowInSceneView) return; // screen-space UI belongs to the Game view
         Layout(new Vector2(ctx.Frame.Width, ctx.Frame.Height), ctx.Fonts);
         if (!Scene.IsPlaying)
             foreach (var (s, _, _) in _selectables) s.ResetVisual();

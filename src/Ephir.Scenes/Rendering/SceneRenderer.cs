@@ -19,6 +19,12 @@ public abstract class RenderFeature : IDisposable
     /// <summary>Lower draws first. Opaque geometry ~0–99, alpha-tested sprites 100, transparent 200, overlays 300+.</summary>
     public virtual int Order => 0;
 
+    /// <summary>
+    /// True when this frame's drawing reads the depth of what was drawn before. The feature then gets a pass of its own
+    /// where <see cref="BindingEntry.Depth"/> may be used and depth can't be written.
+    /// </summary>
+    protected internal virtual bool ReadsDepth => false;
+
     /// <summary>Called once, the first time the feature is used.</summary>
     protected internal virtual void Initialize(GraphicsDevice device) { }
 
@@ -127,9 +133,19 @@ public sealed class SceneRenderer : IDisposable
         }
         extra?.Invoke(_ctx);
 
-        using var pass = frame.BeginPass(clear);
+        var pass = frame.BeginPass(clear);
+        bool readsDepth = false;
         foreach (var feature in _active.OrderBy(f => f.Order))
+        {
+            if (feature.ReadsDepth != readsDepth)
+            {
+                readsDepth = feature.ReadsDepth;
+                pass.Dispose();
+                pass = frame.BeginPass(clearDepth: false, readDepth: readsDepth);
+            }
             feature.Draw(pass, _ctx);
+        }
+        pass.Dispose();
     }
 
     public void Dispose()

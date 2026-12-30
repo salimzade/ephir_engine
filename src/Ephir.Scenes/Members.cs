@@ -58,7 +58,7 @@ public static partial class Members
         typeof(Vector2), typeof(Vector3), typeof(Vector4), typeof(Color), typeof(Entity),
     ];
 
-    public static bool IsSupported(Type type) => Simple.Contains(type) || type.IsEnum || type == typeof(Prefab);
+    public static bool IsSupported(Type type) => Simple.Contains(type) || type.IsEnum || type == typeof(Prefab) || type == typeof(Curve) || type == typeof(Gradient);
 
     /// <summary>Saved members in declaration order, base classes first.</summary>
     public static IReadOnlyList<ComponentMember> Of(Type type) => Cache.GetOrAdd(type, Build);
