@@ -19,12 +19,14 @@ internal abstract class SoundReader : IDisposable
     public abstract void Dispose();
 
     /// <summary>Opens a .wav or .ogg (Vorbis) file. Throws <see cref="FormatException"/> for anything it can't read.</summary>
-    public static SoundReader Open(string path)
+    /// <param name="path">The file; its extension says what it is.</param>
+    /// <param name="open">Opens it, for sounds that aren't files of their own (packed assets). The stream must seek.</param>
+    public static SoundReader Open(string path, Func<Stream>? open = null)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext is ".mp3" or ".flac" or ".opus")
             throw new FormatException($"{ext} isn't supported: convert {Path.GetFileName(path)} to .ogg or .wav.");
-        var stream = File.OpenRead(path);
+        var stream = open is null ? File.OpenRead(path) : open();
         try
         {
             return ext == ".ogg" ? new OggReader(stream) : new WavReader(stream);

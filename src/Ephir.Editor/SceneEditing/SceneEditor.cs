@@ -317,7 +317,8 @@ sealed partial class SceneEditor : IDisposable
         _cameraReady = false;
     }
 
-    void WhenSaved(Action action)
+    /// <summary>Runs an action once the scene has no unsaved changes: asks to save them first. "Don't save" runs it too.</summary>
+    public void WhenSaved(Action action)
     {
         if (!Dirty || IsPlaying)
         {

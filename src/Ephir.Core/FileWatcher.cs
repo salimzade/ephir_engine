@@ -3,10 +3,11 @@ namespace Ephir;
 /// <summary>
 /// Watches a single file and reports changes on the main thread via <see cref="PollChanged"/>.
 /// Editors often write files in several steps, so changes are debounced.
+/// In a folder that doesn't exist (a built game has its assets in one pack) it reports nothing.
 /// </summary>
 public sealed class FileWatcher : IDisposable
 {
-    readonly FileSystemWatcher _watcher;
+    readonly FileSystemWatcher? _watcher;
     readonly TimeSpan _debounce = TimeSpan.FromMilliseconds(150);
     long _lastEventTicks;
     volatile bool _dirty;
@@ -16,7 +17,9 @@ public sealed class FileWatcher : IDisposable
     public FileWatcher(string filePath)
     {
         FilePath = System.IO.Path.GetFullPath(filePath);
-        _watcher = new FileSystemWatcher(System.IO.Path.GetDirectoryName(FilePath)!, System.IO.Path.GetFileName(FilePath))
+        var folder = System.IO.Path.GetDirectoryName(FilePath)!;
+        if (!Directory.Exists(folder)) return;
+        _watcher = new FileSystemWatcher(folder, System.IO.Path.GetFileName(FilePath))
         {
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
             EnableRaisingEvents = true,
@@ -41,5 +44,5 @@ public sealed class FileWatcher : IDisposable
         return true;
     }
 
-    public void Dispose() => _watcher.Dispose();
+    public void Dispose() => _watcher?.Dispose();
 }

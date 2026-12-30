@@ -41,8 +41,34 @@ Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl
 | Ctrl+D · Del · F | Duplicate · delete · frame selected |
 | W · E · R · X | Move · rotate · scale tool · local/world axes |
 | Ctrl (while dragging) · Shift+Q/E | Snap · turn the scene camera |
-| Ctrl+1–7 · Ctrl+Shift+M | Show or hide a panel (its number is in the icon's tooltip) · hide or bring back all panels |
+| Ctrl+1–9 · Ctrl+Shift+M | Show or hide a panel (its number is in the icon's tooltip) · hide or bring back all panels |
 | F1 · Ctrl+, | Hide editor · settings |
+
+### Build the game
+
+**Build** in the editor's top bar, or the `ephir` command, makes a folder that runs on a computer without .NET:
+
+```bash
+dotnet run --project src/Ephir.Cli -- build samples/Ephir.Sandbox                  # for this system
+dotnet run --project src/Ephir.Cli -- build samples/Ephir.Sandbox -t all --archive # for all, each also as one file
+```
+
+The result is in the project's `Builds/<system>`: one program with .NET inside, a few native libraries and `Assets.pak`.
+The editor, Roslyn and script sources stay out; scripts are compiled into the program. Every system can build for
+every other (`windows`, `linux`, `macos`, `osx-x64`). Building needs the .NET SDK. Build the Windows version on Windows
+when you can: only there can the C++ runtime be added, which a fresh Windows lacks (otherwise the build warns).
+
+`Assets/Game.json` (the Build panel edits it) has the game's name, version, icon (a square PNG), start scene and window.
+Saves are kept in a folder with the game's name, together with `log.txt`, which replaces the console.
+
+A game project needs one line, `<Import Project="…/src/Ephir.Game.targets" />`, and creates the editor only under
+`#if EPHIR_EDITOR` (see the sandbox). In game code, read assets with `Assets.Exists`, `OpenRead`, `ReadText` and
+`ReadBytes`: files at `Assets.Path(…)` don't exist in a built game.
+
+`--aot` compiles to machine code ahead of time (experimental, only for the system it runs on, needs its C++ tools).
+Saves of your own classes don't work there yet; numbers, text, vectors and common lists do.
+
+The macOS app is only signed for local use: to give it to others, sign and notarize it with an Apple developer account.
 
 ### Scenes and scripts
 
@@ -409,13 +435,14 @@ and a broken shader logs its error while the previous version keeps running.
 
 ```bash
 dotnet test
+EPHIR_BUILD_TESTS=1 dotnet test --filter EndToEnd   # also builds and starts real games; opens a window
 ```
 
 ## Layout
 
 | Project | Purpose |
 |---|---|
-| `Ephir.Core` | Time, colors, rays, logging, asset paths, file watching, PNG writing |
+| `Ephir.Core` | Time, colors, rays, logging, assets and the asset pack, `Game.json`, file watching, PNG writing |
 | `Ephir.Platform` | Window and input (Silk.NET / GLFW) |
 | `Ephir.Graphics` | WebGPU device, frames, passes, shaders, pipelines, buffers, textures, cameras |
 | `Ephir.Render2D` | `SpriteBatch`: batched sprites in world space (flat, ground, billboard) |
@@ -423,6 +450,7 @@ dotnet test
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
 | `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D and 2D physics (BepuPhysics, Box2D), scene changes, saves and settings |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
+| `Ephir.Build` · `Ephir.Cli` | Building a game for players; the `ephir` command |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `tests/Ephir.Tests` | Unit tests |
 
@@ -455,7 +483,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 
 1. ~~Window, loop, WebGPU, first shader with hot reload~~
 2. ~~Buffers, depth, textures, sprite batch, cameras (perspective / ortho / isometric), picking~~
-3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio; scene changes and saves~~ — next: building the game for players
+3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio; scene changes and saves; building the game for players~~
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing

@@ -116,7 +116,7 @@ internal sealed class StreamCursor : IDisposable
 
     public StreamCursor(AudioClip clip)
     {
-        _reader = SoundReader.Open(clip.StreamPath!);
+        _reader = clip.OpenStream();
         _channels = _reader.Channels;
         _buffer = new float[ChunkFrames * 2 * _channels];
         _first = new float[_channels];

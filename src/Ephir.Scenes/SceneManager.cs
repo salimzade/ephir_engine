@@ -204,7 +204,7 @@ public sealed class SceneManager
 
     static (string Name, JsonArray Entities) ReadNow(string path)
     {
-        var root = JsonNode.Parse(File.ReadAllText(Assets.Path(path)))?.AsObject() ?? throw new InvalidDataException($"{path} is empty.");
+        var root = JsonNode.Parse(Assets.ReadText(path))?.AsObject() ?? throw new InvalidDataException($"{path} is empty.");
         var name = root["name"]?.GetValue<string>() ?? System.IO.Path.GetFileNameWithoutExtension(path);
         return (name, root["entities"] as JsonArray ?? []);
     }

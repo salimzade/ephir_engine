@@ -2,14 +2,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\Ephir.Scenes\Ephir.Scenes.csproj" />
-    <ProjectReference Include="..\..\src\Ephir.Editor\Ephir.Editor.csproj" />
-  </ItemGroup>
-  <!-- Assets are copied next to the exe; in development Ephir reads them from the
-       project folder instead, so edited shaders hot-reload without a rebuild. -->
-  <ItemGroup>
-    <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <AssemblyMetadata Include="EphirAssetRoot" Value="$(MSBuildProjectDirectory)/Assets" />
-  </ItemGroup>
+  <!-- The engine, the editor (left out of built games) and the Assets folder. -->
+  <Import Project="..\..\src\Ephir.Game.targets" />
 </Project>

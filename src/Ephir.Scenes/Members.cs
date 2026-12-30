@@ -79,7 +79,7 @@ public static partial class Members
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         foreach (var t in chain)
         {
-            foreach (var m in t.GetMembers(flags).OrderBy(m => m.MetadataToken))
+            foreach (var m in t.GetMembers(flags).OrderBy(m => m.HasMetadataToken() ? m.MetadataToken : 0))
             {
                 if (m.GetCustomAttribute<NotSerializedAttribute>() is not null) continue;
                 bool marked = m.GetCustomAttribute<SerializeAttribute>() is not null;

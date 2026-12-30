@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Turns a game project into a folder players can run. Used by the `ephir` command and the editor's Build panel. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir.Core\Ephir.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ephir.Tests" />
+  </ItemGroup>
+</Project>

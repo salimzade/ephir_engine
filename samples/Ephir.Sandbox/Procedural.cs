@@ -23,10 +23,9 @@ static class Procedural
     {
         foreach (var (path, make) in Sprites)
         {
-            var full = Assets.Path(path);
-            if (File.Exists(full)) continue;
+            if (Assets.Exists(path)) continue;
             var (w, h, rgba) = make();
-            Png.Write(full, w, h, rgba);
+            Png.Write(Assets.Path(path), w, h, rgba);
             Log.Info($"Generated {path}");
         }
     }

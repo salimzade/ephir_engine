@@ -10,9 +10,14 @@ public static class Png
 
     public static void Write(string path, int width, int height, ReadOnlySpan<byte> rgba)
     {
-        if (rgba.Length != width * height * 4) throw new ArgumentException("Expected width × height × 4 bytes.", nameof(rgba));
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using var file = File.Create(path);
+        Write(file, width, height, rgba);
+    }
+
+    public static void Write(Stream file, int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        if (rgba.Length != width * height * 4) throw new ArgumentException("Expected width × height × 4 bytes.", nameof(rgba));
         file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
 
         Span<byte> header = stackalloc byte[13];

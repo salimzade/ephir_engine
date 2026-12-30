@@ -32,6 +32,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
     InputPanel _inputPage = null!;
     PhysicsPanel _physicsPage = null!;
     AnimationPanel _animation = null!;
+    BuildPanel? _buildPage;
     SceneEditor? _scene;
     Action<string[]> _onDrop = null!;
 
@@ -88,6 +89,11 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
                     return ((_scene.SelectedId, animation), string.IsNullOrWhiteSpace(animation) ? null : Assets.Path(animation));
                 },
             };
+            _buildPage = new BuildPanel(_toasts, _scene.AssetFiles, start =>
+            {
+                if (_scene.IsPlaying) _toasts.Push("Stop the game to build", "A build uses the scenes as they are saved.", ToastKind.Warning, 4);
+                else _scene.WhenSaved(start);
+            });
             _paused = false; // scene games start in edit mode; Play decides
             _scene.SelectionChanged += _assets.ClearSelection; // the inspector shows what was picked last
             RegisterCreateItems(_scene);
@@ -235,6 +241,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         if (_input.ConsumeToggle()) _visible = !_visible;
         _stats.Record(time);
         _toasts.Muted = _settings.Toasts == 2;
+        _buildPage?.Finish();
 
         var input = _game.Input;
         if (_visible)
@@ -385,7 +392,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             else _paused = !_paused;
         }
         if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.M, false)) ToggleAllTools();
-        for (int i = 0; i < _tools.Count; i++)
+        for (int i = 0; i < Math.Min(_tools.Count, 9); i++) // Ctrl+1 … Ctrl+9
             if (ImGui.IsKeyPressed(ImGuiKey._1 + i, false)) ToggleTool(_tools[i].Id);
     }
 
@@ -474,6 +481,10 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
                     fill: se.IsPlaying ? Theme.Mix(Theme.Danger, Theme.Chrome, 0.15f) : null))
                 TogglePlay(se);
             if (ImGui.IsItemHovered()) W.Tooltip(se.IsPlaying ? "Stop and restore the scene (Ctrl+P)" : "Play the scene (Ctrl+P)");
+            right -= W.PillWidth("Build", icon: true) + Theme.S(6);
+            ImGui.SetCursorPos(new Vector2(right, cy - Theme.S(14)));
+            if (W.Pill("##buildgame", "Build", Icon.Build, primary: false, height: Theme.S(28))) OpenTool(BuildTool);
+            if (ImGui.IsItemHovered()) W.Tooltip(_buildPage!.IsBuilding ? "Building the game…" : "Make a game to give to players");
             if (se.IsPlaying)
             {
                 right -= Theme.S(28) + Theme.S(6);
@@ -620,6 +631,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         Log.Logged -= OnLogged;
         _game.Window.FilesDropped -= _onDrop;
         _game.Input.BlockMouse = _game.Input.BlockKeyboard = false;
+        _buildPage?.Dispose();
         _scene?.Dispose();
         _assets.Dispose();
         _console.Dispose();

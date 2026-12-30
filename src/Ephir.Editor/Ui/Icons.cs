@@ -13,7 +13,7 @@ public enum Icon
     Plus, Gear, Play, Pause, Step, Stop, Grid, Tiles, List, Tree, Terminal, Chart, Folder, Image, File, Script,
     Shader, Scene, Prefab, Cube, Search, Close, ChevronRight, ChevronDown, Up, Import, Trash, Pencil, External, Bell,
     Keyboard, Palette, Layout, Compact, Maximize, Info, Sliders, Monitor, More, Move, Rotate, Scale, Magnet,
-    Globe, Pivot, Collider, Sound, Timeline, Animation,
+    Globe, Pivot, Collider, Sound, Timeline, Animation, Build,
 }
 
 /// <summary>
@@ -78,6 +78,7 @@ static partial class Icons
         [Icon.Sound] = "volume-loud-linear",
         [Icon.Timeline] = "stopwatch-linear",
         [Icon.Animation] = "running-2-linear",
+        [Icon.Build] = "sledgehammer-linear",
     };
 
     static readonly Dictionary<Icon, Shape[]> Loaded = [];

@@ -110,8 +110,7 @@ public sealed class PhysicsSettings
     /// <summary>Reads <c>Assets/Physics.json</c> into <see cref="Current"/>. Without the file the defaults apply.</summary>
     public static void Load()
     {
-        var path = Assets.Path(FileName);
-        try { Current = File.Exists(path) ? Parse(File.ReadAllText(path)) : new PhysicsSettings(); }
+        try { Current = Assets.Exists(FileName) ? Parse(Assets.ReadText(FileName)) : new PhysicsSettings(); }
         catch (Exception e) when (e is IOException or JsonException or InvalidDataException or InvalidOperationException or FormatException)
         {
             Log.Error($"{FileName} could not be read: {e.Message}");

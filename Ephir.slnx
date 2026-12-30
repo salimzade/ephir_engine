@@ -4,6 +4,8 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Ephir.Audio/Ephir.Audio.csproj" />
+    <Project Path="src/Ephir.Build/Ephir.Build.csproj" />
+    <Project Path="src/Ephir.Cli/Ephir.Cli.csproj" />
     <Project Path="src/Ephir.Core/Ephir.Core.csproj" />
     <Project Path="src/Ephir.Editor/Ephir.Editor.csproj" />
     <Project Path="src/Ephir.Graphics/Ephir.Graphics.csproj" />

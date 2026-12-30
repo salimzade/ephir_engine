@@ -62,8 +62,7 @@ public sealed class TextureCache : IDisposable
 
     void Load(string key, Entry entry)
     {
-        var full = Assets.Path(key);
-        if (!File.Exists(full))
+        if (!Assets.Exists(key))
         {
             if (!entry.Reported) Log.Warn($"Texture not found: {key}");
             entry.Reported = true;
@@ -71,7 +70,7 @@ public sealed class TextureCache : IDisposable
         }
         try
         {
-            entry.Stamp = File.GetLastWriteTimeUtc(full);
+            entry.Stamp = Assets.Stamp(key);
             var texture = Texture2D.Load(_device, key);
             entry.Texture?.Dispose();
             entry.Texture = texture;
@@ -87,13 +86,12 @@ public sealed class TextureCache : IDisposable
     /// <summary>Reloads changed files. Cheap; call once per frame.</summary>
     public void Poll(double time)
     {
-        if (time - _lastPoll < 0.75) return;
+        if (Assets.IsPacked || time - _lastPoll < 0.75) return;
         _lastPoll = time;
         foreach (var (key, entry) in _entries)
         {
-            var full = Assets.Path(key);
-            bool exists = File.Exists(full);
-            if (exists && (entry.Texture is null || File.GetLastWriteTimeUtc(full) != entry.Stamp))
+            var stamp = Assets.Stamp(key);
+            if (stamp != DateTime.MinValue && (entry.Texture is null || stamp != entry.Stamp))
             {
                 bool hadTexture = entry.Texture is not null;
                 Load(key, entry);

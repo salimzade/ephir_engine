@@ -33,8 +33,7 @@ public static class AudioClips
             if (Cache.TryGetValue(key, out var entry) && now - entry.CheckedAt < CheckIntervalMs) return entry.Clip;
             entry ??= Cache[key] = new Entry();
             entry.CheckedAt = now;
-            var full = Assets.Path(key.Item1);
-            var stamp = File.Exists(full) ? File.GetLastWriteTimeUtc(full) : DateTime.MinValue;
+            var stamp = Assets.Stamp(key.Item1);
             if (entry.Loaded && stamp == entry.Stamp) return entry.Clip;
             bool reload = entry.Loaded && entry.Stamp != DateTime.MinValue;
             entry.Loaded = true;
@@ -46,7 +45,7 @@ public static class AudioClips
             }
             try
             {
-                entry.Clip = AudioClip.Load(full, stream);
+                entry.Clip = AudioClip.LoadAsset(key.Item1, stream);
                 if (reload) Log.Info($"Sound reloaded: {key.Item1}");
             }
             catch (Exception e) when (e is FormatException or IOException)

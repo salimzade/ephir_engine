@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The `ephir` command. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Not "ephir": the engine is Ephir.dll. Only the installed command has the short name. -->
+    <RootNamespace>Ephir.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>ephir</ToolCommandName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir.Build\Ephir.Build.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ephir.Tests" />
+  </ItemGroup>
+</Project>

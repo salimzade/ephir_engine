@@ -9,7 +9,7 @@ namespace Ephir.Scenes.Saving;
 /// </summary>
 public sealed class SaveData
 {
-    static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
+    static readonly JsonSerializerOptions Options = new() { TypeInfoResolver = SceneJson.Resolver, IncludeFields = true };
 
     public SaveData() : this([]) { }
 

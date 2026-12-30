@@ -21,8 +21,11 @@ public abstract class SceneGame : EphirGame
 {
     Scene _scene = new();
 
-    /// <summary>Asset path of the first scene. Created with <see cref="BuildDefaultScene"/> if the file doesn't exist.</summary>
-    public virtual string StartScene => "Scenes/Main.scene";
+    /// <summary>
+    /// Asset path of the first scene, from <c>Assets/Game.json</c> by default. Created with <see cref="BuildDefaultScene"/>
+    /// if the file doesn't exist.
+    /// </summary>
+    public virtual string StartScene => GameSettings.Current.StartScene;
 
     public Scene Scene
     {
@@ -76,6 +79,9 @@ public abstract class SceneGame : EphirGame
         }
     }
 
+    /// <summary>A built game has no console: its log goes to log.txt next to the saves.</summary>
+    protected override string? LogFile => Assets.IsPacked ? Path.Combine(SaveFolder, "log.txt") : null;
+
     internal void RaiseSceneLoaded(Scene scene) => SceneLoaded?.Invoke(scene);
 
     protected sealed override void Init()
@@ -106,15 +112,19 @@ public abstract class SceneGame : EphirGame
 
     void LoadStartScene()
     {
-        if (File.Exists(Assets.Path(StartScene)))
+        if (Assets.Exists(StartScene))
         {
             LoadScene(StartScene);
             return;
         }
         var scene = new Scene(Path.GetFileNameWithoutExtension(StartScene)) { Path = StartScene };
         BuildDefaultScene(scene);
-        SceneSerializer.Save(scene, StartScene);
-        Log.Info($"Created {StartScene}");
+        if (Assets.IsPacked) Log.Error($"The start scene {StartScene} is missing from the game.");
+        else
+        {
+            SceneSerializer.Save(scene, StartScene);
+            Log.Info($"Created {StartScene}");
+        }
         Scene = scene;
         SceneLoaded?.Invoke(scene);
     }

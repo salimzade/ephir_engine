@@ -9,7 +9,7 @@ public sealed unsafe partial class EditorOverlay
 {
     const string Hierarchy = "hierarchy", Inspector = "inspector", AssetsTool = "assets", Console = "console",
         InputTool = "input", Stats = "stats", GameTool = "game",
-        TimelineTool = "timeline", AnimationTool = "animation", PhysicsTool = "physics";
+        TimelineTool = "timeline", AnimationTool = "animation", PhysicsTool = "physics", BuildTool = "build";
 
     /// <param name="Scrolls">The panel's body scrolls as a whole (others scroll a list inside).</param>
     /// <param name="Actions">Buttons in the header, drawn right-aligned in <paramref name="ActionsWidth"/>.</param>
@@ -44,6 +44,7 @@ public sealed unsafe partial class EditorOverlay
             _tools.Add(new(TimelineTool, "Timeline", Icon.Timeline, s.DrawTimeline, Scrolls: false));
             _tools.Add(new(AnimationTool, "Sprite Animation", Icon.Animation, _animation.Draw, Scrolls: false));
             _tools.Add(new(PhysicsTool, "Physics", Icon.Collider, _physicsPage.DrawPanel));
+            _tools.Add(new(BuildTool, "Build", Icon.Build, _buildPage!.DrawPanel));
         }
         RegisterTools();
     }
@@ -60,6 +61,7 @@ public sealed unsafe partial class EditorOverlay
         Layout.Register(TimelineTool, DockSlot.BottomRight, open: false);
         Layout.Register(AnimationTool, DockSlot.BottomRight, open: false);
         Layout.Register(PhysicsTool, DockSlot.BottomLeft, open: false);
+        Layout.Register(BuildTool, DockSlot.RightTop, open: false);
     }
 
     bool Exists(string id) => _tools.Exists(t => t.Id == id);
@@ -211,7 +213,8 @@ public sealed unsafe partial class EditorOverlay
                 ImGui.GetWindowDrawList().AddCircleFilled(pos + new Vector2(size - Theme.S(7), Theme.S(7)), Theme.S(3.5f),
                     Theme.U32(errors > 0 ? Theme.Danger : Theme.Warning));
         }
-        if (hovered) W.Tooltip($"{tool.Name} (Ctrl+{_tools.IndexOf(tool) + 1})");
+        int number = _tools.IndexOf(tool) + 1;
+        if (hovered) W.Tooltip(number <= 9 ? $"{tool.Name} (Ctrl+{number})" : tool.Name);
         if (clicked) ToggleTool(tool.Id);
     }
 

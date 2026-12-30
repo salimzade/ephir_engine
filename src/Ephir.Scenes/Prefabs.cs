@@ -57,10 +57,9 @@ public static class Prefabs
         path = Normalize(path);
         if (Library.TryGetValue(path, out var cached)) return cached;
         PrefabData? data = null;
-        var full = Assets.Path(path);
         try
         {
-            if (System.IO.File.Exists(full)) data = Resolve(path, Parse(System.IO.File.ReadAllText(full)));
+            if (Assets.Exists(path)) data = Resolve(path, Parse(Assets.ReadText(path)));
             else Log.Warn($"Prefab not found: {path}");
         }
         catch (Exception e) when (e is IOException or JsonException or InvalidDataException)
