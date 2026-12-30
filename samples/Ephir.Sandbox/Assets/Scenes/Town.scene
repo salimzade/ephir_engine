@@ -7343,6 +7343,39 @@
           "data": {
             "Enabled": true
           }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TimelinePlayer",
+          "data": {
+            "Enabled": true,
+            "Name": "Pulse",
+            "Timeline": {
+              "length": 1.4,
+              "tracks": [
+                {
+                  "entity": "",
+                  "component": "Ephir.Sandbox.Portal",
+                  "member": "Color",
+                  "keys": [
+                    { "time": 0, "value": [0.35, 0.75, 1, 0.55], "ease": "InOutSine" },
+                    { "time": 1.4, "value": [0.6, 0.95, 1, 1] }
+                  ]
+                },
+                {
+                  "entity": "Sparks",
+                  "component": "Ephir.Scenes.Components.ParticleSystem",
+                  "member": "RateOverTime",
+                  "keys": [
+                    { "time": 0, "value": 6, "ease": "InOutSine" },
+                    { "time": 1.4, "value": 24 }
+                  ]
+                }
+              ]
+            },
+            "PlayOnStart": true,
+            "Wrap": "PingPong",
+            "Speed": 1
+          }
         }
       ]
     },

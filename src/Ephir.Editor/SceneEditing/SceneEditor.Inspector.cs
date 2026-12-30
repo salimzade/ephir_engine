@@ -1,6 +1,7 @@
 using System.Numerics;
 using Ephir.Editor.Ui;
 using Ephir.Scenes;
+using Ephir.Scenes.Animation;
 using Ephir.Scenes.Components;
 using ImGuiNET;
 
@@ -46,7 +47,7 @@ sealed partial class SceneEditor
         if (ImGui.InputText("##name", ref name, 128))
         {
             RecordChange();
-            e.Name = name;
+            KeepTimelineTargets(() => e.Name = name);
         }
         ImGui.PopFont();
         W.Text(e.Parent is { } p ? $"Child of {p.Name}" : "Scene root", Theme.TextMuted, Theme.Small);
@@ -134,6 +135,9 @@ sealed partial class SceneEditor
                     DrawField(c, member, width - Theme.S(24));
                 }
                 if (!any) W.Text("No settings", Theme.TextMuted, Theme.Small);
+                if (c is SpriteAnimator { Asset: not null } sprites &&
+                    W.OutlineButton("##editanimation", Icon.Animation, "Edit clips and transitions", width - Theme.S(24)))
+                    AnimationRequested?.Invoke(sprites.Animation);
             }
             ImGui.PopItemWidth();
             ImGui.Unindent(Theme.S(12));
@@ -256,21 +260,47 @@ sealed partial class SceneEditor
         else if (animated && ImGui.IsItemHovered()) W.Tooltip("Set by the Sprite Animator on this entity: change it in the animation file.");
         else if (ImGui.IsItemHovered() && (m.Tooltip is not null || overridden))
             W.Tooltip((m.Tooltip ?? "") + (overridden ? (m.Tooltip is null ? "" : "\n\n") + "Differs from the prefab. Right-click to revert." : ""));
-        if (overridden && ImGui.BeginPopupContextItem($"##ov{m.Name}"))
+        if (TrackOf(c, m) is not null)
         {
-            if (MenuRow(Icon.Pencil, "Revert to prefab value")) RevertMember(c, m);
+            var end = new Vector2(ImGui.GetItemRectMax().X + Theme.S(9), (ImGui.GetItemRectMin().Y + ImGui.GetItemRectMax().Y) / 2);
+            float r = Theme.S(3.5f);
+            ImGui.GetWindowDrawList().AddQuadFilled(end - new Vector2(r, 0), end - new Vector2(0, r), end + new Vector2(r, 0), end + new Vector2(0, r), Theme.U32(Theme.Accent));
+        }
+        var animator = TimelineOpen && !IsPlaying && TimelineBinding.CanAnimate(m) && c is not TimelinePlayer ? CurrentPlayer() : null;
+        if ((overridden || animator is not null) && ImGui.BeginPopupContextItem($"##ov{m.Name}"))
+        {
+            if (overridden && MenuRow(Icon.Pencil, "Revert to prefab value")) RevertMember(c, m);
+            if (animator is not null && TrackOf(c, m) is null && MenuRow(Icon.Timeline, "Animate in the timeline")) AddTrack(animator, c.Entity, c, m.Name, m.GetValue(c));
             ImGui.EndPopup();
         }
         ImGui.SameLine(start + labelWidth);
         ImGui.SetNextItemWidth(width - labelWidth);
 
-        var value = m.GetValue(c);
-        var id = "##" + m.Name;
-        object? result = value;
-        bool changed = false;
+        // An animated field shows its value at the playhead, and editing it there sets a key.
+        var track = TrackOf(c, m);
+        var value = track is { } t ? t.Binding.Sample(_timelineTime) : m.GetValue(c);
         ImGui.PushFont(Theme.Regular);
         ImGui.BeginDisabled(animated || replaced);
+        bool changed = ValueField("##" + m.Name, c, m, value, out var result);
+        ImGui.EndDisabled();
+        ImGui.PopFont();
 
+        if (!changed) return;
+        if (track is { } animatedBy)
+        {
+            SetTimelineKey(animatedBy.Index, result);
+            return;
+        }
+        RecordChange(); // the component still holds the old value here, so the snapshot is the "before"
+        m.SetValue(c, result);
+        Scene.SafeCall(c, c.OnValidate, "OnValidate");
+    }
+
+    /// <summary>The widget for a value of a member's type, as wide as the next item.</summary>
+    bool ValueField(string id, Component c, ComponentMember m, object? value, out object? result)
+    {
+        result = value;
+        bool changed = false;
         switch (value)
         {
             case bool b:
@@ -334,6 +364,11 @@ sealed partial class SceneEditor
                     changed = AssetPicker(id, new AssetAttribute(Prefabs.Extension), ref s);
                     result = s.Length == 0 ? null : new Prefab(s);
                 }
+                else if (m.Type == typeof(Ephir.Scenes.Animation.Timeline))
+                {
+                    changed = TimelineField(id, c, (Ephir.Scenes.Animation.Timeline?)value, out var timeline);
+                    result = timeline;
+                }
                 else if (m.Type == typeof(Curve))
                 {
                     changed = CurveField(id, (Curve?)value, () => DefaultCurve(c, m), m.Tooltip, out var curve);
@@ -352,15 +387,7 @@ sealed partial class SceneEditor
                 else W.Text($"({m.Type.Name})", Theme.TextMuted);
                 break;
         }
-        ImGui.EndDisabled();
-        ImGui.PopFont();
-
-        if (changed)
-        {
-            RecordChange(); // the component still holds the old value here, so the snapshot is the "before"
-            m.SetValue(c, result);
-            Scene.SafeCall(c, c.OnValidate, "OnValidate");
-        }
+        return changed;
     }
 
     /// <summary>
@@ -453,7 +480,7 @@ sealed partial class SceneEditor
     }
 
     /// <summary>Asset-relative paths with the given extensions (cached for a couple of seconds).</summary>
-    string[] AssetFiles(string[] extensions)
+    public string[] AssetFiles(string[] extensions)
     {
         var key = string.Join('|', extensions);
         double now = ImGui.GetTime();

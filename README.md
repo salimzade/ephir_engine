@@ -11,6 +11,9 @@ dotnet run --project samples/Ephir.Sandbox
 An isometric playground (grass-and-stone grid, instanced 3D blocks, trees, a pixel-art hero) inside the
 Ephir editor. Add `--no-editor` to run the bare game.
 
+In VS Code, install the C# extension and press F5 (Run and Debug): **Ephir: Editor** or **Ephir: Game without the
+editor**. It builds first, and breakpoints work in the engine and in `Assets/Scripts`.
+
 ### Editor
 
 The running game stays in the middle and panels are docked around it, as in JetBrains IDEs: the hierarchy on the left,
@@ -313,7 +316,23 @@ if (Input.Action("Attack").Pressed) anim.SetTrigger("Attack");   // used up by t
 anim.Event += name => { if (name == "Hit") DealDamage(); };
 ```
 
+Double-click a `.anim` file in Assets to edit it in the **Sprite Animation** panel: click the sheet to add frames to a
+clip, drag them into order, right-click one for an event, and draw transitions between clips by dragging from the dot
+on a clip. Changes are saved at once; Ctrl+Z works while the panel has focus.
+
 Selecting an entity in the editor plays its animator's start clip (or **Start Clip**) right there.
+
+**Timelines** animate fields of components with keys. Add a **Timeline Player** to an entity, open the **Timeline**
+panel and pick fields of the entity or its children with **+ Field**. With the playhead where you want it, change the
+field in the Inspector or move the entity in the scene view: that sets a key. The scene view shows the playhead's
+moment, and the scene itself keeps its resting values. Double-click a line to add a key, or the Events line to add an
+event:
+
+```csharp
+var door = GetComponent<TimelinePlayer>()!;   // Play On Start is off
+door.Event += name => { if (name == "Slam") PlaySound("Sounds/slam.wav"); };
+door.Play();                                  // Play(backwards: true) closes it
+```
 
 **Tweens** animate any value in play mode, with easing, delays, loops and chains. They belong to an entity and stop
 when it's destroyed:
@@ -331,7 +350,7 @@ Tween.Value(this, 0, 100, 1f, v => Score = (int)v);
 **Camera shake**: `ShakeCamera(0.3f)` from any component (or `Scene.MainCamera?.Shake(...)`). Shakes add up to 1 and
 fade at the camera's **Shake Recovery** rate; distance, angle and frequency are on the camera.
 
-Built in: `SpriteRenderer`, `SpriteAnimator`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavAgent`, `NavArea`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
+Built in: `SpriteRenderer`, `SpriteAnimator`, `TimelinePlayer`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavAgent`, `NavArea`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus scripts in
 `Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder`, `GameMenu` (main menu, pause, options, HUD), `Villager` and `Pet`. Edit one while the editor runs.

@@ -5,6 +5,7 @@ using Ephir.Editor.SceneEditing;
 using Ephir.Editor.Ui;
 using Ephir.Graphics;
 using Ephir.Scenes;
+using Ephir.Scenes.Components;
 using ImGuiNET;
 
 namespace Ephir.Editor;
@@ -29,6 +30,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
     StatsPanel _stats = null!;
     SettingsDialog _settingsDialog = null!;
     InputPanel _inputPage = null!;
+    AnimationPanel _animation = null!;
     SceneEditor? _scene;
     Action<string[]> _onDrop = null!;
 
@@ -77,6 +79,12 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         if (game is SceneGame sceneGame)
         {
             _scene = new SceneEditor(sceneGame, _settings, _toasts);
+            _scene.TimelineRequested += () => OpenTool(TimelineTool);
+            _scene.AnimationRequested += path => OpenAnimation(Assets.Path(path));
+            _animation = new AnimationPanel(_assets.ImageFor, () => _scene.AssetFiles([".png", ".jpg", ".jpeg", ".bmp", ".tga"]))
+            {
+                LiveClip = path => _scene.IsPlaying && _scene.Selected?.GetComponent<SpriteAnimator>() is { } a && a.Animation == path ? a.CurrentClip : null,
+            };
             _paused = false; // scene games start in edit mode; Play decides
             _scene.SelectionChanged += _assets.ClearSelection; // the inspector shows what was picked last
             RegisterCreateItems(_scene);
@@ -88,6 +96,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             _assets.OpenHandler = path =>
             {
                 if (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) { _scene.OpenScript(path); return true; }
+                if (path.EndsWith(".anim", StringComparison.OrdinalIgnoreCase)) { OpenAnimation(path); return true; }
                 if (_scene.OpenPrefabAsset(path)) { _focus = null; return true; }
                 if (!_scene.OpenSceneAsset(path)) return false;
                 _focus = null;
@@ -100,6 +109,12 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         Log.Info(_scene is null
             ? "Editor ready. F1 hides/shows the editor; click the game to control it."
             : "Editor ready. Press Play (Ctrl+P) to run the scene; edit it in the Hierarchy and Inspector.");
+    }
+
+    void OpenAnimation(string path)
+    {
+        _animation.Open(path);
+        OpenTool(AnimationTool);
     }
 
     /// <summary>Scripts, scenes and prefabs in the Assets panel's right-click › New menu (inserted before the built-in shader).</summary>
@@ -174,7 +189,11 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         {
             input.BlockMouse = input.BlockKeyboard = false;
         }
-        _scene?.PrepareFrame(_visible, time.DeltaTime);
+        if (_scene is { } scene)
+        {
+            scene.TimelineOpen = _visible && Layout.IsOpen(TimelineTool);
+            scene.PrepareFrame(_visible, time.DeltaTime);
+        }
     }
 
     public bool ShouldUpdateGame()
@@ -217,7 +236,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         {
             EnsureViewportTarget(tw, th);
             frame.SetTarget(_viewportTarget);
-            renderGame(frame);
+            using (_scene?.PoseTimeline()) renderGame(frame);
             frame.SetTarget(null);
         }
 
@@ -309,11 +328,19 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         if (io.KeyCtrl)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.S, false)) se.Save();
+            if (_focus == AnimationTool) // it edits a file with a history of its own
+            {
+                bool z = ImGui.IsKeyPressed(ImGuiKey.Z, false);
+                if (z && !io.KeyShift) _animation.Undo();
+                if (z && io.KeyShift || ImGui.IsKeyPressed(ImGuiKey.Y, false)) _animation.Redo();
+                return;
+            }
             if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) { if (io.KeyShift) se.Redo(); else se.Undo(); }
             if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) se.Redo();
             if (ImGui.IsKeyPressed(ImGuiKey.D, false) && sceneKeys && se.Selected is { } d) se.Duplicate(d);
             return;
         }
+        if (_focus == TimelineTool && ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.DeleteTimelineKey();
         if (!sceneKeys || se.GizmoDragging) return;
         if (!io.KeyShift && !io.KeyAlt && se.SceneView)
         {
