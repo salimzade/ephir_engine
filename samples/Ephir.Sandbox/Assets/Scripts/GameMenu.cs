@@ -1,4 +1,5 @@
 using Ephir;
+using Ephir.Platform;
 using Ephir.Scenes;
 using Ephir.Scenes.Components;
 using Ephir.Scenes.Saving;
@@ -9,7 +10,7 @@ namespace Ephir.Sandbox;
 /// <summary>
 /// Main menu, pause menu (Esc / gamepad Start), options and the HUD block counter. Lives on the UI canvas entity;
 /// the screens are its children, and buttons are found by name. Continue / Save Game / Load Game use the save slot,
-/// and the options (volumes, zoom, name) are kept in the player's settings.
+/// and the options (volumes, zoom, name, controls) are kept in the player's settings.
 /// </summary>
 [ComponentMenu("Town/Game Menu")]
 public sealed class GameMenu : Component
@@ -17,6 +18,8 @@ public sealed class GameMenu : Component
     public Entity? MainMenu;
     public Entity? PauseMenu;
     public Entity? Options;
+    [Tooltip("The screen where the player picks their own keys.")]
+    public Entity? Controls;
     public Entity? Hud;
     [Tooltip("The hero's floating name, renamed from the options screen.")]
     public Entity? NameTag;
@@ -25,7 +28,7 @@ public sealed class GameMenu : Component
     [Tooltip("A text shown for a moment on top of everything (\"Game saved\").")]
     public Entity? Notice;
 
-    enum Screen { Main, Playing, Paused, Options }
+    enum Screen { Main, Playing, Paused, Options, Controls }
 
     Screen _screen;
     Screen _optionsReturn;
@@ -35,6 +38,11 @@ public sealed class GameMenu : Component
     int _shownBlocks = -1;
     bool _played;
     float _noticeTime;
+    /// <summary>Actions on the controls screen; each has an "&lt;action&gt; Key" and an "&lt;action&gt; Pad" button.</summary>
+    static readonly string[] Rebindable = ["Jump", "Build", "Demolish", "TurnLeft", "TurnRight", "CameraStyle"];
+
+    string? _listening; // the action waiting for a new control
+    bool _listeningForPad, _listenNextFrame, _wakeCanvas;
     static bool _skipTitle; // a new game reloads the town: go straight into it
 
     protected override void Start()
@@ -52,8 +60,21 @@ public sealed class GameMenu : Component
         OnClick("Main Menu", () => Show(Screen.Main));
         OnClick("Back", () => Show(_optionsReturn));
         OnClick("Quit", Quit);
+        OnClick("Open Controls", () => Show(Screen.Controls));
+        OnClick("Controls Back", () => Show(Screen.Options));
+        OnClick("Reset Controls", () =>
+        {
+            Input.Actions.ResetPlayerBindings();
+            RefreshControls("");
+        });
+        foreach (var action in Rebindable)
+        {
+            OnClick(action + " Key", () => Listen(action, pad: false));
+            OnClick(action + " Pad", () => Listen(action, pad: true));
+        }
 
         ApplySettings();
+        RefreshHudHint();
         if (Options is not null && Named(Options, "Zoom")?.GetComponent<UiSlider>() is { } zoom)
             zoom.ValueChanged += v =>
             {
@@ -84,13 +105,22 @@ public sealed class GameMenu : Component
             SetGameplay(true);
         }
 
-        if (Input.Action("Pause").Pressed)
+        if (_wakeCanvas)
+        {
+            // A frame after a key was picked, so picking Enter or A doesn't also press the focused button.
+            _wakeCanvas = false;
+            if (_canvas is not null) _canvas.Interactive = true;
+        }
+
+        if (_listening is not null) ListenForControl();
+        else if (Input.Action("Pause").Pressed)
         {
             switch (_screen)
             {
                 case Screen.Playing: Show(Screen.Paused); break;
                 case Screen.Paused: Show(Screen.Playing); break;
                 case Screen.Options: Show(_optionsReturn); break;
+                case Screen.Controls: Show(Screen.Options); break;
             }
         }
 
@@ -119,8 +149,10 @@ public sealed class GameMenu : Component
         SetActive(MainMenu, screen == Screen.Main);
         SetActive(PauseMenu, screen == Screen.Paused);
         SetActive(Options, screen == Screen.Options);
+        SetActive(Controls, screen == Screen.Controls);
         SetActive(Hud, screen == Screen.Playing);
-        bool paused = screen is Screen.Paused || (screen == Screen.Options && _optionsReturn == Screen.Paused);
+        if (screen == Screen.Controls) RefreshControls("");
+        bool paused = screen is Screen.Paused || (screen is Screen.Options or Screen.Controls && _optionsReturn == Screen.Paused);
         if (Scene.Game is { } game)
         {
             game.TimeScale = paused ? 0f : 1f;
@@ -198,6 +230,81 @@ public sealed class GameMenu : Component
             NameTag?.GetComponent<TextRenderer>() is { } tag)
             name.Text = tag.Text;
         Show(Screen.Options);
+    }
+
+    // ---------------------------------------------------------------- controls
+
+    /// <summary>Waits for the player to press the new control for an action.</summary>
+    void Listen(string action, bool pad)
+    {
+        _listening = action;
+        _listeningForPad = pad;
+        _listenNextFrame = true; // the press that chose the button isn't the answer
+        if (_canvas is not null) _canvas.Interactive = false; // arrows and Enter are answers now, not menu keys
+        RefreshControls(pad ? "Press a gamepad button (Esc to cancel)" : "Press a key or mouse button (Esc to cancel)");
+    }
+
+    void ListenForControl()
+    {
+        if (_listenNextFrame)
+        {
+            _listenNextFrame = false;
+            return;
+        }
+        if (Input.ListenForControl() is not { } control) return;
+        var action = Input.Action(_listening!);
+        if (control == "Key/Escape")
+        {
+            StopListening("");
+            return;
+        }
+        // Sticks are directions, and a key can't go in the gamepad column (or the other way round).
+        if (control.EndsWith("Stick") || InputActionSet.IsGamepad(control) != _listeningForPad) return;
+        if (Input.Actions.FindByControl(control, except: action) is { } other)
+        {
+            StopListening($"{NameOf(control)} is already used by {other.Name}");
+            return;
+        }
+        Input.Actions.ReplaceControl(action, control); // saved in the player's settings
+        StopListening("");
+    }
+
+    void StopListening(string hint)
+    {
+        _listening = null;
+        _wakeCanvas = true;
+        RefreshControls(hint);
+    }
+
+    /// <summary>Puts the current controls on the buttons, and a message under them.</summary>
+    void RefreshControls(string hint)
+    {
+        RefreshHudHint();
+        if (Controls is null) return;
+        foreach (var action in Rebindable)
+            foreach (var pad in new[] { false, true })
+            {
+                var control = Input.Action(action).ActiveBindings.FirstOrDefault(b => InputActionSet.IsGamepad(b) == pad);
+                bool waiting = _listening == action && _listeningForPad == pad;
+                if (Named(Controls, action + (pad ? " Pad" : " Key")) is { } button && Named(button, "Label")?.GetComponent<UiText>() is { } label)
+                    label.Text = waiting ? "..." : control is null ? "-" : NameOf(control);
+            }
+        if (Named(Controls, "Hint")?.GetComponent<UiText>() is { } text) text.Text = hint;
+    }
+
+    /// <summary>The line of keys in the HUD, with the player's own choices.</summary>
+    void RefreshHudHint()
+    {
+        string Key(string action) => Input.Action(action).ActiveBindings.FirstOrDefault(b => !InputActionSet.IsGamepad(b)) is { } b ? NameOf(b) : "-";
+        if (Hud is not null && Named(Hud, "Hint")?.GetComponent<UiText>() is { } hint)
+            hint.Text = $"WASD move · {Key("Jump")} jump · {Key("TurnLeft")}/{Key("TurnRight")} rotate · {Key("Build")} build · {Key("Demolish")} demolish · Esc pause";
+    }
+
+    /// <summary>"Key/Space" → "Space", "Mouse/Left" → "Mouse Left", "Gamepad/LeftBumper" → "Left Bumper".</summary>
+    static string NameOf(string control)
+    {
+        var name = control.StartsWith("Mouse/") ? control.Replace('/', ' ') : control[(control.IndexOf('/') + 1)..];
+        return System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
     }
 
     /// <summary>A slider in the options that sets a mixer bus's volume.</summary>

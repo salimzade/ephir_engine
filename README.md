@@ -13,7 +13,10 @@ Ephir editor. Add `--no-editor` to run the bare game.
 
 ### Editor
 
-The editor is a dark sidebar app around the running game. For scene games (`SceneGame`) it is a level editor:
+The running game stays in the middle and panels are docked around it, as in JetBrains IDEs: the hierarchy on the left,
+the inspector on the right, assets and console side by side below. Icons at the window's edges show and hide panels
+(right-click one to move its panel to another side); drag the gaps between panels to resize them. The layout is
+remembered, and Settings › General resets it. For scene games (`SceneGame`) it is a level editor:
 
 | Area | What it does |
 |---|---|
@@ -22,8 +25,8 @@ The editor is a dark sidebar app around the running game. For scene games (`Scen
 | Gizmos | Move (W), rotate (E) and scale (R) handles on the selection: arrows and plane squares, rotation rings, scale boxes. X switches local/world axes. Snapping (magnet button, or hold Ctrl) uses steps you set by right-clicking the magnet. Dragging the selected entity itself slides it across the ground |
 | Inspector | The selected entity's components, generated from their public fields: numbers, vectors, colors, enums, asset pickers and entity references (drag from the hierarchy). **Add component** lists every component class |
 | Play / Stop | Play runs the scene (`Start`, `Update`); Stop restores it exactly as before, so play-mode changes are temporary |
-| Assets | List or grid view of `Assets/` grouped by type. Double-click a `.scene` to open it. Drag files onto the window to import |
-| Console · Stats | Engine log with filters; frame rate, renderer and memory |
+| Assets | Folder tree and a list or grid of `Assets/`. Double-click a `.scene` to open it; a selected file shows in the Inspector. Drag files onto the window to import |
+| Console · Input · Stats | Engine log with filters; input actions; frame rate, renderer and memory (Input and Stats start hidden) |
 
 Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl+,) are saved to `~/.config/ephir/editor.json`.
 
@@ -34,14 +37,15 @@ Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl
 | Ctrl+D · Del · F | Duplicate · delete · frame selected |
 | W · E · R · X | Move · rotate · scale tool · local/world axes |
 | Ctrl (while dragging) · Shift+Q/E | Snap · turn the scene camera |
-| F1 · Ctrl+, · Ctrl+1–4 | Hide editor · settings · switch page |
+| Ctrl+1–7 · Ctrl+Shift+M | Show or hide a panel (its number is in the icon's tooltip) · hide or bring back all panels |
+| F1 · Ctrl+, | Hide editor · settings |
 
 ### Scenes and scripts
 
 A game is a set of scenes (`Assets/Scenes/*.scene`, readable JSON). A scene is a tree of entities; each entity
 has a `Transform` and components. Game logic is written in C# as script components in `Assets/Scripts`:
 
-1. In the Inspector, click **Add component → New script…** (or **New script** on the Assets page) and give it a name.
+1. In the Inspector, click **Add component → New script…** (or **New script** in the Assets panel) and give it a name.
    The file opens in VS Code (VSCodium or Rider if that's what you have), and the component is added to the entity.
 2. Write the logic and save. The editor recompiles in the background and reloads the scripts in a fraction of a
    second, without restarting; field values in the scene are kept. While playing, the reload waits until you stop.
@@ -76,11 +80,22 @@ if (Input.Action("Jump").Pressed) Jump();
 Zoom *= MathF.Pow(0.9f, Input.Axis("Zoom")); // mouse wheel
 ```
 
-Actions live in `Assets/Input.json` and are edited on the editor's **Input** page: pick a type (Button, Axis,
+Actions live in `Assets/Input.json` and are edited on the editor's **Input** panel (Ctrl+5): pick a type (Button, Axis,
 Vector2), add bindings by pressing the key or button, and watch each action's live value. Bindings are paths such as
 `Key/Space`, `Mouse/Left`, `Gamepad/A`, `Gamepad/LeftStick`, `Gamepad/RightTrigger`, `Mouse/Wheel`, `Key/A,Key/D`
 (an axis from two keys) or `Key/W,Key/S,Key/A,Key/D` (a direction from four). Raw `Input.IsDown(Key.W)`,
 `Input.LeftStick` and friends are still there; `Key`, `MouseButton` and `GamepadButton` are Ephir's own types.
+
+Players can pick their own controls. Their choices are kept in the player's settings, never in `Input.json`, and win
+over the game's bindings:
+
+```csharp
+var jump = Input.Action("Jump");
+if (Input.ListenForControl() is { } control && Input.Actions.FindByControl(control, except: jump) is null)
+    Input.Actions.ReplaceControl(jump, control);   // "Key/J" replaces the keyboard control, "Gamepad/B" the gamepad one
+Input.Actions.ResetPlayerBindings();               // back to the game's
+var shown = jump.ActiveBindings;                   // what works now, for the options screen
+```
 
 ### Physics
 
@@ -109,7 +124,7 @@ button); a new collider fits the entity's sprite or block.
 ### Prefabs
 
 A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
-Hierarchy › **Create prefab**; place copies with **+ › Prefab** or **Add to scene** on the Assets page; spawn them
+Hierarchy › **Create prefab**; place copies with **+ › Prefab** or **Add to scene** in the Assets panel; spawn them
 from scripts with a `public Prefab? Enemy;` field and `Instantiate(Enemy, position)`.
 
 Copies stay linked: double-click a prefab to edit it on its own (a back button returns to the scene), save, and every
@@ -230,7 +245,7 @@ goes back to the scene that was open before Play.
 
 ### Audio
 
-Put `.wav` files in Assets (the asset browser plays them: select one, or double-click). An **Audio Source** plays its
+Put `.wav` or `.ogg` (Vorbis) files in Assets (the asset browser plays them: select one, or double-click). An **Audio Source** plays its
 **Clip** from the entity: in 3D by default, full volume up to **Min Distance** and silent past **Max Distance**,
 panned to its side of the listener. Turn **Spatial** off for music and UI, and **Stream** on for long music. Each
 sound goes through a **Bus** (Master, Music, Effects, UI, or your own) with its own volume, mute and pause. The
@@ -240,14 +255,15 @@ listener is an **Audio Listener** entity, or else the point the main camera look
 PlaySound("Sounds/hit.wav");                                  // once, here, with a little random pitch
 PlaySound("Sounds/click.wav", spatial: false, bus: "UI");
 var audio = Game.Audio;
-audio.PlayMusic(AudioClips.Get("Sounds/boss.wav", stream: true)!, fade: 2f);   // crossfades
+audio.PlayMusic(AudioClips.Get("Sounds/boss.ogg", stream: true)!, fade: 2f);   // crossfades
 audio.Bus("Music").Volume = 0.5f;
 audio.Bus("Effects").Paused = true;                           // pause menu: the world goes quiet
 ```
 
 A **UI Canvas** has a **Click Sound** and **Focus Sound** for its buttons (a button can override its click). Sound
 goes out through OpenAL Soft (`libopenal1` on Linux, `soft_oal.dll` on Windows, built into macOS); without it the game
-runs silently. `EPHIR_NO_AUDIO=1` turns sound off. OGG isn't decoded yet: convert to WAV.
+runs silently. `EPHIR_NO_AUDIO=1` turns sound off. MP3, FLAC and Opus
+aren't decoded: convert them to OGG or WAV.
 
 ### Animation
 
@@ -382,3 +398,8 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
 6. Material system and post-processing
 7. ~~ImGui editor: viewport, assets, console, stats, scene editing~~
+
+## Credits
+
+Editor icons: [Solar](https://icon-sets.iconify.design/solar/) by 480 Design, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (files in `src/Ephir.Editor/Icons`).

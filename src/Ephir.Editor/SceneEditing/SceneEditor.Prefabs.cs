@@ -213,7 +213,7 @@ sealed partial class SceneEditor
         float height = Theme.S(58);
         dl.AddRectFilled(pos, pos + new Vector2(width, height), Theme.U32(Theme.Mix(Theme.Surface, PrefabColor, 0.10f)), Theme.S(8));
         dl.AddRect(pos, pos + new Vector2(width, height), Theme.U32(PrefabColor with { W = 0.35f }), Theme.S(8));
-        Icons.Draw(dl, Icon.Cube, pos + new Vector2(Theme.S(16), Theme.S(17)), Theme.S(12), Theme.U32(PrefabColor));
+        Icons.Draw(dl, Icon.Prefab, pos + new Vector2(Theme.S(16), Theme.S(17)), Theme.S(12), Theme.U32(PrefabColor));
 
         var start = ImGui.GetCursorPos();
         ImGui.SetCursorPos(start + new Vector2(Theme.S(30), Theme.S(8)));
@@ -251,7 +251,7 @@ sealed partial class SceneEditor
             if (MenuRow(Icon.Pencil, "Revert to prefab")) RevertPrefab(root);
             if (MenuRow(Icon.Close, "Unpack prefab")) UnpackPrefab(root);
         }
-        else if (!InPrefabMode && MenuRow(Icon.Cube, "Create prefab", null, PrefabColor)) CreatePrefab(e);
+        else if (!InPrefabMode && MenuRow(Icon.Prefab, "Create prefab", null, PrefabColor)) CreatePrefab(e);
     }
 
     /// <summary>A "Prefab" submenu listing prefabs to place.</summary>
@@ -261,7 +261,7 @@ sealed partial class SceneEditor
         if (!ImGui.BeginMenu("Prefab")) return;
         if (prefabs.Count == 0) W.Text("No prefabs yet. Right-click an entity › Create prefab.", Theme.TextMuted, Theme.Small);
         foreach (var p in prefabs)
-            if (p != _prefabPath && MenuRow(Icon.Cube, Path.GetFileNameWithoutExtension(p), null, PrefabColor))
+            if (p != _prefabPath && MenuRow(Icon.Prefab, Path.GetFileNameWithoutExtension(p), null, PrefabColor))
                 PlacePrefab(p, parent is null ? null : Vector3.Zero, parent);
         ImGui.EndMenu();
     }

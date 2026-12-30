@@ -8,27 +8,31 @@ namespace Ephir.Editor.Ui;
 static class Theme
 {
     // Surfaces
-    public static readonly Vector4 Chrome = Hex(0x18181b);        // top bar, sidebar, dialog side menu
-    public static readonly Vector4 Canvas = Hex(0x101011);        // page background
-    public static readonly Vector4 Surface = Hex(0x1a1a1b);       // cards
-    public static readonly Vector4 Raised = Hex(0x1c1c20);        // buttons, inputs
-    public static readonly Vector4 Hover = Hex(0x232326);
-    public static readonly Vector4 Selected = Hex(0x2d2d30);      // selected nav item
-    public static readonly Vector4 Pill = Hex(0x29292c);
-    public static readonly Vector4 SegmentTrack = Hex(0x18181c);
-    public static readonly Vector4 SegmentActive = Hex(0x292a2e);
-    public static readonly Vector4 SwitchOff = Hex(0x3a3a3f);
-    public static readonly Vector4 ToastBg = Hex(0x1a1a1d);
+    public static readonly Vector4 Chrome = Hex(0x111114);        // dialog side menu
+    public static readonly Vector4 Canvas = Hex(0x070708);        // window background, cards
+    public static readonly Vector4 Surface = Hex(0x111114);       // tool panels
+    public static readonly Vector4 Raised = Hex(0x1c1c1f);        // buttons, inputs
+    public static readonly Vector4 Hover = Hex(0x1a1a1d);
+    public static readonly Vector4 Selected = Hex(0x262629);      // selected nav item
+    public static readonly Vector4 Pill = Hex(0x24252a);
+    public static readonly Vector4 SegmentTrack = Hex(0x111115);
+    public static readonly Vector4 SegmentActive = Hex(0x24252a);
+    public static readonly Vector4 SwitchOff = Hex(0x19191a);
+    public static readonly Vector4 ToastBg = Hex(0x141417);
 
     // Lines
-    public static readonly Vector4 Border = Hex(0x272728);
-    public static readonly Vector4 BorderSubtle = Hex(0x1e1e1f);
-    public static readonly Vector4 ToastBorder = Hex(0x2b2b2e);
+    public static readonly Vector4 Border = Hex(0x1f1f22);
+    public static readonly Vector4 BorderSubtle = Hex(0x161617);
+    public static readonly Vector4 InputBorder = Hex(0x29292c);
+    public static readonly Vector4 SegmentBorder = Hex(0x3c3d41); // around the chosen segment
+    public static readonly Vector4 ToastBorder = Hex(0x29292c);
 
     // Text
-    public static readonly Vector4 Text = Hex(0xf2f2f2);
-    public static readonly Vector4 TextSecondary = Hex(0xbbbcc5);
-    public static readonly Vector4 TextMuted = Hex(0x86878e);
+    public static readonly Vector4 Text = Hex(0xffffff);
+    public static readonly Vector4 TextSecondary = Hex(0xbcbdc6);
+    public static readonly Vector4 TextMuted = Hex(0x87888f);
+
+    public static readonly Vector4 Placeholder = Hex(0x636470);
 
     // Status
     public static readonly Vector4 Danger = Hex(0xe5484d);
@@ -37,16 +41,16 @@ static class Theme
 
     public static readonly (string Name, Vector4 Color)[] Accents =
     [
-        ("Blue", Hex(0x3370e2)), ("Violet", Hex(0x7c5cff)), ("Teal", Hex(0x16a39c)), ("Amber", Hex(0xe08c2b)),
+        ("Blue", Hex(0x2f71e3)), ("Violet", Hex(0x7c5cff)), ("Teal", Hex(0x16a39c)), ("Amber", Hex(0xe08c2b)),
     ];
 
     public static Vector4 Accent { get; private set; } = Accents[0].Color;
     /// <summary>Accent tinted onto the canvas: selected cards.</summary>
-    public static Vector4 AccentTint => Mix(Canvas, Accent, 0.12f);
+    public static Vector4 AccentTint => Mix(Canvas, Accent, 0.1f);
     public static float Density { get; private set; } = 1f;
     public static float Scale { get; private set; } = 1f;
 
-    public static ImFontPtr Regular, Medium, Title, Small, Display;
+    public static ImFontPtr Regular, Medium, Title, Small, SmallMedium, Display;
 
     public static Vector4 Hex(uint rgb, float alpha = 1f) =>
         new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
@@ -94,6 +98,7 @@ static class Theme
         Regular = Add(regular, 15f); // the first font added is ImGui's default
         Medium = Add(medium, 15f);
         Small = Add(regular, 13f);
+        SmallMedium = Add(medium, 13f);
         Title = Add(semibold, 22f);
         Display = Add(semibold, 32f);
     }
@@ -111,13 +116,13 @@ static class Theme
         style.CellPadding = new Vector2(D(8), D(6));
         style.IndentSpacing = S(16);
         style.ScrollbarSize = S(10);
-        style.GrabMinSize = S(10);
+        style.GrabMinSize = S(18);
         style.WindowRounding = S(12);
         style.ChildRounding = S(10);
-        style.FrameRounding = S(8);
-        style.PopupRounding = S(10);
+        style.FrameRounding = S(100); // fully round; ImGui limits it to half the height
+        style.PopupRounding = S(12);
         style.ScrollbarRounding = S(8);
-        style.GrabRounding = S(8);
+        style.GrabRounding = S(100);
         style.TabRounding = S(8);
         style.WindowBorderSize = 1;
         style.ChildBorderSize = 1;
@@ -130,26 +135,26 @@ static class Theme
         var c = style.Colors;
         void Set(ImGuiCol col, Vector4 v) => c[(int)col] = v;
         Set(ImGuiCol.Text, Text);
-        Set(ImGuiCol.TextDisabled, TextMuted);
+        Set(ImGuiCol.TextDisabled, Placeholder);
         Set(ImGuiCol.WindowBg, Canvas);
         Set(ImGuiCol.ChildBg, Vector4.Zero);
         Set(ImGuiCol.PopupBg, ToastBg);
-        Set(ImGuiCol.Border, Border);
+        Set(ImGuiCol.Border, InputBorder);
         Set(ImGuiCol.BorderShadow, Vector4.Zero);
         Set(ImGuiCol.FrameBg, Raised);
-        Set(ImGuiCol.FrameBgHovered, Hover);
+        Set(ImGuiCol.FrameBgHovered, Mix(Raised, Text, 0.03f));
         Set(ImGuiCol.FrameBgActive, Pill);
         Set(ImGuiCol.TitleBg, Chrome);
         Set(ImGuiCol.TitleBgActive, Chrome);
         Set(ImGuiCol.TitleBgCollapsed, Chrome);
         Set(ImGuiCol.MenuBarBg, Chrome);
         Set(ImGuiCol.ScrollbarBg, Vector4.Zero);
-        Set(ImGuiCol.ScrollbarGrab, Hex(0x2a2a2e));
-        Set(ImGuiCol.ScrollbarGrabHovered, Hex(0x37373c));
+        Set(ImGuiCol.ScrollbarGrab, Hex(0x29292c));
+        Set(ImGuiCol.ScrollbarGrabHovered, Hex(0x353536));
         Set(ImGuiCol.ScrollbarGrabActive, Hex(0x44444a));
         Set(ImGuiCol.CheckMark, Accent);
-        Set(ImGuiCol.SliderGrab, Accent);
-        Set(ImGuiCol.SliderGrabActive, Mix(Accent, Text, 0.2f));
+        Set(ImGuiCol.SliderGrab, SegmentBorder); // quiet, so the number over it stays readable
+        Set(ImGuiCol.SliderGrabActive, Accent);
         Set(ImGuiCol.Button, Raised);
         Set(ImGuiCol.ButtonHovered, Pill);
         Set(ImGuiCol.ButtonActive, Selected);

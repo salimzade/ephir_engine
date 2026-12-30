@@ -198,7 +198,7 @@ sealed partial class SceneEditor
                     group = g;
                     if (g.Length > 0) W.Caption(g);
                 }
-                if (MenuRow(ScriptSource(type) is null ? Icon.Cube : Icon.Shader, ComponentTypes.DisplayName(type)))
+                if (MenuRow(ScriptSource(type) is null ? Icon.Cube : Icon.Script, ComponentTypes.DisplayName(type)))
                 {
                     RecordChange();
                     // New colliders start out covering what the entity shows (its sprite, block...).
@@ -349,7 +349,7 @@ sealed partial class SceneEditor
     {
         result = value;
         bool changed = false;
-        if (ImGui.BeginCombo(id, Members.Nicify(value.ToString())))
+        if (W.BeginCombo(id, Members.Nicify(value.ToString())))
         {
             foreach (Enum option in Enum.GetValues(value.GetType()))
             {
@@ -370,7 +370,7 @@ sealed partial class SceneEditor
         result = current;
         bool changed = false;
         var label = current is null ? "None" : current.IsDestroyed ? "Missing" : current.Name;
-        if (ImGui.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
+        if (W.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
         {
             if (ImGui.Selectable("None", current is null) && current is not null) { result = null; changed = true; }
             foreach (var e in Scene.All())
@@ -405,7 +405,7 @@ sealed partial class SceneEditor
         bool changed = false;
         var label = path.Length == 0 ? "None" : Path.GetFileName(path);
         if (path.Length > 0 && !File.Exists(Assets.Path(path))) label += "  (missing)";
-        if (ImGui.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
+        if (W.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
         {
             if (ImGui.Selectable("None", path.Length == 0) && path.Length > 0) { path = ""; changed = true; }
             foreach (var file in AssetFiles(asset.Extensions))

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Ephir.Tests;
 
+[Collection("ComponentTypes")] // one test changes Settings.Folder
 public class InputTests
 {
     static void Frame(Input input, Action? simulate = null)
@@ -114,6 +115,72 @@ public class InputTests
         Assert.Equal("Gamepad/Start", input.ListenForControl());
         Frame(input);
         Assert.Null(input.ListenForControl());
+    }
+
+    [Fact]
+    public void Player_bindings_win_but_stay_out_of_the_games_file()
+    {
+        var input = new Input();
+        input.Actions.Add("Jump", InputActionType.Button, "Key/Space", "Gamepad/A");
+        var file = input.Actions.ToJson();
+        int changes = 0;
+        input.Actions.PlayerBindingsChanged += () => changes++;
+
+        input.Actions.ReplaceControl(input.Action("Jump"), "Key/J");
+        Assert.Equal(["Key/J", "Gamepad/A"], input.Action("Jump").ActiveBindings);
+        Assert.Equal(1, changes);
+        Assert.Equal(file, input.Actions.ToJson());
+
+        input.Actions.Load(file); // Input.json reloaded
+        Frame(input, () => input.SimulateKey(Key.Space, true));
+        Assert.False(input.Action("Jump").Down);
+        Frame(input, () => input.SimulateKey(Key.J, true));
+        Assert.True(input.Action("Jump").Pressed);
+
+        input.Actions.ReplaceControl(input.Action("Jump"), "Key/Space"); // back to the original: nothing to store
+        Assert.Empty(input.Actions.PlayerBindings);
+        input.Actions.ReplaceControl(input.Action("Jump"), "Gamepad/B");
+        input.Actions.ResetPlayerBindings();
+        Assert.Equal(["Key/Space", "Gamepad/A"], input.Action("Jump").ActiveBindings);
+        Assert.Empty(input.Actions.PlayerBindings);
+    }
+
+    [Fact]
+    public void Nonsense_player_bindings_fall_back_and_conflicts_are_found()
+    {
+        var input = new Input();
+        input.Actions.AddDefaults();
+        input.Actions.LoadPlayerBindings(new Dictionary<string, string[]> { ["Jump"] = ["Key/Nope"], ["Gone"] = ["Key/G"], ["Fire"] = [] });
+        Assert.Equal(["Key/Space", "Gamepad/A"], input.Action("Jump").ActiveBindings);
+        Assert.Empty(input.Action("Fire").ActiveBindings); // turned off on purpose
+
+        var jump = input.Action("Jump");
+        Assert.Equal("Move", input.Actions.FindByControl("Key/W", jump)?.Name); // part of WASD
+        Assert.Null(input.Actions.FindByControl("Key/Space", jump));
+        Assert.Null(input.Actions.FindByControl("Key/J"));
+    }
+
+    [Fact]
+    public void Player_bindings_survive_a_restart_through_settings()
+    {
+        var before = Ephir.Scenes.Saving.Settings.Folder;
+        var dir = Path.Combine(Path.GetTempPath(), $"ephir-keys-{Guid.NewGuid():N}");
+        try
+        {
+            Ephir.Scenes.Saving.Settings.Folder = dir;
+            Ephir.Scenes.Saving.Settings.Set("inputBindings", new Dictionary<string, string[]> { ["Jump"] = ["Key/J", "Gamepad/A"] });
+            Ephir.Scenes.Saving.Settings.Flush();
+            Ephir.Scenes.Saving.Settings.Reload();
+            var input = new Input();
+            input.Actions.AddDefaults();
+            input.Actions.LoadPlayerBindings(Ephir.Scenes.Saving.Settings.Get<Dictionary<string, string[]>>("inputBindings"));
+            Assert.Equal(["Key/J", "Gamepad/A"], input.Action("Jump").ActiveBindings);
+        }
+        finally
+        {
+            Ephir.Scenes.Saving.Settings.Folder = before;
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]

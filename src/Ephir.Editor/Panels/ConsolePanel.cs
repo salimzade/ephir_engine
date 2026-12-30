@@ -4,7 +4,7 @@ using ImGuiNET;
 
 namespace Ephir.Editor.Panels;
 
-/// <summary>The engine log as a page: level filter, search, clear, auto-scroll.</summary>
+/// <summary>The engine log: level filter, search, clear, auto-scroll.</summary>
 sealed class ConsolePanel : IDisposable
 {
     readonly record struct Entry(LogLevel Level, string Text, DateTime Time);
@@ -34,6 +34,12 @@ sealed class ConsolePanel : IDisposable
             return (_entries.Count(e => e.Level == LogLevel.Warn), _entries.Count(e => e.Level == LogLevel.Error));
     }
 
+    /// <summary>The last message, for the status bar.</summary>
+    public (LogLevel Level, string Text)? Latest
+    {
+        get { lock (_sync) return _entries.Count == 0 ? null : (_entries[^1].Level, _entries[^1].Text); }
+    }
+
     bool Passes(Entry e) => _filter switch
     {
         1 => e.Level is LogLevel.Info or LogLevel.Trace,
@@ -42,36 +48,31 @@ sealed class ConsolePanel : IDisposable
         _ => true,
     } && (_search.Length == 0 || e.Text.Contains(_search, StringComparison.OrdinalIgnoreCase));
 
-    public void DrawPage()
+    public void DrawPanel()
     {
         Entry[] snapshot;
         lock (_sync) snapshot = [.. _entries];
-        var (warnings, errors) = (snapshot.Count(e => e.Level == LogLevel.Warn), snapshot.Count(e => e.Level == LogLevel.Error));
 
-        var start = ImGui.GetCursorPos();
-        W.PageHeader("Console", $"{snapshot.Length} messages · {warnings} warnings · {errors} errors");
-        var after = ImGui.GetCursorPos();
-
-        float right = (ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        float x = right - W.SegmentedWidth(Filters) - Theme.S(8) - Theme.S(90) - Theme.S(8) - Theme.S(28);
-        ImGui.SetCursorPos(new Vector2(x, start.Y));
-        W.Segmented("##level", Filters, ref _filter);
+        // One row: search, level filter, clear, auto-scroll. A narrow panel puts the filter on its own row.
+        float width = ImGui.GetContentRegionAvail().X, filters = W.SegmentedWidth(Filters), buttons = Theme.S(28) * 2 + Theme.S(12);
+        bool narrow = width < filters + buttons + Theme.S(160);
+        W.SearchField("##consolesearch", "Filter messages…", ref _search, width - buttons - (narrow ? 0 : filters + Theme.S(8)));
+        if (!narrow)
+        {
+            ImGui.SameLine(0, Theme.S(8));
+            W.Segmented("##level", Filters, ref _filter);
+        }
         ImGui.SameLine(0, Theme.S(8));
-        if (W.OutlineButton("##clear", Icon.Trash, "Clear", Theme.S(90))) lock (_sync) _entries.Clear();
-        ImGui.SameLine(0, Theme.S(8));
-        ImGui.SetCursorPosY(start.Y + Theme.S(2));
+        if (W.IconButton("##clear", Icon.Trash, "Clear")) lock (_sync) _entries.Clear();
+        ImGui.SameLine(0, Theme.S(4));
         if (W.IconButton("##autoscroll", Icon.ChevronDown, _autoScroll ? "Auto-scroll is on" : "Auto-scroll is off", active: _autoScroll))
             _autoScroll = !_autoScroll;
-        ImGui.SetCursorPos(after);
-
-        W.Spacing(6);
-        W.SearchField("##consolesearch", "Filter messages…", ref _search);
-        W.Spacing(8);
+        if (narrow) W.Segmented("##level", Filters, ref _filter);
 
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(14), Theme.S(10)));
-        ImGui.BeginChild("##log", Vector2.Zero, ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding, ImGuiWindowFlags.HorizontalScrollbar);
-        ImGui.PushFont(Theme.Regular);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(4), Theme.S(4)));
+        ImGui.BeginChild("##log", Vector2.Zero, ImGuiChildFlags.AlwaysUseWindowPadding, ImGuiWindowFlags.HorizontalScrollbar);
+        ImGui.PushFont(Theme.Small);
         var dl = ImGui.GetWindowDrawList();
         foreach (var e in snapshot)
         {

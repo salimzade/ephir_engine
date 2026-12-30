@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace Ephir.Editor.Ui;
 
 /// <summary>
-/// The editor's custom controls, drawn on ImGui's draw list: sidebar items, pill buttons, segmented controls,
+/// The editor's custom controls, drawn on ImGui's draw list: menu items, pill buttons, segmented controls,
 /// switches, choice cards and grouped settings rows.
 /// </summary>
 static class W
@@ -68,7 +68,7 @@ static class W
     {
         ImGui.Dummy(new Vector2(0, Theme.D(4)));
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Theme.S(8));
-        Text(text.ToUpperInvariant(), Theme.TextMuted, Theme.Small);
+        Text(text.ToUpperInvariant(), Theme.TextMuted, Theme.SmallMedium);
     }
 
     public static void Spacing(float px) => ImGui.Dummy(new Vector2(0, Theme.D(px)));
@@ -86,14 +86,14 @@ static class W
             Dl.AddRectFilled(pos, pos + size, U(selected ? Theme.Selected : Theme.Hover), Theme.S(8));
         var textColor = selected || !dimUnselected ? Theme.Text : (hovered ? Theme.Text : Theme.TextSecondary);
         float iconX = pos.X + Theme.S(12) + indent;
-        Icons.Draw(Dl, icon, new Vector2(iconX + Theme.S(7), pos.Y + size.Y / 2), Theme.S(14), U(textColor));
+        Icons.Draw(Dl, icon, new Vector2(iconX + Theme.S(7), pos.Y + size.Y / 2), Theme.S(16), U(textColor));
         ImGui.PushFont(Theme.Regular);
         Dl.AddText(new Vector2(iconX + Theme.S(24), pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2), U(textColor), label);
         ImGui.PopFont();
         return clicked;
     }
 
-    /// <summary>Bordered button with an icon, like the sidebar's top action.</summary>
+    /// <summary>Bordered button with an icon, such as Add component.</summary>
     public static bool OutlineButton(string id, Icon icon, string label, float width = 0, float height = 0)
     {
         ImGui.PushFont(Theme.Regular);
@@ -102,12 +102,20 @@ static class W
         var pos = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.InvisibleButton(id, size);
         bool hovered = ImGui.IsItemHovered();
-        Dl.AddRectFilled(pos, pos + size, U(hovered ? Theme.Hover : Theme.Raised), Theme.S(8));
-        Dl.AddRect(pos, pos + size, U(Theme.Border), Theme.S(8));
-        Icons.Draw(Dl, icon, new Vector2(pos.X + Theme.S(18), pos.Y + size.Y / 2), Theme.S(12), U(Theme.Text));
+        Dl.AddRectFilled(pos, pos + size, U(hovered ? Theme.Selected : Theme.Raised), size.Y / 2);
+        Dl.AddRect(pos, pos + size, U(Theme.InputBorder), size.Y / 2);
+        Icons.Draw(Dl, icon, new Vector2(pos.X + Theme.S(18), pos.Y + size.Y / 2), Theme.S(14), U(Theme.Text));
         Dl.AddText(new Vector2(pos.X + Theme.S(32), pos.Y + (size.Y - textSize.Y) / 2), U(Theme.Text), label);
         ImGui.PopFont();
         return clicked;
+    }
+
+    public static float PillWidth(string label, bool icon = false)
+    {
+        ImGui.PushFont(Theme.Small);
+        float w = ImGui.CalcTextSize(label).X + (icon ? Theme.S(18) : 0) + Theme.S(26);
+        ImGui.PopFont();
+        return w;
     }
 
     /// <summary>Rounded pill. Primary = accent filled (e.g. Play); otherwise a quiet gray pill.</summary>
@@ -124,6 +132,7 @@ static class W
         var bg = fill ?? (primary ? Theme.Accent : Theme.Pill);
         if (hovered) bg = Theme.Mix(bg, Theme.Text, active ? 0.05f : 0.1f);
         Dl.AddRectFilled(pos, pos + size, U(bg), h / 2);
+        if (!primary && fill is null) Dl.AddRect(pos, pos + size, U(Theme.SegmentBorder), h / 2);
         float x = pos.X + Theme.S(13);
         var fg = primary || fill is not null ? Vector4.One : Theme.TextSecondary;
         if (icon is { } ic)
@@ -136,29 +145,15 @@ static class W
         return clicked;
     }
 
-    /// <summary>Non-interactive gray pill for status text.</summary>
-    public static void StatusPill(string text)
-    {
-        ImGui.PushFont(Theme.Small);
-        var ts = ImGui.CalcTextSize(text);
-        float h = Theme.S(26);
-        var size = new Vector2(ts.X + Theme.S(24), h);
-        var pos = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(size);
-        Dl.AddRectFilled(pos, pos + size, U(Theme.Pill), h / 2);
-        Dl.AddText(new Vector2(pos.X + Theme.S(12), pos.Y + (h - ts.Y) / 2), U(Theme.TextSecondary), text);
-        ImGui.PopFont();
-    }
-
     public static bool IconButton(string id, Icon icon, string? tooltip = null, float size = 0, bool active = false, Vector4? color = null)
     {
         float s = size > 0 ? size : Theme.S(28);
         var pos = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.InvisibleButton(id, new Vector2(s, s));
         bool hovered = ImGui.IsItemHovered();
-        if (hovered || active) Dl.AddRectFilled(pos, pos + new Vector2(s, s), U(active ? Theme.Selected : Theme.Hover), Theme.S(7));
+        if (hovered || active) Dl.AddRectFilled(pos, pos + new Vector2(s, s), U(active ? Theme.Selected : Theme.Hover), Theme.S(8));
         var fg = color ?? (hovered || active ? Theme.Text : Theme.TextSecondary);
-        Icons.Draw(Dl, icon, pos + new Vector2(s, s) / 2, s * 0.5f, U(fg));
+        Icons.Draw(Dl, icon, pos + new Vector2(s, s) / 2, s * 0.57f, U(fg));
         if (hovered && tooltip is not null) Tooltip(tooltip);
         return clicked;
     }
@@ -184,8 +179,8 @@ static class W
         float total = widths.Sum() + pad * 2;
         var pos = ImGui.GetCursorScreenPos();
         var dl = Dl;
-        dl.AddRectFilled(pos, pos + new Vector2(total, h), U(Theme.SegmentTrack), Theme.S(10));
-        dl.AddRect(pos, pos + new Vector2(total, h), U(Theme.BorderSubtle), Theme.S(10));
+        dl.AddRectFilled(pos, pos + new Vector2(total, h), U(Theme.SegmentTrack), h / 2);
+        dl.AddRect(pos, pos + new Vector2(total, h), U(Theme.Border), h / 2);
 
         bool changed = false;
         float x = pos.X + pad;
@@ -201,7 +196,11 @@ static class W
             }
             bool hovered = ImGui.IsItemHovered();
             bool active = index == i;
-            if (active) dl.AddRectFilled(min, min + size, U(Theme.SegmentActive), Theme.S(8));
+            if (active)
+            {
+                dl.AddRectFilled(min, min + size, U(Theme.SegmentActive), size.Y / 2);
+                dl.AddRect(min, min + size, U(Theme.SegmentBorder), size.Y / 2);
+            }
             var ts = ImGui.CalcTextSize(options[i]);
             dl.AddText(min + (size - ts) / 2, U(active || hovered ? Theme.Text : Theme.TextSecondary), options[i]);
             x += widths[i];
@@ -229,8 +228,9 @@ static class W
         if (clicked) value = !value;
         float t = Animate(ImGui.GetItemID(), value ? 1f : 0f);
         var track = Vector4.Lerp(Theme.SwitchOff, Theme.Accent, t);
+        if (ImGui.IsItemHovered()) track = Theme.Mix(track, Theme.Text, 0.06f);
         Dl.AddRectFilled(pos, pos + size, U(track), size.Y / 2);
-        float r = size.Y / 2 - Theme.S(3);
+        float r = size.Y / 2 - Theme.S(3.5f);
         var knob = new Vector2(pos.X + size.Y / 2 + t * (size.X - size.Y), pos.Y + size.Y / 2);
         Dl.AddCircleFilled(knob, r, 0xFFFFFFFF, 24);
         return clicked;
@@ -244,9 +244,9 @@ static class W
         float w = width > 0 ? width : ImGui.GetContentRegionAvail().X;
         float h = Theme.D(34);
         var pos = ImGui.GetCursorScreenPos();
-        Dl.AddRectFilled(pos, pos + new Vector2(w, h), U(Theme.Surface), Theme.S(10));
-        Dl.AddRect(pos, pos + new Vector2(w, h), U(Theme.Border), Theme.S(10));
-        Icons.Draw(Dl, Icon.Search, new Vector2(pos.X + Theme.S(16), pos.Y + h / 2), Theme.S(12), U(Theme.TextMuted));
+        Dl.AddRectFilled(pos, pos + new Vector2(w, h), U(Theme.Raised), h / 2);
+        Dl.AddRect(pos, pos + new Vector2(w, h), U(Theme.InputBorder), h / 2);
+        Icons.Draw(Dl, Icon.Search, new Vector2(pos.X + Theme.S(16), pos.Y + h / 2), Theme.S(15), U(Theme.TextMuted));
 
         ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, Vector4.Zero);
@@ -271,11 +271,11 @@ static class W
         var pos = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.InvisibleButton(id, size);
         bool hovered = ImGui.IsItemHovered();
-        var bg = selected ? Theme.AccentTint : (hovered ? Theme.Mix(Theme.Surface, Theme.Text, 0.03f) : Theme.Surface);
-        Dl.AddRectFilled(pos, pos + size, U(bg), Theme.S(10));
-        Dl.AddRect(pos, pos + size, U(selected ? Theme.Accent : Theme.Border), Theme.S(10), ImDrawFlags.None, selected ? 1.5f : 1f);
+        var bg = selected ? Theme.AccentTint : hovered ? Theme.Mix(Theme.Canvas, Theme.Text, 0.03f) : Theme.Canvas;
+        Dl.AddRectFilled(pos, pos + size, U(bg), Theme.S(12));
+        Dl.AddRect(pos, pos + size, U(selected ? Theme.Accent : Theme.Border), Theme.S(12), ImDrawFlags.None, selected ? 1.5f : 1f);
         var p = pos + new Vector2(Theme.S(16), Theme.S(16));
-        Icons.Draw(Dl, icon, p + new Vector2(Theme.S(8), Theme.S(8)), Theme.S(14), U(Theme.Text));
+        Icons.Draw(Dl, icon, p + new Vector2(Theme.S(8), Theme.S(8)), Theme.S(18), U(Theme.Text));
         ImGui.PushFont(Theme.Medium);
         Dl.AddText(p + new Vector2(0, Theme.S(26)), U(Theme.Text), title);
         ImGui.PopFont();
@@ -283,6 +283,17 @@ static class W
         Dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(), p + new Vector2(0, Theme.S(48)), U(Theme.TextMuted), description, size.X - Theme.S(32));
         ImGui.PopFont();
         return clicked;
+    }
+
+    /// <summary>ImGui's combo box with a chevron in place of its arrow button. Call <c>ImGui.EndCombo</c> when true.</summary>
+    public static bool BeginCombo(string id, string preview, ImGuiComboFlags flags = ImGuiComboFlags.None)
+    {
+        var dl = Dl;
+        float h = ImGui.GetFrameHeight();
+        var chevron = ImGui.GetCursorScreenPos() + new Vector2(ImGui.CalcItemWidth() - h * 0.55f, h / 2);
+        bool open = ImGui.BeginCombo(id, preview, flags | ImGuiComboFlags.NoArrowButton);
+        Icons.Draw(dl, Icon.ChevronDown, chevron, Theme.S(9), U(Theme.TextSecondary));
+        return open;
     }
 
     public static void KeyCap(string key)
@@ -346,9 +357,10 @@ static class W
         var dl = Dl;
         var end = new Vector2(_rowsStart.X + _rowsWidth, ImGui.GetCursorScreenPos().Y);
         dl.ChannelsSetCurrent(0);
-        dl.AddRect(_rowsStart, end, U(Theme.BorderSubtle), Theme.S(10));
+        dl.AddRectFilled(_rowsStart, end, U(Theme.Canvas), Theme.S(14));
+        dl.AddRect(_rowsStart, end, U(Theme.Border), Theme.S(14));
         foreach (var y in _dividers)
-            dl.AddLine(new Vector2(_rowsStart.X + 1, y), new Vector2(end.X - 1, y), U(Theme.BorderSubtle));
+            dl.AddLine(new Vector2(_rowsStart.X + 1, y), new Vector2(end.X - 1, y), U(Theme.Border));
         dl.ChannelsMerge();
         ImGui.Dummy(new Vector2(_rowsWidth, Theme.D(4)));
     }
@@ -358,7 +370,7 @@ static class W
     {
         var p = Theme.D(padding);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(p, p));
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Canvas);
         ImGui.PushStyleColor(ImGuiCol.Border, Theme.Border);
         ImGui.BeginChild(id, new Vector2(0, height), ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding |
             (height <= 0 ? ImGuiChildFlags.AutoResizeY : ImGuiChildFlags.None), ImGuiWindowFlags.NoScrollbar);

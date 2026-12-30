@@ -108,7 +108,7 @@ public sealed class AudioVoice
 internal sealed class StreamCursor : IDisposable
 {
     const int ChunkFrames = 8192;
-    readonly WavReader _reader;
+    readonly SoundReader _reader;
     readonly int _channels;
     float[] _buffer;
     long _start; // first frame in the buffer
@@ -116,7 +116,7 @@ internal sealed class StreamCursor : IDisposable
 
     public StreamCursor(AudioClip clip)
     {
-        _reader = new WavReader(File.OpenRead(clip.StreamPath!));
+        _reader = SoundReader.Open(clip.StreamPath!);
         _channels = _reader.Channels;
         _buffer = new float[ChunkFrames * 2 * _channels];
         _first = new float[_channels];

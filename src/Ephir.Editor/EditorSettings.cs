@@ -14,8 +14,6 @@ public sealed class EditorSettings
     public bool ShowFpsInTopBar { get; set; } = true;
     public bool ShowPausedBadge { get; set; } = true;
     public bool ShowInputOutline { get; set; } = true;
-    public bool ShowSidePanel { get; set; } = true;
-    public bool ShowHierarchy { get; set; } = true;
     public bool ShowGrid { get; set; } = true;
     public bool ShowColliders { get; set; } = true;
     /// <summary>Viewport transform tool: 0 = move, 1 = rotate, 2 = scale.</summary>
@@ -27,8 +25,8 @@ public sealed class EditorSettings
     public float MoveSnap { get; set; } = 0.5f;
     public float RotateSnap { get; set; } = 15f;
     public float ScaleSnap { get; set; } = 0.1f;
-    public int SidePanelTab { get; set; }
-    public bool SidebarCollapsed { get; set; }
+    /// <summary>Which tool windows are open, where and how big.</summary>
+    public Ui.ToolLayout Layout { get; set; } = new();
     /// <summary>0 = list, 1 = grid.</summary>
     public int AssetView { get; set; }
     /// <summary>0 = small, 1 = medium, 2 = large.</summary>
@@ -36,7 +34,6 @@ public sealed class EditorSettings
     public bool ConfirmTrash { get; set; } = true;
     /// <summary>0 = all, 1 = important (warnings, errors, asset changes), 2 = off.</summary>
     public int Toasts { get; set; } = 1;
-    public int LastPage { get; set; }
 
     public static readonly float[] UiScales = [0.9f, 1f, 1.1f, 1.25f];
 

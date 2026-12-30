@@ -60,10 +60,10 @@ public sealed class UiCanvas : Component, IRenderer
     [Tooltip("Handle mouse, keyboard and gamepad input. Off for HUDs that only show things.")]
     public bool Interactive = true;
 
-    [Asset(".wav"), Tooltip("Played when a button is pressed (buttons can override it).")]
+    [Asset(".wav", ".ogg"), Tooltip("Played when a button is pressed (buttons can override it).")]
     public string ClickSound = "";
 
-    [Asset(".wav"), Tooltip("Played when focus moves to another element.")]
+    [Asset(".wav", ".ogg"), Tooltip("Played when focus moves to another element.")]
     public string FocusSound = "";
 
     [Range(0f, 2f)] public float SoundVolume = 1f;

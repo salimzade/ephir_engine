@@ -38,7 +38,15 @@ public sealed class InputAction
 
     public string Name { get; internal set; }
     public InputActionType Type { get; internal set; }
+
+    /// <summary>The game's own bindings, as in <c>Assets/Input.json</c>.</summary>
     public IReadOnlyList<string> Bindings => _bindings;
+
+    /// <summary>The player's replacement for <see cref="Bindings"/>, or null when they kept the game's.</summary>
+    public IReadOnlyList<string>? PlayerBindings { get; private set; }
+
+    /// <summary>The bindings in effect: the player's if there are any, else the game's.</summary>
+    public IReadOnlyList<string> ActiveBindings => PlayerBindings ?? _bindings;
 
     /// <summary>Held (for buttons), or moved past half way (for analog actions).</summary>
     public bool Down { get; private set; }
@@ -54,12 +62,34 @@ public sealed class InputAction
     internal void SetBindings(IEnumerable<string> bindings, Func<string, InputActionType, Func<Vector2>?> parse)
     {
         _bindings.Clear();
+        _bindings.AddRange(Clean(bindings));
+        Refresh(parse);
+    }
+
+    /// <summary>Uses <paramref name="bindings"/> instead of the game's; null goes back to the game's.</summary>
+    internal void SetPlayerBindings(IEnumerable<string>? bindings, Func<string, InputActionType, Func<Vector2>?> parse)
+    {
+        PlayerBindings = bindings is null ? null : Clean(bindings);
+        Refresh(parse);
+    }
+
+    static List<string> Clean(IEnumerable<string> bindings) =>
+        bindings.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList();
+
+    void Refresh(Func<string, InputActionType, Func<Vector2>?> parse)
+    {
+        AddSources(ActiveBindings, parse);
+        // Saved player bindings that no longer make sense must not leave the action dead.
+        if (Sources.Count > 0 || PlayerBindings is not { Count: > 0 }) return;
+        PlayerBindings = null;
+        AddSources(_bindings, parse);
+    }
+
+    void AddSources(IReadOnlyList<string> bindings, Func<string, InputActionType, Func<Vector2>?> parse)
+    {
         Sources.Clear();
-        foreach (var b in bindings)
+        foreach (var path in bindings)
         {
-            var path = b.Trim();
-            if (path.Length == 0) continue;
-            _bindings.Add(path);
             if (parse(path, Type) is { } source) Sources.Add(source);
             else Log.Warn($"Input: action '{Name}' has an unknown binding '{path}'.");
         }
@@ -102,7 +132,7 @@ public sealed class InputAction
         Vector = default;
     }
 
-    public override string ToString() => $"{Name} ({Type}): {string.Join(" | ", _bindings)}";
+    public override string ToString() => $"{Name} ({Type}): {string.Join(" | ", ActiveBindings)}";
 }
 
 /// <summary>The game's input actions, usually loaded from <c>Assets/Input.json</c> (and reloaded when it changes).</summary>
@@ -111,6 +141,7 @@ public sealed class InputActionSet
     readonly Input _input;
     readonly List<InputAction> _actions = [];
     readonly HashSet<string> _warned = [];
+    readonly Dictionary<string, string[]> _player = new(StringComparer.OrdinalIgnoreCase);
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     /// <summary>Where a game's actions live, relative to the assets folder.</summary>
@@ -139,7 +170,7 @@ public sealed class InputActionSet
             foreach (var a in _actions)
                 if (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)) return a;
             if (_warned.Add(name))
-                Log.Warn($"Input: no action called '{name}'. Add it in the editor's Input page or in Assets/Input.json.");
+                Log.Warn($"Input: no action called '{name}'. Add it in the editor's Input panel or in Assets/Input.json.");
             return new InputAction(name, InputActionType.Button);
         }
     }
@@ -152,6 +183,7 @@ public sealed class InputActionSet
         _actions.RemoveAll(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
         var action = new InputAction(name, type);
         action.SetBindings(bindings, Parse);
+        if (_player.TryGetValue(name, out var own)) action.SetPlayerBindings(own, Parse);
         _actions.Add(action);
         _warned.Remove(name);
         return action;
@@ -159,7 +191,10 @@ public sealed class InputActionSet
 
     public void Remove(string name) => _actions.RemoveAll(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Changes an action's bindings, e.g. after the player rebinds a key.</summary>
+    /// <summary>
+    /// Changes the game's own bindings of an action, which go into Input.json (the editor does this).
+    /// For a player's choice of keys use <see cref="ReplaceControl"/> or <see cref="SetPlayerBindings"/>.
+    /// </summary>
     public void Rebind(InputAction action, IEnumerable<string> bindings) => action.SetBindings(bindings.ToList(), Parse);
 
     public void ChangeType(InputAction action, InputActionType type)
@@ -169,7 +204,77 @@ public sealed class InputActionSet
         action.Clear();
     }
 
-    public void Rename(InputAction action, string name) => action.Name = name;
+    public void Rename(InputAction action, string name)
+    {
+        bool moved = _player.Remove(action.Name, out var own);
+        if (moved) _player[name] = own!;
+        action.Name = name;
+        if (moved) PlayerBindingsChanged?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- player bindings
+
+    /// <summary>
+    /// What the player changed: action name → bindings. Kept apart from the game's bindings, never written to
+    /// Input.json, and applied again when that file reloads. A <c>SceneGame</c> stores them in the player's settings.
+    /// </summary>
+    public IReadOnlyDictionary<string, string[]> PlayerBindings => _player;
+
+    /// <summary>The player's bindings changed (not raised by <see cref="LoadPlayerBindings"/>).</summary>
+    public event Action? PlayerBindingsChanged;
+
+    /// <summary>Replaces all of the player's bindings with saved ones (null: none).</summary>
+    public void LoadPlayerBindings(IReadOnlyDictionary<string, string[]>? saved)
+    {
+        _player.Clear();
+        foreach (var (name, bindings) in saved ?? new Dictionary<string, string[]>())
+            if (bindings is not null) _player[name] = bindings;
+        foreach (var a in _actions) a.SetPlayerBindings(_player.GetValueOrDefault(a.Name), Parse);
+    }
+
+    /// <summary>The player's bindings for an action, instead of the game's. An empty list turns the action off.</summary>
+    public void SetPlayerBindings(InputAction action, IEnumerable<string> bindings)
+    {
+        action.SetPlayerBindings(bindings, Parse);
+        if (action.PlayerBindings is { } own && !own.SequenceEqual(action.Bindings)) _player[action.Name] = own.ToArray();
+        else
+        {
+            action.SetPlayerBindings(null, Parse); // the same as the game's: nothing to remember
+            _player.Remove(action.Name);
+        }
+        PlayerBindingsChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// The player picked <paramref name="control"/> (see <see cref="Input.ListenForControl"/>) for an action. It takes
+    /// the place of the action's first single control on the same side: keyboard and mouse, or gamepad.
+    /// </summary>
+    public void ReplaceControl(InputAction action, string control)
+    {
+        var list = action.ActiveBindings.ToList();
+        int at = list.FindIndex(b => !b.Contains(',') && IsGamepad(b) == IsGamepad(control));
+        if (at >= 0) list[at] = control;
+        else list.Add(control);
+        SetPlayerBindings(action, list.Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Goes back to the game's bindings, for one action or (null) all of them.</summary>
+    public void ResetPlayerBindings(InputAction? action = null)
+    {
+        if (action is null) _player.Clear();
+        else _player.Remove(action.Name);
+        foreach (var a in _actions)
+            if (action is null || a == action) a.SetPlayerBindings(null, Parse);
+        PlayerBindingsChanged?.Invoke();
+    }
+
+    /// <summary>An action other than <paramref name="except"/> that uses a control, also as part of a set such as WASD.</summary>
+    public InputAction? FindByControl(string control, InputAction? except = null) =>
+        _actions.FirstOrDefault(a => a != except && a.ActiveBindings.Any(b =>
+            b.Split(',', StringSplitOptions.TrimEntries).Contains(control, StringComparer.OrdinalIgnoreCase)));
+
+    /// <summary>True for gamepad bindings, false for keyboard and mouse.</summary>
+    public static bool IsGamepad(string binding) => binding.TrimStart().StartsWith("Gamepad/", StringComparison.OrdinalIgnoreCase);
 
     internal void Update()
     {
@@ -177,7 +282,7 @@ public sealed class InputActionSet
     }
 
     /// <summary>
-    /// The action's value right now even while the game's input is blocked, for tools such as the editor's Input page.
+    /// The action's value right now even while the game's input is blocked, for tools such as the editor's Input panel.
     /// Buttons and axes use x.
     /// </summary>
     public Vector2 Peek(InputAction action)

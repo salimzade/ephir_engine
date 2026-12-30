@@ -4,7 +4,7 @@ namespace Ephir.Audio;
 
 /// <summary>
 /// A sound: decoded into memory (short effects), or streamed from its file while it plays (music, long ambience).
-/// Load WAV files (8/16/24/32-bit PCM or 32-bit float, mono or stereo) with <see cref="Load"/>.
+/// Load WAV (8/16/24/32-bit PCM or 32-bit float) and Ogg Vorbis files, mono or stereo, with <see cref="Load"/>.
 /// </summary>
 public sealed class AudioClip
 {
@@ -52,11 +52,8 @@ public sealed class AudioClip
     /// </summary>
     public static AudioClip Load(string path, bool stream = false)
     {
-        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-        if (ext is ".ogg" or ".mp3" or ".flac")
-            throw new FormatException($"{ext} isn't supported yet: convert {System.IO.Path.GetFileName(path)} to .wav.");
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        using var reader = new WavReader(File.OpenRead(path));
+        using var reader = SoundReader.Open(path);
         if (stream) return new AudioClip(name, reader.Channels, reader.SampleRate, reader.Frames, null, path);
         var samples = new float[reader.Frames * reader.Channels];
         int read = reader.Read(samples, (int)reader.Frames);
@@ -98,7 +95,7 @@ public sealed class AudioClip
 }
 
 /// <summary>Reads PCM or float WAV data as interleaved floats, from the start or any frame.</summary>
-internal sealed class WavReader : IDisposable
+internal sealed class WavReader : SoundReader
 {
     readonly Stream _stream;
     readonly long _dataStart;
@@ -106,9 +103,6 @@ internal sealed class WavReader : IDisposable
     readonly bool _float;
     byte[] _raw = [];
 
-    public int Channels { get; }
-    public int SampleRate { get; }
-    public long Frames { get; }
     long _frame;
 
     public WavReader(Stream stream)
@@ -160,14 +154,13 @@ internal sealed class WavReader : IDisposable
         if (_stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false) < buffer.Length) throw new FormatException("WAV file is cut short.");
     }
 
-    public void Seek(long frame)
+    public override void Seek(long frame)
     {
         _frame = Math.Clamp(frame, 0, Frames);
         _stream.Position = _dataStart + _frame * _blockAlign;
     }
 
-    /// <summary>Reads up to <paramref name="frames"/> frames into <paramref name="dest"/> (interleaved). Returns the frames read.</summary>
-    public int Read(Span<float> dest, int frames)
+    public override int Read(Span<float> dest, int frames)
     {
         frames = (int)Math.Min(frames, Frames - _frame);
         if (frames <= 0) return 0;
@@ -192,5 +185,5 @@ internal sealed class WavReader : IDisposable
         return frames;
     }
 
-    public void Dispose() => _stream.Dispose();
+    public override void Dispose() => _stream.Dispose();
 }

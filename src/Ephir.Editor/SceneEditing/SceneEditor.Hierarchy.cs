@@ -27,18 +27,11 @@ sealed partial class SceneEditor
 
     // ---------------------------------------------------------------- toolbar
 
-    /// <summary>The row above the game image: scene name, hierarchy toggle, Scene/Game view switch, state.</summary>
+    /// <summary>The row above the game image: scene name, Scene/Game view switch, state.</summary>
     public void DrawToolbar()
     {
         var start = ImGui.GetCursorPos();
         float avail = ImGui.GetContentRegionAvail().X;
-        if (W.IconButton("##togglehierarchy", Icon.List, _settings.ShowHierarchy ? "Hide hierarchy" : "Show hierarchy",
-                active: _settings.ShowHierarchy))
-        {
-            _settings.ShowHierarchy = !_settings.ShowHierarchy;
-            _settings.Save();
-        }
-        ImGui.SameLine(0, Theme.S(10));
         if (!DrawPrefabModeToolbar(ImGui.GetCursorPos()))
         {
             ImGui.SetCursorPosY(start.Y + (Theme.S(28) - ImGui.GetTextLineHeight()) / 2);
@@ -84,20 +77,18 @@ sealed partial class SceneEditor
 
     // ---------------------------------------------------------------- hierarchy
 
-    public void DrawHierarchy()
+    /// <summary>The panel header's buttons: create an entity, scene menu.</summary>
+    public void DrawHierarchyActions()
     {
-        // Header.
-        var head = ImGui.GetCursorPos();
-        W.Text("Hierarchy", Theme.Text, Theme.Medium);
-        float right = head.X + ImGui.GetContentRegionAvail().X;
-        ImGui.SetCursorPos(new Vector2(right - Theme.S(56), head.Y - Theme.S(4)));
         if (W.IconButton("##create", Icon.Plus, "Create entity")) ImGui.OpenPopup("##createmenu");
         ImGui.SameLine(0, 0);
         if (W.IconButton("##scenemenu", Icon.More, "Scene")) ImGui.OpenPopup("##scenemenu");
         DrawCreateMenu("##createmenu", null);
         DrawSceneMenu();
-        ImGui.SetCursorPos(head + new Vector2(0, Theme.S(30)));
+    }
 
+    public void DrawHierarchy()
+    {
         W.SearchField("##hsearch", "Filter", ref _hierarchySearch);
         W.Spacing(4);
 
@@ -201,12 +192,12 @@ sealed partial class SceneEditor
 
         var textColor = e.ActiveInHierarchy ? (selected ? Theme.Text : Theme.TextSecondary) : Theme.TextMuted with { W = 0.6f };
         if (e.PrefabRoot is not null) textColor = Theme.Mix(textColor, PrefabColor, e.ActiveInHierarchy ? 0.75f : 0.35f);
-        var icon = e.IsPrefabRoot ? Icon.Cube
+        var icon = e.IsPrefabRoot ? Icon.Prefab
             : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
             : hasChildren ? Icon.Folder : Icon.Cube;
-        Icons.Draw(dl, icon, new Vector2(pos.X + indent + Theme.S(22), pos.Y + size.Y / 2), Theme.S(12), Theme.U32(textColor));
+        Icons.Draw(dl, icon, new Vector2(pos.X + indent + Theme.S(22), pos.Y + size.Y / 2), Theme.S(15), Theme.U32(textColor));
         ImGui.PushFont(Theme.Regular);
         dl.AddText(new Vector2(pos.X + indent + Theme.S(36), pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2), Theme.U32(textColor), e.Name);
         ImGui.PopFont();
@@ -283,6 +274,7 @@ sealed partial class SceneEditor
             File.Delete(settings);
             count++;
         }
+        _game.Input.Actions.ResetPlayerBindings();
         Ephir.Scenes.Saving.Settings.Reload(); // forget the values in memory too
         _toasts.Push(count == 0 ? "No saves to delete" : "Saves deleted", _game.Saves.Folder, ToastKind.Success, 3);
     }

@@ -218,6 +218,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         if (Adapter is not null) Api.AdapterRelease(Adapter);
         if (Surface is not null) Api.SurfaceRelease(Surface);
         if (Instance is not null) Api.InstanceRelease(Instance);
-        Api.Dispose();
+        // Api.Dispose() would unload the wgpu library while the window it hooked into is still open: on Windows, closing
+        // that window then calls into the missing code and the process crashes. It stays loaded until the process ends.
     }
 }

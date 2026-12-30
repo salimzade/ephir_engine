@@ -4,7 +4,7 @@ using ImGuiNET;
 
 namespace Ephir.Editor.Panels;
 
-/// <summary>Frame timing, renderer and memory information, as a page or a compact side panel.</summary>
+/// <summary>Frame timing, renderer and memory information, stacked when narrow and side by side when wide.</summary>
 sealed class StatsPanel
 {
     readonly float[] _frameMs = new float[240];
@@ -16,35 +16,23 @@ sealed class StatsPanel
         _index = (_index + 1) % _frameMs.Length;
     }
 
-    public void DrawPage(EphirGame game, Vector2 viewportPixels)
-    {
-        W.PageHeader("Stats", "How the game and renderer are doing right now.");
-        W.Spacing(10);
-
-        float width = ImGui.GetContentRegionAvail().X;
-        bool twoColumns = width > Theme.S(720);
-        float gap = Theme.S(16);
-        float col = twoColumns ? (width - gap) / 2 : width;
-
-        ImGui.BeginGroup();
-        ImGui.PushItemWidth(col);
-        FrameRateCard(game, col);
-        W.Spacing(8);
-        RendererCard(game, viewportPixels, col);
-        ImGui.PopItemWidth();
-        ImGui.EndGroup();
-
-        if (twoColumns) ImGui.SameLine(0, gap);
-        ImGui.BeginGroup();
-        FrameTimeCard(col, Theme.S(170));
-        W.Spacing(8);
-        MemoryCard(col);
-        ImGui.EndGroup();
-    }
-
-    public void DrawCompact(EphirGame game, Vector2 viewportPixels)
+    public void DrawPanel(EphirGame game, Vector2 viewportPixels)
     {
         float w = ImGui.GetContentRegionAvail().X;
+        if (w > Theme.S(640))
+        {
+            float gap = Theme.S(10), col = (w - gap) / 2;
+            ImGui.BeginGroup();
+            FrameRateCard(game, col);
+            RendererCard(game, viewportPixels, col);
+            ImGui.EndGroup();
+            ImGui.SameLine(0, gap);
+            ImGui.BeginGroup();
+            FrameTimeCard(col, Theme.S(110));
+            MemoryCard(col);
+            ImGui.EndGroup();
+            return;
+        }
         FrameRateCard(game, w);
         W.Spacing(6);
         FrameTimeCard(w, Theme.S(110));
@@ -109,7 +97,7 @@ sealed class StatsPanel
     static void Card(string id, float width, Action content)
     {
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.D(18), Theme.D(14)));
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Canvas);
         ImGui.PushStyleColor(ImGuiCol.Border, Theme.Border);
         ImGui.BeginChild(id, new Vector2(width, 0), ImGuiChildFlags.Borders | ImGuiChildFlags.AlwaysUseWindowPadding | ImGuiChildFlags.AutoResizeY,
             ImGuiWindowFlags.NoScrollbar);

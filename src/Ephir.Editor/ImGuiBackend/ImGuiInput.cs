@@ -18,6 +18,7 @@ public sealed class ImGuiInput : IDisposable
     readonly Action<IMouse, MouseButton> _mouseDown, _mouseUp;
     readonly Action<IMouse, ScrollWheel> _scroll;
     bool _toggleRequested;
+    StandardCursor _cursor = StandardCursor.Default;
 
     public ImGuiInput(IInputContext context)
     {
@@ -51,6 +52,23 @@ public sealed class ImGuiInput : IDisposable
         bool t = _toggleRequested;
         _toggleRequested = false;
         return t;
+    }
+
+    /// <summary>Shows the pointer ImGui asked for (resize arrows, text beam). The game's own pointer is left alone.</summary>
+    public void UpdateCursor(bool gameHasMouse)
+    {
+        var wanted = gameHasMouse ? StandardCursor.Default : ImGui.GetMouseCursor() switch
+        {
+            ImGuiMouseCursor.ResizeEW => StandardCursor.HResize,
+            ImGuiMouseCursor.ResizeNS => StandardCursor.VResize,
+            ImGuiMouseCursor.TextInput => StandardCursor.IBeam,
+            ImGuiMouseCursor.Hand => StandardCursor.Hand,
+            _ => StandardCursor.Default,
+        };
+        if (wanted == _cursor) return;
+        _cursor = wanted;
+        foreach (var m in _context.Mice)
+            if (m.Cursor.IsSupported(wanted)) m.Cursor.StandardCursor = wanted;
     }
 
     void OnKey(IKeyboard kb, Key key, bool down)

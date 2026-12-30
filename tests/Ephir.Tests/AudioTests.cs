@@ -222,9 +222,57 @@ public class AudioTests
         try
         {
             var e = Assert.Throws<FormatException>(() => AudioClip.Load(ogg));
-            Assert.Contains(".wav", e.Message);
+            Assert.Contains("Ogg Vorbis", e.Message);
         }
         finally { File.Delete(ogg); }
+    }
+
+    /// <summary>1.5 s, 44.1 kHz, stereo: 440 Hz at 0.5 on the left, 660 Hz at 0.25 on the right.</summary>
+    static string TonesOgg => Path.Combine(AppContext.BaseDirectory, "../../../Data/tones.ogg");
+
+    [Fact]
+    public void OggDecodes()
+    {
+        var clip = AudioClip.Load(TonesOgg);
+        Assert.Equal((2, 44100, 66150L), (clip.Channels, clip.SampleRate, clip.Frames));
+        double error = 0;
+        for (int i = 0; i < clip.Frames; i++)
+        {
+            error += Math.Pow(clip.Samples![i * 2] - 0.5 * Math.Sin(2 * Math.PI * 440 * i / 44100), 2);
+            error += Math.Pow(clip.Samples[i * 2 + 1] - 0.25 * Math.Sin(2 * Math.PI * 660 * i / 44100), 2);
+        }
+        Assert.True(Math.Sqrt(error / clip.Samples!.Length) < 0.01, $"rms error {Math.Sqrt(error / clip.Samples.Length)}");
+    }
+
+    [Fact]
+    public void StreamedOggSeeksAndLoopsLikeMemory()
+    {
+        var memory = AudioClip.Load(TonesOgg);
+        using (var reader = SoundReader.Open(TonesOgg))
+        {
+            var part = new float[3000 * 2];
+            foreach (long at in new long[] { 50000, 0, 12345, 1, 66000, 30000, 66150, 5 })
+            {
+                reader.Seek(at);
+                int read = reader.Read(part, 3000);
+                Assert.Equal(Math.Min(3000, memory.Frames - at), read);
+                for (int i = 0; i < read * 2; i++)
+                    Assert.True(MathF.Abs(part[i] - memory.Samples![at * 2 + i]) < 1e-4f, $"from {at}, sample {i}: {part[i]} vs {memory.Samples[at * 2 + i]}");
+            }
+        }
+        float[] Mix(AudioClip clip)
+        {
+            var mixer = new AudioMixer();
+            var v = mixer.Play(clip);
+            v.Loop = true;
+            v.Pitch = 1.3f;
+            var all = new float[1024 * 280]; // three seconds: wraps around the loop twice
+            for (int at = 0; at < all.Length; at += 1024) mixer.Render(all.AsSpan(at, 1024));
+            return all;
+        }
+        var a = Mix(memory);
+        var b = Mix(AudioClip.Load(TonesOgg, stream: true));
+        for (int i = 0; i < a.Length; i++) Assert.True(MathF.Abs(a[i] - b[i]) < 1e-4f, $"sample {i}: {a[i]} vs {b[i]}");
     }
 
     [Fact]
@@ -249,6 +297,8 @@ public class AudioTests
                 v.Pitch = 1.3f;
                 var all = new float[1024 * 190]; // two seconds: wraps around the loop
                 for (int at = 0; at < all.Length; at += 1024) mixer.Render(all.AsSpan(at, 1024));
+                v.Stop();
+                mixer.Render(new float[1024 * 16]); // closes the streamed file, so Windows can delete it
                 return all;
             }
             var a = Mix(memory);
