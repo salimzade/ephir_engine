@@ -419,6 +419,7 @@ sealed partial class SceneEditor
                 {
                     var s = (string?)value ?? "";
                     if (m.Asset is { } asset) changed = AssetPicker(id, asset, ref s);
+                    else if (c is IMemberChoices mc && mc.Choices(m.Name) is { Count: > 0 } choices) changed = ChoiceCombo(id, choices, ref s);
                     else changed = ImGui.InputText(id, ref s, 1024);
                     result = s;
                 }
@@ -491,6 +492,25 @@ sealed partial class SceneEditor
             W.Text("Name layers in the Physics panel", Theme.TextMuted, Theme.Small);
             ImGui.EndCombo();
         }
+        return changed;
+    }
+
+    /// <summary>A drop-down of the values a component offers for a text field (see <see cref="IMemberChoices"/>).</summary>
+    static bool ChoiceCombo(string id, IReadOnlyList<string> choices, ref string value)
+    {
+        bool changed = false;
+        if (!ImGui.BeginCombo(id, value.Length == 0 ? "(none)" : value)) return false;
+        foreach (var choice in choices)
+        {
+            bool selected = choice == value;
+            if (ImGui.Selectable(choice, selected) && !selected)
+            {
+                value = choice;
+                changed = true;
+            }
+            if (selected) ImGui.SetItemDefaultFocus();
+        }
+        ImGui.EndCombo();
         return changed;
     }
 

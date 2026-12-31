@@ -1,0 +1,320 @@
+{
+  "ephirScene": 1,
+  "name": "Village",
+  "entities": [
+    {
+      "id": "d34962cb60a346fcaa2ab69723bcd98d",
+      "name": "Camera",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SceneCamera",
+          "data": {
+            "Enabled": true,
+            "Projection": "Perspective",
+            "Yaw": 30,
+            "Pitch": 25,
+            "OrthoSize": 10,
+            "Distance": 11,
+            "FieldOfView": 60,
+            "Near": 0.1,
+            "Far": 1000,
+            "Background": [0.30498737, 0.5149178, 0.7529423, 1],
+            "ShakeDistance": 0.35,
+            "ShakeAngle": 1.5,
+            "ShakeFrequency": 22,
+            "ShakeRecovery": 1.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "467c38c13ccc490fad5217a84b8f0079",
+      "name": "Village",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ef240f61a7a84f929e37f5bf2edfab3a",
+      "name": "Ground",
+      "parent": "467c38c13ccc490fad5217a84b8f0079",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "Ground",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "4b5d6ab75d04462197a6b407ba03d128",
+      "name": "House",
+      "parent": "467c38c13ccc490fad5217a84b8f0079",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "House",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d6804e2edeb2426e803ef3848ff1e77a",
+      "name": "Roof",
+      "parent": "4b5d6ab75d04462197a6b407ba03d128",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1.5999999, 0],
+            "LocalEulerAngles": [0, 45.000004, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "Roof",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "052ffd25d48244a0b43db0f17751eb95",
+      "name": "Window",
+      "parent": "4b5d6ab75d04462197a6b407ba03d128",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.100000024, 1.01],
+            "LocalEulerAngles": [90, 180, 180],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "Window",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b3c4241583ff4aadbe1b0c302f9c9ae6",
+      "name": "Trunk",
+      "parent": "467c38c13ccc490fad5217a84b8f0079",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3, 0.75, -2],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "Trunk",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6cc5488d889c4cc78da37e585aa11f60",
+      "name": "Crown",
+      "parent": "b3c4241583ff4aadbe1b0c302f9c9ae6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 1.3499999, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
+            "Mesh": "Crown",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a247f1cd12f490781e156ad4a6edee9",
+      "name": "Shapes",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-3, 0, 2.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "844ecd803af643a8a0fb7699e830b539",
+      "name": "Cube",
+      "parent": "5a247f1cd12f490781e156ad4a6edee9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.5, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Cube",
+            "Tint": [0.08021983, 0.26225072, 0.71569365, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6922538d107a492882782f22e179c198",
+      "name": "Sphere",
+      "parent": "5a247f1cd12f490781e156ad4a6edee9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.5, -1.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Sphere",
+            "Tint": [0.26225072, 0.26225072, 0.3515327, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "9d0de81bfadb4a5f80e22c1cb670d722",
+      "name": "Cylinder",
+      "parent": "5a247f1cd12f490781e156ad4a6edee9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.5, -3],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Cylinder",
+            "Tint": [0.5775805, 0.26225072, 0.1274377, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bb3884d0e47941f5a04c4c9398c01573",
+      "name": "Mirrored cube",
+      "parent": "5a247f1cd12f490781e156ad4a6edee9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.5, 0.5, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [-1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Cube",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    }
+  ]
+}

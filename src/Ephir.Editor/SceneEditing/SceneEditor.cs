@@ -400,7 +400,8 @@ sealed partial class SceneEditor : IDisposable
     public void CreateEntity(string kind, Entity? parent)
     {
         RecordChange();
-        var e = Scene.CreateEntity(kind switch { "sprite" => "Sprite", "camera" => "Camera", _ => "Entity" }, parent);
+        bool shape = Ephir.Graphics.PrimitiveMeshes.Names.Contains(kind);
+        var e = Scene.CreateEntity(kind switch { "sprite" => "Sprite", "camera" => "Camera", _ when shape => kind, _ => "Entity" }, parent);
         if (parent is null) e.Transform.Position = SpawnPoint;
         switch (kind)
         {
@@ -409,6 +410,10 @@ sealed partial class SceneEditor : IDisposable
                 break;
             case "camera":
                 e.AddComponent<SceneCamera>().ApplyStyle(GameSettings.Current.Style);
+                break;
+            case not null when shape:
+                e.AddComponent<MeshRenderer>().Mesh = kind;
+                if (parent is null && kind != "Plane" && !LooksAtXY(_viewCamera)) e.Transform.Position += new Vector3(0, 0.5f, 0); // resting on the ground
                 break;
         }
         Select(e);

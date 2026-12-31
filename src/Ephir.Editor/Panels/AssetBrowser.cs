@@ -3,6 +3,7 @@ using System.Numerics;
 using Ephir.Editor.ImGuiBackend;
 using Ephir.Editor.Ui;
 using Ephir.Graphics;
+using Ephir.Scenes;
 using ImGuiNET;
 
 namespace Ephir.Editor.Panels;
@@ -21,7 +22,7 @@ sealed class AssetBrowser : IDisposable
     public sealed record CreateItem(string Label, Icon Icon, Vector4 Tint, string DefaultName, Func<string, string> Description,
         Func<string, string, string?> Create);
 
-    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Sound, Text, Other }
+    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Model, Sound, Text, Other }
 
     sealed class Thumbnail
     {
@@ -175,6 +176,7 @@ sealed class AssetBrowser : IDisposable
         if (ext == ".cs") return AssetKind.Script;
         if (ext == ".scene") return AssetKind.Scene;
         if (ext == ".prefab") return AssetKind.Prefab;
+        if (Models.IsModel(path)) return AssetKind.Model;
         if (TextExt.Contains(ext)) return AssetKind.Text;
         return AssetKind.Other;
     }
@@ -187,6 +189,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Script => Icon.Script,
         AssetKind.Scene => Icon.Scene,
         AssetKind.Prefab => Icon.Prefab,
+        AssetKind.Model => Icon.Cube,
         AssetKind.Sound => Icon.Sound,
         _ => Icon.File,
     };
@@ -199,6 +202,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Script => Theme.Hex(0x4fbf8a),
         AssetKind.Scene => Theme.Hex(0x4f8ef7),
         AssetKind.Prefab => Theme.Hex(0x6aa6ff),
+        AssetKind.Model => Theme.Hex(0xe8a25c),
         AssetKind.Text => Theme.Hex(0x5b9bd5),
         AssetKind.Sound => Theme.Hex(0xe0798a),
         _ => Theme.TextSecondary,
@@ -353,6 +357,7 @@ sealed class AssetBrowser : IDisposable
                 AssetKind.Script => $"C# script · {size} · double-click to edit",
                 AssetKind.Scene => $"Scene · {size} · double-click to open",
                 AssetKind.Prefab => $"Prefab · {size} · double-click to edit",
+                AssetKind.Model => Models.Get(AssetPath(path)) is { } model ? $"3D model · {GltfLoader.Describe(model)} · {size}" : $"3D model · can't be read · {size}",
                 AssetKind.Image => $"{ext} image · {size}",
                 AssetKind.Sound => SoundInfo(path) is { } clip ? $"{ext} sound · {clip.Duration:0.0} s · {size} · double-click to play" : $"{ext} sound · {size}",
                 _ => $"{(ext.Length > 0 ? ext : "File")} · {size}",
@@ -533,7 +538,7 @@ sealed class AssetBrowser : IDisposable
     /// <summary>Folders first, then files by type; small rows in as many columns as fit.</summary>
     void DrawList()
     {
-        AssetKind[] order = [AssetKind.Scene, AssetKind.Prefab, AssetKind.Script, AssetKind.Image, AssetKind.Sound, AssetKind.Shader, AssetKind.Text, AssetKind.Other];
+        AssetKind[] order = [AssetKind.Scene, AssetKind.Prefab, AssetKind.Model, AssetKind.Script, AssetKind.Image, AssetKind.Sound, AssetKind.Shader, AssetKind.Text, AssetKind.Other];
         var items = Filtered(_folders).Concat(Filtered(_files).OrderBy(f => Array.IndexOf(order, KindOf(f)))).ToArray();
         if (items.Length == 0)
         {
@@ -694,7 +699,7 @@ sealed class AssetBrowser : IDisposable
             Dragged = path;
             ImGui.SetDragDropPayload(AssetPayload, IntPtr.Zero, 0);
             W.Text(Path.GetFileName(path), Theme.Text, Theme.Regular);
-            if (kind == AssetKind.Prefab) W.Text("Drop in the scene view or the hierarchy to place a copy", Theme.TextMuted, Theme.Small);
+            if (kind is AssetKind.Prefab or AssetKind.Model) W.Text("Drop in the scene view or the hierarchy to place a copy", Theme.TextMuted, Theme.Small);
             else if (kind != AssetKind.Folder) W.Text("Drop on a matching field in the Inspector, or on a folder to move it", Theme.TextMuted, Theme.Small);
             else W.Text("Drop on a folder to move it there", Theme.TextMuted, Theme.Small);
             ImGui.EndDragDropSource();
@@ -815,7 +820,7 @@ sealed class AssetBrowser : IDisposable
         if (W.OutlineButton("##rename", Icon.Pencil, "Rename", half)) RequestRename(path);
         ImGui.SameLine(0, Theme.S(8));
         if (W.OutlineButton("##trash", Icon.Trash, OperatingSystem.IsLinux() ? "Move to trash" : "Delete", half)) RequestDelete(path);
-        if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place &&
+        if (kind is AssetKind.Prefab or AssetKind.Model && PlacePrefabHandler is { } place &&
             W.OutlineButton("##place", Icon.Plus, "Add to scene", ImGui.GetContentRegionAvail().X)) place(path);
 
         if (kind == AssetKind.Image) DrawImportSettings(path);
@@ -1139,6 +1144,7 @@ sealed class AssetBrowser : IDisposable
             var kind = KindOf(target);
             if (kind == AssetKind.Folder && MenuRow(Icon.Folder, "Open")) Navigate(target);
             if (kind == AssetKind.Scene && MenuRow(Icon.Scene, "Open scene")) OpenHandler?.Invoke(target);
+            if (kind == AssetKind.Model && PlacePrefabHandler is { } placeModel && MenuRow(Icon.Plus, "Add to scene")) placeModel(target);
             if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place)
             {
                 if (MenuRow(Icon.Plus, "Add to scene")) place(target);

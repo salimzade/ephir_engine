@@ -1,0 +1,389 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace Ephir.Graphics;
+
+/// <summary>
+/// Reads glTF 2.0 models: <c>.glb</c> (one binary file, what Blender exports by default) and <c>.gltf</c>
+/// (JSON with embedded or separate buffers and images). Meshes, materials, textures and the node tree are read;
+/// skins and animations come later. Compressed meshes (Draco, meshopt) are refused with a clear message.
+/// </summary>
+public static class GltfLoader
+{
+    const uint GlbMagic = 0x46546C67, ChunkJson = 0x4E4F534A, ChunkBin = 0x004E4942;
+
+    static readonly HashSet<string> SupportedRequired = ["KHR_materials_unlit", "KHR_texture_transform", "KHR_materials_emissive_strength"];
+
+    /// <param name="file">The .glb or .gltf file's bytes.</param>
+    /// <param name="readRelative">Reads a file next to the model (a <c>.bin</c> buffer or an image), by its URI.</param>
+    public static ModelData Load(byte[] file, Func<string, byte[]>? readRelative = null)
+    {
+        readRelative ??= uri => throw new FileNotFoundException($"'{uri}' is a separate file; this model can't read files next to it.");
+        JsonObject root;
+        byte[]? bin = null;
+        if (file.Length >= 12 && BinaryPrimitives.ReadUInt32LittleEndian(file) == GlbMagic)
+            (root, bin) = ReadGlb(file);
+        else
+            root = JsonNode.Parse(file) as JsonObject ?? throw new InvalidDataException("Not a glTF file: no JSON object.");
+
+        if (root["asset"]?["version"]?.GetValue<string>() is { } version && !version.StartsWith('2'))
+            throw new InvalidDataException($"glTF {version} is not supported, only 2.0.");
+        foreach (var ext in Array(root, "extensionsRequired"))
+        {
+            var name = ext!.GetValue<string>();
+            if (!SupportedRequired.Contains(name))
+                throw new NotSupportedException(name switch
+                {
+                    "KHR_draco_mesh_compression" or "EXT_meshopt_compression" or "KHR_meshopt_compression" =>
+                        $"The model uses mesh compression ({name}). Export it again without compression (in Blender: glTF export › Data › Compression off).",
+                    _ => $"The model needs the glTF extension {name}, which Ephir can't read yet.",
+                });
+        }
+
+        var reader = new Reader(root, bin, readRelative);
+        var model = new ModelData
+        {
+            Textures = Array(root, "textures").Select((t, i) => reader.Texture((JsonObject)t!, i)).ToList(),
+            Materials = Array(root, "materials").Select(m => Material((JsonObject)m!)).ToList(),
+            Meshes = Array(root, "meshes").Select((m, i) => reader.Mesh((JsonObject)m!, i)).ToList(),
+            Nodes = Array(root, "nodes").Select((n, i) => Node((JsonObject)n!, i)).ToList(),
+        };
+        int sceneIndex = root["scene"]?.GetValue<int>() ?? 0;
+        var scenes = Array(root, "scenes");
+        int[] roots;
+        if (sceneIndex < scenes.Count)
+            roots = Array((JsonObject)scenes[sceneIndex]!, "nodes").Select(n => n!.GetValue<int>()).ToArray();
+        else
+        {
+            // No scene: every node that is nobody's child is a root.
+            var children = model.Nodes.SelectMany(n => n.Children).ToHashSet();
+            roots = Enumerable.Range(0, model.Nodes.Count).Where(i => !children.Contains(i)).ToArray();
+        }
+        return new ModelData { Nodes = model.Nodes, Roots = roots, Meshes = model.Meshes, Materials = model.Materials, Textures = model.Textures };
+    }
+
+    static (JsonObject Json, byte[]? Bin) ReadGlb(byte[] file)
+    {
+        uint version = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4));
+        if (version != 2) throw new InvalidDataException($"GLB version {version} is not supported, only 2.");
+        int length = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)), (uint)file.Length);
+        JsonObject? json = null;
+        byte[]? bin = null;
+        int at = 12;
+        while (at + 8 <= length)
+        {
+            int size = (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at));
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 4));
+            at += 8;
+            if (size < 0 || at + size > length) throw new InvalidDataException("The GLB file is cut short.");
+            if (type == ChunkJson && json is null) json = JsonNode.Parse(file.AsSpan(at, size)) as JsonObject;
+            else if (type == ChunkBin && bin is null) bin = file.AsSpan(at, size).ToArray();
+            at += (size + 3) & ~3;
+        }
+        return (json ?? throw new InvalidDataException("The GLB file has no JSON chunk."), bin);
+    }
+
+    static JsonArray Array(JsonObject o, string name) => o[name] as JsonArray ?? [];
+
+    static float F(JsonNode? n, float fallback) => n is null ? fallback : n.GetValue<float>();
+
+    static Vector3 V3(JsonNode? n, Vector3 fallback) =>
+        n is JsonArray { Count: >= 3 } a ? new Vector3(a[0]!.GetValue<float>(), a[1]!.GetValue<float>(), a[2]!.GetValue<float>()) : fallback;
+
+    static Vector4 V4(JsonNode? n, Vector4 fallback) =>
+        n is JsonArray { Count: >= 4 } a
+            ? new Vector4(a[0]!.GetValue<float>(), a[1]!.GetValue<float>(), a[2]!.GetValue<float>(), a[3]!.GetValue<float>())
+            : fallback;
+
+    static ModelNode Node(JsonObject n, int index)
+    {
+        var name = n["name"]?.GetValue<string>() ?? $"Node {index}";
+        int mesh = n["mesh"]?.GetValue<int>() ?? -1;
+        int[] children = Array(n, "children").Select(c => c!.GetValue<int>()).ToArray();
+        if (n["matrix"] is JsonArray { Count: 16 } m)
+        {
+            // Column-major in the file; System.Numerics uses rows, so the file's columns are our rows.
+            var v = m.Select(x => x!.GetValue<float>()).ToArray();
+            var matrix = new Matrix4x4(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
+            if (Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var translation))
+                return new ModelNode { Name = name, Mesh = mesh, Children = children, Translation = translation, Rotation = rotation, Scale = scale };
+            return new ModelNode { Name = name, Mesh = mesh, Children = children, Translation = matrix.Translation };
+        }
+        var r = V4(n["rotation"], new Vector4(0, 0, 0, 1));
+        return new ModelNode
+        {
+            Name = name,
+            Mesh = mesh,
+            Children = children,
+            Translation = V3(n["translation"], Vector3.Zero),
+            Rotation = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)),
+            Scale = V3(n["scale"], Vector3.One),
+        };
+    }
+
+    static ModelMaterial Material(JsonObject m)
+    {
+        var pbr = m["pbrMetallicRoughness"] as JsonObject;
+        var ext = m["extensions"] as JsonObject;
+        float emissiveStrength = F(ext?["KHR_materials_emissive_strength"]?["emissiveStrength"], 1f);
+        return new ModelMaterial
+        {
+            Name = m["name"]?.GetValue<string>() ?? "",
+            BaseColor = V4(pbr?["baseColorFactor"], Vector4.One),
+            BaseColorTexture = pbr?["baseColorTexture"]?["index"]?.GetValue<int>() ?? -1,
+            Metallic = F(pbr?["metallicFactor"], 1f),
+            Roughness = F(pbr?["roughnessFactor"], 1f),
+            Emissive = V3(m["emissiveFactor"], Vector3.Zero) * emissiveStrength,
+            AlphaMode = m["alphaMode"]?.GetValue<string>() switch
+            {
+                "MASK" => MaterialAlphaMode.Mask,
+                "BLEND" => MaterialAlphaMode.Blend,
+                _ => MaterialAlphaMode.Opaque,
+            },
+            AlphaCutoff = F(m["alphaCutoff"], 0.5f),
+            DoubleSided = m["doubleSided"]?.GetValue<bool>() ?? false,
+            Unlit = ext?["KHR_materials_unlit"] is not null,
+        };
+    }
+
+    /// <summary>Reads buffers, accessors and images; keeps the buffers it has loaded.</summary>
+    sealed class Reader(JsonObject root, byte[]? bin, Func<string, byte[]> readRelative)
+    {
+        readonly Dictionary<int, byte[]> _buffers = [];
+
+        byte[] Buffer(int index)
+        {
+            if (_buffers.TryGetValue(index, out var data)) return data;
+            var b = (JsonObject)Array(root, "buffers")[index]!;
+            var uri = b["uri"]?.GetValue<string>();
+            data = uri is null
+                ? bin ?? throw new InvalidDataException($"Buffer {index} has no data (no URI and no GLB binary chunk).")
+                : ReadUri(uri);
+            return _buffers[index] = data;
+        }
+
+        byte[] ReadUri(string uri)
+        {
+            if (uri.StartsWith("data:", StringComparison.Ordinal))
+            {
+                int comma = uri.IndexOf(',');
+                if (comma < 0 || !uri.AsSpan(0, comma).EndsWith(";base64")) throw new InvalidDataException("Only base64 data URIs are supported.");
+                return Convert.FromBase64String(uri[(comma + 1)..]);
+            }
+            return readRelative(Uri.UnescapeDataString(uri));
+        }
+
+        ReadOnlySpan<byte> BufferView(int index, out int stride)
+        {
+            var v = (JsonObject)Array(root, "bufferViews")[index]!;
+            var data = Buffer(v["buffer"]!.GetValue<int>());
+            int offset = v["byteOffset"]?.GetValue<int>() ?? 0;
+            int length = v["byteLength"]!.GetValue<int>();
+            stride = v["byteStride"]?.GetValue<int>() ?? 0;
+            if (offset < 0 || length < 0 || offset + length > data.Length) throw new InvalidDataException($"Buffer view {index} is outside its buffer.");
+            return data.AsSpan(offset, length);
+        }
+
+        static int Components(string type) => type switch
+        {
+            "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, "MAT2" => 4, "MAT3" => 9, "MAT4" => 16,
+            _ => throw new InvalidDataException($"Unknown accessor type {type}."),
+        };
+
+        static int ComponentSize(int componentType) => componentType switch
+        {
+            5120 or 5121 => 1, 5122 or 5123 => 2, 5125 or 5126 => 4,
+            _ => throw new InvalidDataException($"Unknown component type {componentType}."),
+        };
+
+        static float ReadComponent(ReadOnlySpan<byte> s, int componentType, bool normalized) => componentType switch
+        {
+            5126 => BinaryPrimitives.ReadSingleLittleEndian(s),
+            5121 => normalized ? s[0] / 255f : s[0],
+            5120 => normalized ? Math.Max((sbyte)s[0] / 127f, -1f) : (sbyte)s[0],
+            5123 => normalized ? BinaryPrimitives.ReadUInt16LittleEndian(s) / 65535f : BinaryPrimitives.ReadUInt16LittleEndian(s),
+            5122 => normalized ? Math.Max(BinaryPrimitives.ReadInt16LittleEndian(s) / 32767f, -1f) : BinaryPrimitives.ReadInt16LittleEndian(s),
+            5125 => BinaryPrimitives.ReadUInt32LittleEndian(s),
+            _ => 0,
+        };
+
+        /// <summary>An accessor's values as floats, <c>count × components</c> of them.</summary>
+        public float[] Floats(int index, out int components)
+        {
+            var a = (JsonObject)Array(root, "accessors")[index]!;
+            int count = a["count"]!.GetValue<int>();
+            components = Components(a["type"]!.GetValue<string>());
+            int componentType = a["componentType"]!.GetValue<int>();
+            bool normalized = a["normalized"]?.GetValue<bool>() ?? false;
+            var result = new float[count * components];
+            int elementSize = ComponentSize(componentType) * components;
+
+            if (a["bufferView"] is { } viewNode)
+            {
+                var view = BufferView(viewNode.GetValue<int>(), out int stride);
+                int offset = a["byteOffset"]?.GetValue<int>() ?? 0;
+                if (stride == 0) stride = elementSize;
+                int size = ComponentSize(componentType);
+                if (count > 0 && offset + (count - 1) * stride + elementSize > view.Length)
+                    throw new InvalidDataException($"Accessor {index} reads past its buffer view.");
+                for (int i = 0; i < count; i++)
+                for (int c = 0; c < components; c++)
+                    result[i * components + c] = ReadComponent(view[(offset + i * stride + c * size)..], componentType, normalized);
+            }
+
+            if (a["sparse"] is JsonObject sparse)
+            {
+                int n = sparse["count"]!.GetValue<int>();
+                var idx = (JsonObject)sparse["indices"]!;
+                var vals = (JsonObject)sparse["values"]!;
+                var idxView = BufferView(idx["bufferView"]!.GetValue<int>(), out _)[(idx["byteOffset"]?.GetValue<int>() ?? 0)..];
+                var valView = BufferView(vals["bufferView"]!.GetValue<int>(), out _)[(vals["byteOffset"]?.GetValue<int>() ?? 0)..];
+                int idxType = idx["componentType"]!.GetValue<int>();
+                int idxSize = ComponentSize(idxType), size = ComponentSize(componentType);
+                for (int i = 0; i < n; i++)
+                {
+                    int target = (int)ReadComponent(idxView[(i * idxSize)..], idxType, false);
+                    if (target < 0 || target >= count) continue;
+                    for (int c = 0; c < components; c++)
+                        result[target * components + c] = ReadComponent(valView[((i * components + c) * size)..], componentType, normalized);
+                }
+            }
+            return result;
+        }
+
+        uint[] Indices(int index)
+        {
+            var f = Floats(index, out _);
+            var result = new uint[f.Length];
+            for (int i = 0; i < f.Length; i++) result[i] = (uint)f[i];
+            return result;
+        }
+
+        public MeshData Mesh(JsonObject m, int meshIndex)
+        {
+            var name = m["name"]?.GetValue<string>() ?? "";
+            var parts = new List<MeshPart>();
+            foreach (var p in Array(m, "primitives").Cast<JsonObject>())
+            {
+                int mode = p["mode"]?.GetValue<int>() ?? 4;
+                if (mode is < 4 or > 6)
+                {
+                    Log.Warn($"Mesh '{name}': points and lines are skipped, only triangles are drawn.");
+                    continue;
+                }
+                var attrs = (JsonObject)p["attributes"]!;
+                if (attrs["POSITION"] is not { } posNode) continue;
+                var pos = Floats(posNode.GetValue<int>(), out _);
+                int count = pos.Length / 3;
+                var vertices = new MeshVertex[count];
+                for (int i = 0; i < count; i++)
+                    vertices[i] = new MeshVertex(new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), Vector3.Zero, Vector2.Zero);
+
+                bool hasNormals = attrs["NORMAL"] is not null;
+                if (attrs["NORMAL"] is { } nNode)
+                {
+                    var n = Floats(nNode.GetValue<int>(), out _);
+                    for (int i = 0; i < count && i * 3 + 2 < n.Length; i++) vertices[i].Normal = new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
+                }
+                if (attrs["TEXCOORD_0"] is { } uvNode)
+                {
+                    var uv = Floats(uvNode.GetValue<int>(), out _);
+                    for (int i = 0; i < count && i * 2 + 1 < uv.Length; i++) vertices[i].Uv = new Vector2(uv[i * 2], uv[i * 2 + 1]);
+                }
+                if (attrs["COLOR_0"] is { } colNode)
+                {
+                    var col = Floats(colNode.GetValue<int>(), out int cc);
+                    for (int i = 0; i < count && (i + 1) * cc <= col.Length; i++)
+                        vertices[i].Color = new Vector4(col[i * cc], col[i * cc + 1], col[i * cc + 2], cc == 4 ? col[i * cc + 3] : 1f);
+                }
+
+                uint[] indices = p["indices"] is { } iNode ? Indices(iNode.GetValue<int>()) : Enumerable.Range(0, count).Select(i => (uint)i).ToArray();
+                indices = mode switch
+                {
+                    5 => FromStrip(indices),
+                    6 => FromFan(indices),
+                    _ => indices,
+                };
+                if (indices.Length % 3 != 0) indices = indices[..(indices.Length / 3 * 3)];
+                foreach (var i in indices)
+                    if (i >= count) throw new InvalidDataException($"Mesh '{name}' has an index past its vertices.");
+                if (!hasNormals) ComputeNormals(vertices, indices);
+                parts.Add(MeshPart.Create(vertices, indices, p["material"]?.GetValue<int>() ?? -1));
+            }
+            return new MeshData { Name = name.Length > 0 ? name : $"Mesh {meshIndex}", Parts = parts };
+        }
+
+        public ModelTexture Texture(JsonObject t, int index)
+        {
+            int? source = t["source"]?.GetValue<int>();
+            var samplerIndex = t["sampler"]?.GetValue<int>();
+            var sampler = samplerIndex is { } si && si < Array(root, "samplers").Count ? (JsonObject)Array(root, "samplers")[si]! : null;
+            int mag = sampler?["magFilter"]?.GetValue<int>() ?? 9729; // LINEAR
+            int wrapS = sampler?["wrapS"]?.GetValue<int>() ?? 10497; // REPEAT
+            byte[]? encoded = null;
+            string name = $"Texture {index}";
+            if (source is { } s && s < Array(root, "images").Count)
+            {
+                var image = (JsonObject)Array(root, "images")[s]!;
+                name = image["name"]?.GetValue<string>() ?? image["uri"]?.GetValue<string>() ?? name;
+                try
+                {
+                    var mime = image["mimeType"]?.GetValue<string>();
+                    if (mime is not null and not ("image/png" or "image/jpeg"))
+                        Log.Warn($"Texture '{name}' is {mime}; only PNG and JPEG images are read.");
+                    else if (image["bufferView"] is { } bv) encoded = BufferView(bv.GetValue<int>(), out _).ToArray();
+                    else if (image["uri"]?.GetValue<string>() is { } uri) encoded = ReadUri(uri);
+                }
+                catch (Exception e) when (e is IOException or InvalidDataException or FormatException)
+                {
+                    Log.Warn($"Texture '{name}' could not be read: {e.Message}");
+                }
+            }
+            return new ModelTexture { Name = name, Encoded = encoded, Smooth = mag != 9728, Repeat = wrapS != 33071 };
+        }
+    }
+
+    static uint[] FromStrip(uint[] s)
+    {
+        var list = new List<uint>();
+        for (int i = 0; i + 2 < s.Length; i++)
+            if (i % 2 == 0) list.AddRange([s[i], s[i + 1], s[i + 2]]);
+            else list.AddRange([s[i + 1], s[i], s[i + 2]]);
+        return list.ToArray();
+    }
+
+    static uint[] FromFan(uint[] s)
+    {
+        var list = new List<uint>();
+        for (int i = 1; i + 1 < s.Length; i++) list.AddRange([s[0], s[i], s[i + 1]]);
+        return list.ToArray();
+    }
+
+    /// <summary>Smooth normals from the triangles, for meshes exported without them.</summary>
+    public static void ComputeNormals(MeshVertex[] vertices, uint[] indices)
+    {
+        var sum = new Vector3[vertices.Length];
+        for (int i = 0; i + 2 < indices.Length; i += 3)
+        {
+            uint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            var n = Vector3.Cross(vertices[b].Position - vertices[a].Position, vertices[c].Position - vertices[a].Position);
+            sum[a] += n;
+            sum[b] += n;
+            sum[c] += n;
+        }
+        for (int i = 0; i < vertices.Length; i++)
+            vertices[i].Normal = sum[i].LengthSquared() > 1e-20f ? Vector3.Normalize(sum[i]) : Vector3.UnitY;
+    }
+
+    /// <summary>A short description for the editor: "3 meshes · 2 materials · 1 texture".</summary>
+    public static string Describe(ModelData model)
+    {
+        static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+        var sb = new StringBuilder(N(model.Meshes.Count, "mesh", "meshes"));
+        sb.Append(" · ").Append(N(model.Materials.Count, "material", "materials"));
+        if (model.Textures.Count > 0) sb.Append(" · ").Append(N(model.Textures.Count, "texture", "textures"));
+        return sb.ToString();
+    }
+}
