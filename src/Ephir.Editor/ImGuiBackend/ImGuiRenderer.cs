@@ -47,20 +47,18 @@ public sealed unsafe class ImGuiRenderer : IDisposable
         """;
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Uniforms { public Matrix4x4 Projection; }
+    internal struct Uniforms { public Matrix4x4 Projection; }
 
     readonly GraphicsDevice _device;
     readonly Shader _shader;
     readonly RenderPipeline _pipeline;
-    readonly UniformBuffer<Uniforms> _uniforms;
-    readonly BindGroup _uniformGroup;
+    readonly Target _main;
     readonly Dictionary<nint, Texture2D> _textures = [];
     readonly Dictionary<Texture2D, nint> _ids = [];
     readonly Dictionary<nint, BindGroup> _groups = [];
     nint _nextId = 1;
     Texture2D? _fontTexture;
 
-    GpuBuffer? _vertexBuffer, _indexBuffer;
     ImDrawVert[] _vertices = new ImDrawVert[4096];
     ushort[] _indices = new ushort[8192];
 
@@ -85,9 +83,35 @@ public sealed unsafe class ImGuiRenderer : IDisposable
                 ]),
             ],
         }) ?? throw new InvalidOperationException("ImGui pipeline failed.");
-        _uniforms = new UniformBuffer<Uniforms>(device);
-        _uniformGroup = BindGroup.ForUniform(device, _pipeline, _uniforms);
+        _main = CreateTarget();
     }
+
+    /// <summary>
+    /// Buffers for drawing into one more window. Each window needs its own: they are written before its frame is
+    /// submitted, and the frames of different windows are submitted separately.
+    /// </summary>
+    public sealed class Target : IDisposable
+    {
+        internal readonly UniformBuffer<Uniforms> Uniforms;
+        internal readonly BindGroup UniformGroup;
+        internal GpuBuffer? Vertices, Indices;
+
+        internal Target(GraphicsDevice device, RenderPipeline pipeline)
+        {
+            Uniforms = new UniformBuffer<Uniforms>(device);
+            UniformGroup = BindGroup.ForUniform(device, pipeline, Uniforms);
+        }
+
+        public void Dispose()
+        {
+            Vertices?.Dispose();
+            Indices?.Dispose();
+            UniformGroup.Dispose();
+            Uniforms.Dispose();
+        }
+    }
+
+    public Target CreateTarget() => new(_device, _pipeline);
 
     /// <summary>Uploads the font atlas. Call after adding fonts.</summary>
     public void RebuildFontAtlas()
@@ -131,9 +155,11 @@ public sealed unsafe class ImGuiRenderer : IDisposable
         return _groups[id] = BindGroup.ForTexture(_device, _pipeline, texture, group: 1);
     }
 
-    public void Render(RenderPass pass, ImDrawDataPtr data, int framebufferWidth, int framebufferHeight)
+    /// <param name="target">Buffers of the window drawn into; null for the game's window.</param>
+    public void Render(RenderPass pass, ImDrawDataPtr data, int framebufferWidth, int framebufferHeight, Target? target = null)
     {
         if (data.CmdListsCount == 0 || data.TotalVtxCount == 0) return;
+        target ??= _main;
 
         int totalVertices = data.TotalVtxCount, totalIndices = data.TotalIdxCount;
         if (_vertices.Length < totalVertices) _vertices = new ImDrawVert[totalVertices * 2];
@@ -149,22 +175,22 @@ public sealed unsafe class ImGuiRenderer : IDisposable
             iOffset += list.IdxBuffer.Size;
         }
 
-        EnsureBuffer(ref _vertexBuffer, BufferKind.Vertex, (ulong)(totalVertices * sizeof(ImDrawVert)), "imgui vertices");
-        EnsureBuffer(ref _indexBuffer, BufferKind.Index, (ulong)(totalIndices * sizeof(ushort)), "imgui indices");
-        _vertexBuffer!.Write<ImDrawVert>(_vertices.AsSpan(0, totalVertices));
-        _indexBuffer!.Write<ushort>(_indices.AsSpan(0, totalIndices));
+        EnsureBuffer(ref target.Vertices, BufferKind.Vertex, (ulong)(totalVertices * sizeof(ImDrawVert)), "imgui vertices");
+        EnsureBuffer(ref target.Indices, BufferKind.Index, (ulong)(totalIndices * sizeof(ushort)), "imgui indices");
+        target.Vertices!.Write<ImDrawVert>(_vertices.AsSpan(0, totalVertices));
+        target.Indices!.Write<ushort>(_indices.AsSpan(0, totalIndices));
 
         var pos = data.DisplayPos;
         var size = data.DisplaySize;
-        _uniforms.Write(new Uniforms
+        target.Uniforms.Write(new Uniforms
         {
             Projection = Matrix4x4.CreateOrthographicOffCenter(pos.X, pos.X + size.X, pos.Y + size.Y, pos.Y, -1f, 1f),
         });
 
         pass.SetPipeline(_pipeline);
-        pass.SetBindGroup(0, _uniformGroup);
-        pass.SetVertexBuffer(0, _vertexBuffer);
-        pass.SetIndexBuffer(_indexBuffer, IndexFormat.Uint16);
+        pass.SetBindGroup(0, target.UniformGroup);
+        pass.SetVertexBuffer(0, target.Vertices);
+        pass.SetIndexBuffer(target.Indices, IndexFormat.Uint16);
 
         var scale = data.FramebufferScale;
         vOffset = 0;
@@ -208,10 +234,7 @@ public sealed unsafe class ImGuiRenderer : IDisposable
         foreach (var g in _groups.Values) g.Dispose();
         _groups.Clear();
         _fontTexture?.Dispose();
-        _vertexBuffer?.Dispose();
-        _indexBuffer?.Dispose();
-        _uniformGroup.Dispose();
-        _uniforms.Dispose();
+        _main.Dispose();
         _pipeline.Dispose();
         _shader.Dispose();
     }

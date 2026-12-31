@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Ephir.Editor.Ui;
 
@@ -27,8 +28,22 @@ public sealed class ToolLayout
 {
     public sealed class Tool
     {
+        /// <summary>Where it is docked, or goes back to from its own window.</summary>
         public DockSlot Slot { get; set; }
         public bool Open { get; set; }
+
+        /// <summary>Shown in a window of its own instead of its slot.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Floating { get; set; }
+        /// <summary>That window, in screen coordinates; no position where the system places windows itself.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int? WindowX { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int? WindowY { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int WindowWidth { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int WindowHeight { get; set; }
     }
 
     public Dictionary<string, Tool> Tools { get; set; } = [];
@@ -57,20 +72,26 @@ public sealed class ToolLayout
         if (!Tools.ContainsKey(id)) Tools[id] = new Tool { Slot = slot, Open = open && OpenIn(slot) is null };
     }
 
+    public const int MinWindowWidth = 240, MinWindowHeight = 160;
+
     public bool IsOpen(string id) => Tools.TryGetValue(id, out var t) && t.Open;
 
+    public bool IsFloating(string id) => Tools.TryGetValue(id, out var t) && t.Floating;
+
+    /// <summary>The docked tool a slot shows (tools in windows of their own don't take it).</summary>
     public string? OpenIn(DockSlot slot, Func<string, bool>? available = null) =>
-        Tools.FirstOrDefault(t => t.Value.Open && t.Value.Slot == slot && available?.Invoke(t.Key) != false).Key;
+        Tools.FirstOrDefault(t => t.Value.Open && !t.Value.Floating && t.Value.Slot == slot && available?.Invoke(t.Key) != false).Key;
 
     /// <summary>Any open tool, or null when the viewport has the window to itself.</summary>
     public string? OpenIn(Func<string, bool> available) => Tools.FirstOrDefault(t => t.Value.Open && available(t.Key)).Key;
 
-    /// <summary>Opens a tool, in place of the one its slot shows.</summary>
+    /// <summary>Opens a tool, in place of the one its slot shows; or its own window.</summary>
     public void Open(string id)
     {
         if (!Tools.TryGetValue(id, out var tool)) return;
-        foreach (var other in Tools.Values)
-            if (other != tool && other.Slot == tool.Slot) other.Open = false;
+        if (!tool.Floating)
+            foreach (var other in Tools.Values)
+                if (other != tool && other.Slot == tool.Slot && !other.Floating) other.Open = false;
         tool.Open = true;
         Hidden.Clear();
     }
@@ -86,12 +107,67 @@ public sealed class ToolLayout
         else Open(id);
     }
 
-    /// <summary>Moves a tool to another slot and opens it there.</summary>
+    /// <summary>Moves a tool to another slot (out of its window, if it has one) and opens it there.</summary>
     public void Move(string id, DockSlot slot)
     {
         if (!Tools.TryGetValue(id, out var tool)) return;
         tool.Slot = slot;
+        tool.Floating = false;
         Open(id);
+    }
+
+    /// <summary>Puts a tool back into its slot.</summary>
+    public void Dock(string id)
+    {
+        if (Tools.TryGetValue(id, out var tool)) Move(id, tool.Slot);
+    }
+
+    /// <summary>
+    /// Opens a tool in a window of its own. The size and position are used when given, otherwise the window keeps the
+    /// ones it had last time (or gets <paramref name="width"/> × <paramref name="height"/> the first time).
+    /// </summary>
+    public void Float(string id, int width, int height, (int X, int Y)? position = null)
+    {
+        if (!Tools.TryGetValue(id, out var tool)) return;
+        bool had = tool.WindowWidth > 0 && tool.WindowHeight > 0;
+        if (!had || position is not null)
+        {
+            tool.WindowWidth = Math.Max(width, MinWindowWidth);
+            tool.WindowHeight = Math.Max(height, MinWindowHeight);
+            (tool.WindowX, tool.WindowY) = (position?.X, position?.Y);
+        }
+        tool.Floating = true;
+        Open(id);
+    }
+
+    /// <summary>
+    /// Where a tool dropped at <paramref name="mouse"/> goes, or null for a window of its own: the outer quarters of
+    /// <paramref name="area"/> are the sides (upper or lower half), the lower part between them is the bottom (left or
+    /// right half), and the middle, where the game is, takes the tool out of the window.
+    /// </summary>
+    public static DockSlot? DropTarget(Vector2 mouse, DockRect area)
+    {
+        if (area.Size.X <= 0 || area.Size.Y <= 0) return null;
+        var rel = (mouse - area.Min) / area.Size;
+        if (rel.Y < 0 || rel.Y > 1.05f) return null; // the top bar, or below the window
+        bool upper = rel.Y < 0.5f;
+        if (rel.X < 0.25f) return rel.X < -0.2f ? null : upper ? DockSlot.LeftTop : DockSlot.LeftBottom;
+        if (rel.X > 0.75f) return rel.X > 1.2f ? null : upper ? DockSlot.RightTop : DockSlot.RightBottom;
+        if (rel.Y > 0.65f) return rel.X < 0.5f ? DockSlot.BottomLeft : DockSlot.BottomRight;
+        return null;
+    }
+
+    /// <summary>A copy to try changes on, such as where a dragged tool would go.</summary>
+    public ToolLayout Clone()
+    {
+        var copy = (ToolLayout)MemberwiseClone();
+        copy.Tools = Tools.ToDictionary(t => t.Key, t => new Tool
+        {
+            Slot = t.Value.Slot, Open = t.Value.Open, Floating = t.Value.Floating,
+            WindowX = t.Value.WindowX, WindowY = t.Value.WindowY, WindowWidth = t.Value.WindowWidth, WindowHeight = t.Value.WindowHeight,
+        });
+        copy.Hidden = [..Hidden];
+        return copy;
     }
 
     /// <summary>Hides every tool so the viewport fills the window; again brings them back.</summary>

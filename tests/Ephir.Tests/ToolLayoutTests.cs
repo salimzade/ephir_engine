@@ -103,4 +103,90 @@ public class ToolLayoutTests
         // Settings written by an older editor have no layout.
         Assert.Empty(JsonSerializer.Deserialize<EditorSettings>("""{"LastPage":2,"ShowHierarchy":false}""")!.Layout.Tools);
     }
+
+    [Fact]
+    public void AToolInItsOwnWindowLeavesItsSlotAndComesBack()
+    {
+        var layout = Standard();
+        layout.Float("hierarchy", 300, 500, (100, 200));
+
+        Assert.True(layout.IsOpen("hierarchy"));
+        Assert.Null(layout.OpenIn(DockSlot.LeftTop));
+        Assert.DoesNotContain(DockSlot.LeftTop, layout.Arrange(Window, 1f).Slots.Keys);
+
+        // Opening another tool in that slot doesn't close the window.
+        layout.Register("game", DockSlot.LeftTop, false);
+        layout.Open("game");
+        Assert.True(layout.IsOpen("hierarchy"));
+        Assert.Equal("game", layout.OpenIn(DockSlot.LeftTop));
+
+        // Docked again it takes the slot back, and its window is remembered for next time.
+        layout.Dock("hierarchy");
+        Assert.False(layout.IsFloating("hierarchy"));
+        Assert.Equal("hierarchy", layout.OpenIn(DockSlot.LeftTop));
+        Assert.False(layout.IsOpen("game"));
+        layout.Float("hierarchy", 999, 999);
+        var t = layout.Tools["hierarchy"];
+        Assert.Equal((300, 500, 100, 200), (t.WindowWidth, t.WindowHeight, t.WindowX, t.WindowY));
+
+        // Moving it to a slot takes it out of its window.
+        layout.Move("hierarchy", DockSlot.RightBottom);
+        Assert.Equal("hierarchy", layout.OpenIn(DockSlot.RightBottom));
+    }
+
+    [Fact]
+    public void WindowsAreNeverTooSmallAndHideWithEverythingElse()
+    {
+        var layout = Standard();
+        layout.Float("console", 20, 10);
+        Assert.Equal((ToolLayout.MinWindowWidth, ToolLayout.MinWindowHeight), (layout.Tools["console"].WindowWidth, layout.Tools["console"].WindowHeight));
+
+        layout.ToggleAll();
+        Assert.False(layout.IsOpen("console"));
+        layout.ToggleAll();
+        Assert.True(layout.IsOpen("console") && layout.IsFloating("console"));
+    }
+
+    [Theory]
+    [InlineData(0.1f, 0.2f, DockSlot.LeftTop)]
+    [InlineData(0.1f, 0.8f, DockSlot.LeftBottom)]
+    [InlineData(0.9f, 0.2f, DockSlot.RightTop)]
+    [InlineData(0.9f, 0.8f, DockSlot.RightBottom)]
+    [InlineData(0.4f, 0.9f, DockSlot.BottomLeft)]
+    [InlineData(0.6f, 0.9f, DockSlot.BottomRight)]
+    [InlineData(0.5f, 0.4f, null)] // over the game: a window of its own
+    [InlineData(0.5f, -0.02f, null)] // the top bar
+    [InlineData(-0.1f, 0.3f, DockSlot.LeftTop)] // the stripe of icons
+    public void DroppingAToolPicksThePlaceUnderTheMouse(float x, float y, DockSlot? expected)
+    {
+        var mouse = Window.Min + Window.Size * new Vector2(x, y);
+        Assert.Equal(expected, ToolLayout.DropTarget(mouse, Window));
+    }
+
+    [Fact]
+    public void ToolWindowsAreSavedWithTheSettings()
+    {
+        var settings = new EditorSettings { Layout = Standard() };
+        settings.Layout.Float("inspector", 320, 480, (40, 60));
+        var json = JsonSerializer.Serialize(settings);
+        var back = JsonSerializer.Deserialize<EditorSettings>(json)!.Layout.Tools["inspector"];
+        Assert.True(back.Floating && back.Open);
+        Assert.Equal((320, 480, 40, 60), (back.WindowWidth, back.WindowHeight, back.WindowX, back.WindowY));
+
+        // Docked tools write nothing about windows.
+        Assert.DoesNotContain("\"WindowX\":null", json);
+        Assert.Equal(1, json.Split("\"Floating\"").Length - 1);
+    }
+
+    [Fact]
+    public void TryingAMoveLeavesTheLayoutAsItWas()
+    {
+        var layout = Standard();
+        var trial = layout.Clone();
+        trial.Move("hierarchy", DockSlot.BottomRight);
+        trial.Float("console", 300, 300);
+        Assert.Equal(DockSlot.LeftTop, layout.Tools["hierarchy"].Slot);
+        Assert.False(layout.IsFloating("console"));
+        Assert.Equal("console", layout.OpenIn(DockSlot.BottomRight));
+    }
 }
