@@ -12,8 +12,10 @@ An isometric playground (grass-and-stone grid, instanced 3D blocks, trees, a pix
 Ephir editor. A small splash window shows while the scene loads and the scripts compile. Add `--no-editor` to run the
 bare game.
 
-In VS Code, install the C# extension and press F5 (Run and Debug): **Ephir: Editor** or **Ephir: Game without the
-editor**. It builds first, and breakpoints work in the engine and in `Assets/Scripts`.
+In VS Code, install the C# extension and press F5 (Run and Debug): it starts **Ephir: Project Hub**; pick a project
+there and its editor opens. **Ephir: Open a project…** asks for a game's folder and opens it straight away. Games
+opened through the Hub run without the debugger: for breakpoints in the engine and in `Assets/Scripts`, start
+**Debug: Sandbox in the editor**, **Debug: Sandbox without the editor** or **Debug: Tiny Swords in the editor**.
 
 ## Make your own game
 
@@ -21,7 +23,8 @@ A game lives in a folder of its own, anywhere on disk; the engine's repository s
 **Project Hub** or with the `ephir` command:
 
 ```bash
-dotnet run --project src/Ephir.Hub                                   # the Project Hub
+dotnet run --project src/Ephir.Cli                                   # the Project Hub (`ephir` with nothing more)
+dotnet run --project src/Ephir.Cli -- hub ~/games/CastleKeeper       # the Hub, opening that game in the editor
 dotnet run --project src/Ephir.Cli -- new "Castle Keeper" -o ~/games/CastleKeeper
 cd ~/games/CastleKeeper && dotnet run                                # opens it in the editor
 ```

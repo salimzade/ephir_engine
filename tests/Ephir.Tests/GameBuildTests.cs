@@ -333,7 +333,11 @@ public sealed class GameBuildTests : IDisposable
         Assert.True(c.Archive);
         Assert.False(c.Aot);
         Assert.Equal(BuildTarget.All, Command.Parse(["build", "-t", "all"]).Targets);
-        Assert.True(Command.Parse([]).ShowHelp);
+        Assert.True(Command.Parse(["help"]).ShowHelp);
+        Assert.Equal(Verb.Hub, Command.Parse([]).Verb);
+        Assert.Equal("games/one", Command.Parse(["hub", "games/one"]).Open);
+        Assert.Null(Command.Parse(["hub"]).Open);
+        Assert.Throws<BuildException>(() => Command.Parse(["hub", "a", "b"]));
         Assert.True(Command.Parse(["build", "--help"]).ShowHelp);
         foreach (var bad in new string[][] { ["bild"], ["build", "-t"], ["build", "-t", "amiga"], ["build", "--fast"], ["build", "a", "b"] })
             Assert.Throws<BuildException>(() => Command.Parse(bad));

@@ -2,12 +2,16 @@ using Ephir.Build;
 
 namespace Ephir.Cli;
 
-enum Verb { Help, Build, New, Projects }
+enum Verb { Help, Hub, Build, New, Projects }
 
 /// <summary>What the command line asks for.</summary>
 sealed record Command
 {
     public const string Help = """
+        ephir [hub] [project]              Open the Project Hub: the list of projects, making new ones, opening them.
+
+          project             Open this game's folder or .csproj in the editor at once
+
         ephir new NAME [options]           Make a new game in a folder of its own, outside the engine.
 
           NAME                The game's name ("Castle Keeper"); the code's names are made from it
@@ -27,13 +31,14 @@ sealed record Command
         ephir projects                     List the projects the Project Hub knows, last opened first.
 
         The game's name, version, icon and window come from Assets/Game.json.
-        Open a game in the editor with `dotnet run` in its folder, or from the Project Hub.
+        Open a game in the editor from the Project Hub, or with `dotnet run` in its folder.
         """;
 
     public Verb Verb { get; private init; }
     public bool ShowHelp => Verb == Verb.Help;
 
-    // build
+    // build, hub (null: no project to open)
+    public string? Open { get; private init; }
     public string Project { get; private init; } = ".";
     public IReadOnlyList<BuildTarget> Targets { get; private init; } = [];
     public string? Output { get; private init; }
@@ -48,9 +53,13 @@ sealed record Command
     /// <exception cref="BuildException">The command line makes no sense.</exception>
     public static Command Parse(IReadOnlyList<string> args)
     {
-        if (args.Count == 0 || args.Any(a => a is "-h" or "--help" or "help")) return new Command { Verb = Verb.Help };
+        if (args.Count == 0) return new Command { Verb = Verb.Hub };
+        if (args.Any(a => a is "-h" or "--help" or "help")) return new Command { Verb = Verb.Help };
         return args[0] switch
         {
+            "hub" when args.Count == 1 => new Command { Verb = Verb.Hub },
+            "hub" when args.Count == 2 && !args[1].StartsWith('-') => new Command { Verb = Verb.Hub, Open = args[1] },
+            "hub" => throw new BuildException("ephir hub takes one project at most."),
             "build" => ParseBuild(args),
             "new" => ParseNew(args),
             "projects" when args.Count == 1 => new Command { Verb = Verb.Projects },

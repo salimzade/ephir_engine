@@ -41,6 +41,9 @@ public sealed class ProjectHub : IGameOverlay
     CancellationTokenSource? _cancel;
     string _openingName = "", _openError = "", _openErrorName = "";
 
+    /// <summary>A game's folder or .csproj to open in the editor as soon as the Hub is up.</summary>
+    public string? OpenAtStart { get; init; }
+
     public void Attach(EphirGame game)
     {
         _game = game;
@@ -60,6 +63,7 @@ public sealed class ProjectHub : IGameOverlay
         };
         game.Window.FilesDropped += _onDrop;
         if (_list.Entries.Count == 0) _page = Page.New;
+        if (OpenAtStart is { Length: > 0 } path) Open(path);
     }
 
     public void BeginFrame(GameTime time)

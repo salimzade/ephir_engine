@@ -5,8 +5,32 @@
       "label": "build",
       "type": "process",
       "command": "dotnet",
-      "args": ["build", "${workspaceFolder}/samples/Ephir.Sandbox", "-c", "Debug", "-p:GenerateFullPaths=true", "-clp:NoSummary"],
+      "args": ["build", "${workspaceFolder}/Ephir.slnx", "-c", "Debug", "-p:GenerateFullPaths=true", "-clp:NoSummary"],
       "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: hub",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/src/Ephir.Hub", "-c", "Debug", "-p:GenerateFullPaths=true", "-clp:NoSummary"],
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: sandbox",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/samples/Ephir.Sandbox", "-c", "Debug", "-p:GenerateFullPaths=true", "-clp:NoSummary"],
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: tiny swords",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/samples/Ephir.TinySwords", "-c", "Debug", "-p:GenerateFullPaths=true", "-clp:NoSummary"],
       "presentation": { "reveal": "silent" },
       "problemMatcher": "$msCompile"
     },
