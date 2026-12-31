@@ -12,8 +12,20 @@ public sealed class SafeFileTests : IDisposable
         var file = Path.Combine(_dir, "a.json");
         SafeFile.WriteAllText(file, "one");
         SafeFile.WriteAllText(file, "two");
-        Assert.Equal("two", File.ReadAllText(file));
+        Assert.Equal("two\n", File.ReadAllText(file));
         Assert.Single(Directory.GetFileSystemEntries(_dir));
+    }
+
+    [Fact]
+    public void Text_ends_with_one_line_break()
+    {
+        var file = Path.Combine(_dir, "a.json");
+        SafeFile.WriteAllText(file, "{}\n");
+        Assert.Equal("{}\n", File.ReadAllText(file));
+        SafeFile.WriteAllText(file, "{}");
+        Assert.Equal("{}\n", File.ReadAllText(file));
+        SafeFile.WriteAllText(file, "");
+        Assert.Equal("", File.ReadAllText(file));
     }
 
     [Fact]
@@ -24,7 +36,7 @@ public sealed class SafeFileTests : IDisposable
         try { File.CreateSymbolicLink(link, file); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; } // Windows without developer mode
         SafeFile.WriteAllText(link, "two");
-        Assert.Equal("two", File.ReadAllText(file));
+        Assert.Equal("two\n", File.ReadAllText(file));
         Assert.NotNull(new FileInfo(link).LinkTarget);
     }
 
