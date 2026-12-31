@@ -32,6 +32,9 @@ public sealed class GameSettings
     /// <summary>Asset path of the scene the game starts with.</summary>
     public string StartScene { get; set; } = "Scenes/Main.scene";
 
+    /// <summary>What new scenes and cameras start as: see <see cref="GameStyle"/>.</summary>
+    public GameStyle Style { get; set; } = GameStyle.SideView;
+
     public int Width { get; set; } = 1280;
     public int Height { get; set; } = 720;
     public bool Resizable { get; set; } = true;
@@ -66,6 +69,7 @@ public sealed class GameSettings
             s.Version = Text(root, "version", s.Version);
             s.Icon = Text(root, "icon", s.Icon);
             s.StartScene = Text(root, "startScene", s.StartScene);
+            if (GameStyles.Parse(Text(root, "style", "")) is { } style) s.Style = style;
             if (root["window"] is JsonObject window)
             {
                 s.Width = Math.Clamp(window["width"]?.GetValue<int>() ?? s.Width, 160, 16384);
@@ -90,6 +94,7 @@ public sealed class GameSettings
         ["version"] = Version,
         ["icon"] = Icon,
         ["startScene"] = StartScene,
+        ["style"] = Style.Key(),
         ["window"] = new JsonObject
         {
             ["width"] = Width,

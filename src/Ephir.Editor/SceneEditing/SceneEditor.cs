@@ -147,7 +147,10 @@ sealed partial class SceneEditor : IDisposable
     {
         if (_cameraReady) return;
         _cameraReady = true;
-        if (Scene.MainCamera is { } main) main.CopyTo(_viewCamera);
+        var from = Scene.MainCamera?.Camera ?? Camera.ForStyle(GameSettings.Current.Style);
+        (_viewCamera.Target, _viewCamera.Projection, _viewCamera.Yaw, _viewCamera.Pitch) = (from.Target, from.Projection, from.Yaw, from.Pitch);
+        (_viewCamera.OrthoSize, _viewCamera.Distance, _viewCamera.FieldOfView) = (from.OrthoSize, from.Distance, from.FieldOfView);
+        (_viewCamera.Near, _viewCamera.Far) = (from.Near, from.Far);
         _viewCamera.Distance = _viewCamera.Projection == CameraProjection.Orthographic ? 200f : _viewCamera.Distance;
         _targetYaw = _viewCamera.Yaw;
     }
@@ -280,11 +283,12 @@ sealed partial class SceneEditor : IDisposable
         return full;
     }
 
-    public void NewScene(string name, string folder = "Scenes", bool toast = true)
+    /// <param name="style">What its camera starts as; null for the project's style (Assets/Game.json).</param>
+    public void NewScene(string name, string folder = "Scenes", bool toast = true, GameStyle? style = null)
     {
         if (InPrefabMode)
         {
-            LeavePrefabMode(() => NewScene(name, folder, toast));
+            LeavePrefabMode(() => NewScene(name, folder, toast, style));
             return;
         }
         WhenSaved(() =>
@@ -298,7 +302,7 @@ sealed partial class SceneEditor : IDisposable
             }
             var scene = new Scene(name) { Path = path };
             var cam = scene.CreateEntity("Main Camera");
-            cam.AddComponent<SceneCamera>();
+            cam.AddComponent<SceneCamera>().ApplyStyle(style ?? GameSettings.Current.Style);
             Replace(scene);
             Scene.Name = name;
             _game.SaveScene(path);
@@ -394,7 +398,7 @@ sealed partial class SceneEditor : IDisposable
                 e.AddComponent<SpriteRenderer>();
                 break;
             case "camera":
-                e.AddComponent<SceneCamera>();
+                e.AddComponent<SceneCamera>().ApplyStyle(GameSettings.Current.Style);
                 break;
         }
         Select(e);
@@ -671,9 +675,22 @@ sealed partial class SceneEditor : IDisposable
         }
     }
 
+    /// <summary>One unit squares, every fifth line brighter: on the ground (XZ), or in the XY plane for a flat 2D view.</summary>
     static void DrawGrid(RenderContext ctx)
     {
         var center = ctx.Camera.Target;
+        if (LooksAtXY(ctx.Camera))
+        {
+            int gx = (int)MathF.Round(center.X), gy = (int)MathF.Round(center.Y);
+            int gr = (int)Math.Clamp(ctx.Camera.OrthoSize * 1.5f, 12f, 120f);
+            const float z = -0.01f; // just behind sprites at z = 0
+            for (int i = -gr; i <= gr; i++)
+            {
+                ctx.DrawLine(new Vector3(gx + i, gy - gr, z), new Vector3(gx + i, gy + gr, z), new Color(1f, 1f, 1f, (gx + i) % 5 == 0 ? 0.14f : 0.06f));
+                ctx.DrawLine(new Vector3(gx - gr, gy + i, z), new Vector3(gx + gr, gy + i, z), new Color(1f, 1f, 1f, (gy + i) % 5 == 0 ? 0.14f : 0.06f));
+            }
+            return;
+        }
         int cx = (int)MathF.Round(center.X), cz = (int)MathF.Round(center.Z);
         int r = (int)Math.Clamp(ctx.Camera.OrthoSize * 1.5f, 12f, 120f);
         var minor = new Color(1f, 1f, 1f, 0.06f);

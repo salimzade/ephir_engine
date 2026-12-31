@@ -16,6 +16,8 @@ sealed record Command
 
           NAME                The game's name ("Castle Keeper"); the code's names are made from it
           -o, --output DIR    The project's folder (default: the name without spaces, in the current folder)
+          -s, --style STYLE   What its scenes start as: side (2D side view, the default), top (2D top-down),
+                              iso (isometric) or 3d. Only the camera and gravity; change them any time
           --engine DIR        Use the engine from its source folder (default when this command runs from one)
           --package [VER]     Use the engine's NuGet packages, of this version (default: this engine's version)
 
@@ -49,6 +51,7 @@ sealed record Command
     public string Name { get; private init; } = "";
     /// <summary>How the new game gets the engine; null for the default.</summary>
     public EngineSource? Engine { get; private init; }
+    public GameStyle Style { get; private init; } = GameStyle.SideView;
 
     /// <exception cref="BuildException">The command line makes no sense.</exception>
     public static Command Parse(IReadOnlyList<string> args)
@@ -100,6 +103,7 @@ sealed record Command
     {
         string? name = null, output = null;
         EngineSource? engine = null;
+        var style = GameStyle.SideView;
         void SetEngine(EngineSource source) =>
             engine = engine is null ? source : throw new BuildException("Choose one of --engine and --package.");
         for (int i = 1; i < args.Count; i++)
@@ -108,6 +112,10 @@ sealed record Command
             switch (args[i])
             {
                 case "-o" or "--output": output = Value(); break;
+                case "-s" or "--style":
+                    var key = Value();
+                    style = GameStyles.Parse(key) ?? throw new BuildException($"\"{key}\" isn't a style: side, top, iso or 3d.");
+                    break;
                 case "--engine": SetEngine(new EngineSource.Folder(Path.GetFullPath(Value()))); break;
                 case "--package":
                     // The version is optional: the next word is one when it starts with a digit.
@@ -121,6 +129,6 @@ sealed record Command
         }
         if (name is null) throw new BuildException("Name the game: ephir new \"Castle Keeper\".");
         if (ProjectTemplate.CheckName(name) is { } problem) throw new BuildException(problem);
-        return new Command { Verb = Verb.New, Name = name, Output = output, Engine = engine };
+        return new Command { Verb = Verb.New, Name = name, Output = output, Engine = engine, Style = style };
     }
 }

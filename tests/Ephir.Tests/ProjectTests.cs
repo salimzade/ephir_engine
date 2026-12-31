@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Ephir.Build;
 using Ephir.Cli;
 
@@ -48,6 +49,8 @@ public sealed class ProjectTests : IDisposable
         var settings = project.ReadSettings();
         Assert.Equal("Castle Keeper", settings.Name);
         Assert.Equal("Scenes/Main.scene", settings.StartScene);
+        Assert.Equal(GameStyle.SideView, settings.Style);
+        Assert.False(File.Exists(Path.Combine(folder, "Assets/Physics.json"))); // gravity stays the default
         Assert.Contains("class CastleKeeperGame : SceneGame", File.ReadAllText(Path.Combine(folder, "CastleKeeperGame.cs")));
         Assert.Contains("namespace CastleKeeper;", File.ReadAllText(Path.Combine(folder, "Assets/Scripts/Bob.cs")));
     }
@@ -145,6 +148,21 @@ public sealed class ProjectTests : IDisposable
         Assert.Equal(Verb.Projects, Command.Parse(["projects"]).Verb);
         foreach (var bad in new string[][] { ["new"], ["new", "a/b"], ["new", "A", "B"], ["new", "A", "--engine", "x", "--package"], ["new", "A", "-o"], ["projects", "x"] })
             Assert.Throws<BuildException>(() => Command.Parse(bad));
+    }
+
+    [Fact]
+    public void AProjectStartsAsTheKindOfGameChosen()
+    {
+        var top = ProjectTemplate.Create(new NewProject { Name = "Tactics", Folder = Path.Combine(_root, "T"), Engine = new EngineSource.Folder(EngineFolder), Style = GameStyle.TopDown });
+        Assert.Equal(GameStyle.TopDown, top.ReadSettings().Style);
+        var physics = File.ReadAllText(Path.Combine(top.Folder, "Assets/Physics.json"));
+        Assert.Equal(Vector3.Zero, Ephir.Physics.PhysicsSettings.Parse(physics).Gravity); // nothing falls in a top-down game
+
+        Assert.Equal(GameStyle.ThreeD, Command.Parse(["new", "A", "--style", "3d"]).Style);
+        Assert.Equal(GameStyle.Isometric, Command.Parse(["new", "A", "-s", "iso"]).Style);
+        Assert.Equal(GameStyle.SideView, Command.Parse(["new", "A"]).Style);
+        Assert.Throws<BuildException>(() => Command.Parse(["new", "A", "--style", "sideways"]));
+        foreach (var style in GameStyles.All) Assert.Equal(style, GameStyles.Parse(style.Key()));
     }
 
     [Fact]

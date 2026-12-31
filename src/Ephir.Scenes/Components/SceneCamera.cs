@@ -6,6 +6,7 @@ namespace Ephir.Scenes.Components;
 /// <summary>
 /// The view the game is seen through. The camera looks at its entity's position from <see cref="Distance"/> away,
 /// turned by <see cref="Yaw"/> and tilted by <see cref="Pitch"/>. The first active camera in the scene is the main one.
+/// It starts flat (2D, the XY plane); <see cref="ApplyStyle"/> sets it up for top-down, isometric or 3D games.
 /// </summary>
 [ComponentMenu("Rendering/Camera")]
 public sealed class SceneCamera : Component
@@ -15,13 +16,13 @@ public sealed class SceneCamera : Component
     public CameraProjection Projection = CameraProjection.Orthographic;
 
     [Range(-360, 360), Tooltip("Turn around the vertical axis, in degrees. 45 gives the classic isometric diamond.")]
-    public float Yaw = 45f;
+    public float Yaw;
 
     [Range(0, 89), Tooltip("Tilt down, in degrees. 0 = 2D (the XY plane), 30 = 2:1 pixel-art isometric, 35.26 = true isometric.")]
-    public float Pitch = Camera.TwoToOnePitch;
+    public float Pitch;
 
     [Tooltip("Height of the view in world units (orthographic).")]
-    public float OrthoSize = 12f;
+    public float OrthoSize = 10f;
 
     [Tooltip("Distance from the camera to the entity it looks at.")]
     public float Distance = 100f;
@@ -77,6 +78,14 @@ public sealed class SceneCamera : Component
             CopyTo(_camera);
             return _camera;
         }
+    }
+
+    /// <summary>The projection, angles and size a <see cref="GameStyle"/> starts with. The rest stays as it is.</summary>
+    public SceneCamera ApplyStyle(GameStyle style)
+    {
+        var c = Camera.ForStyle(style);
+        (Projection, Yaw, Pitch, OrthoSize, Distance, FieldOfView) = (c.Projection, c.Yaw, c.Pitch, c.OrthoSize, c.Distance, c.FieldOfView);
+        return this;
     }
 
     public void CopyTo(Camera camera)

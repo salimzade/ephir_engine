@@ -84,7 +84,7 @@ public sealed class SandboxGame : SceneGame
 
         var camera = scene.CreateEntity("Main Camera");
         camera.Transform.Position = hero.Transform.Position;
-        camera.AddComponent<SceneCamera>();
+        camera.AddComponent<SceneCamera>().ApplyStyle(GameStyle.Isometric);
         camera.AddComponent<CameraController>().Follow = hero;
     }
 

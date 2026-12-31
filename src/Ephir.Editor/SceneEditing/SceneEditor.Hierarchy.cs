@@ -15,6 +15,7 @@ sealed partial class SceneEditor
     Entity? _menuEntity;
     bool _openEntityMenu, _openNewScene;
     string _newSceneName = "";
+    GameStyle _newSceneStyle;
     string _hierarchySearch = "";
 
     /// <summary>The entity being dragged from the hierarchy (for drops onto entity fields).</summary>
@@ -246,6 +247,7 @@ sealed partial class SceneEditor
             if (MenuRow(Icon.Plus, "New scene…"))
             {
                 _newSceneName = "New Scene";
+                _newSceneStyle = GameSettings.Current.Style;
                 _openNewScene = true;
             }
             if (MenuRow(Icon.External, "Show scene file")) Panels.AssetBrowser.OpenExternally(Path.GetDirectoryName(Assets.Path(Scene.Path ?? "Scenes"))!);
@@ -326,6 +328,10 @@ sealed partial class SceneEditor
         ImGui.PushFont(Theme.Regular);
         bool submit = ImGui.InputText("##scenename", ref _newSceneName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.PopFont();
+        W.Spacing(8);
+        W.Text("Camera", Theme.TextSecondary, Theme.Small);
+        W.Spacing(2);
+        StylePicker("##scenestyle", ref _newSceneStyle, Theme.S(372), compact: true);
         W.Spacing(6);
         int choice = Dialog.Buttons(["Cancel", "Create"]);
         if (submit) choice = 1;
@@ -333,10 +339,42 @@ sealed partial class SceneEditor
         {
             ImGui.CloseCurrentPopup();
             var name = string.Join("_", _newSceneName.Trim().Split(Path.GetInvalidFileNameChars()));
-            if (choice == 1 && name.Length > 0) NewScene(name);
+            if (choice == 1 && name.Length > 0) NewScene(name, style: _newSceneStyle);
         }
         Dialog.End();
     }
+
+    /// <summary>
+    /// The four game styles as cards, two in a row. True when the choice changed. <paramref name="compact"/> cards show
+    /// only their names, and the chosen style's description goes below them.
+    /// </summary>
+    internal static bool StylePicker(string id, ref GameStyle style, float width, float height = 0, bool compact = false)
+    {
+        float gap = Theme.S(8), w = (width - gap) / 2, h = height > 0 ? height : Theme.S(compact ? 64 : 88);
+        bool changed = false;
+        for (int i = 0; i < GameStyles.All.Length; i++)
+        {
+            var s = GameStyles.All[i];
+            if (i % 2 == 1) ImGui.SameLine(0, gap);
+            if (W.ChoiceCard($"{id}{i}", StyleIcon(s), s.Title(), compact ? "" : s.Description(), style == s, new Vector2(w, h)) && style != s)
+            {
+                style = s;
+                changed = true;
+            }
+            if (i % 2 == 0 && i + 1 < GameStyles.All.Length) continue;
+            if (i + 1 < GameStyles.All.Length) ImGui.Dummy(new Vector2(0, gap - ImGui.GetStyle().ItemSpacing.Y));
+        }
+        if (compact) W.Wrapped(style.Description(), Theme.TextMuted, width, Theme.Small);
+        return changed;
+    }
+
+    internal static Icon StyleIcon(GameStyle style) => style switch
+    {
+        GameStyle.SideView => Icon.Image,
+        GameStyle.TopDown => Icon.Grid,
+        GameStyle.Isometric => Icon.Tiles,
+        _ => Icon.Cube,
+    };
 
     internal static bool MenuRow(Icon icon, string label, string? shortcut = null, Vector4? color = null)
     {
