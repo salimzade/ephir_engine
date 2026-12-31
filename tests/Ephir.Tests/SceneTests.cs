@@ -265,4 +265,19 @@ public class SceneTests
         cam.Enabled = false;
         Assert.Null(scene.MainCamera);
     }
+
+    [Fact]
+    public void A_new_camera_is_flat_and_takes_a_style()
+    {
+        var cam = new Scene().CreateEntity("Cam").AddComponent<SceneCamera>();
+        Assert.Equal((CameraProjection.Orthographic, 0f, 0f), (cam.Projection, cam.Yaw, cam.Pitch)); // 2D: the XY plane
+
+        cam.ApplyStyle(GameStyle.Isometric);
+        Assert.Equal((CameraProjection.Orthographic, 45f, Camera.TwoToOnePitch), (cam.Projection, cam.Yaw, cam.Pitch));
+        cam.ApplyStyle(GameStyle.ThreeD);
+        Assert.Equal(CameraProjection.Perspective, cam.Projection);
+        Assert.True(cam.Pitch > 0);
+        cam.ApplyStyle(GameStyle.TopDown);
+        Assert.Equal((CameraProjection.Orthographic, 0f, 0f), (cam.Projection, cam.Yaw, cam.Pitch));
+    }
 }

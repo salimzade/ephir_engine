@@ -177,7 +177,7 @@ public sealed class GameBuildTests : IDisposable
         var settings = new GameSettings
         {
             Name = "Şəhər \"2\" & co", Version = "2.1", Icon = "Icon.png", StartScene = "Scenes/B.scene",
-            Width = 800, Height = 600, Resizable = false, Fullscreen = true, VSync = false,
+            Width = 800, Height = 600, Resizable = false, Fullscreen = true, VSync = false, Style = GameStyle.Isometric,
         };
         var read = GameSettings.Parse(settings.ToJson());
         Assert.Equal(settings.ToJson(), read.ToJson());
@@ -187,6 +187,8 @@ public sealed class GameBuildTests : IDisposable
         Assert.Equal(160, defaults.Width);
         Assert.Equal(720, defaults.Height);
         Assert.True(defaults.Resizable);
+        Assert.Equal(GameStyle.SideView, defaults.Style); // projects made before styles existed
+        Assert.Equal(GameStyle.Isometric, read.Style);
         foreach (var bad in new[] { "", "[]", "{", """{ "name": 5 }""", """{ "window": { "width": "wide" } }""" })
             Assert.Throws<InvalidDataException>(() => GameSettings.Parse(bad));
     }

@@ -1,3 +1,4 @@
+using Ephir;
 using Ephir.Build;
 using Ephir.Cli;
 
@@ -89,9 +90,9 @@ static int New(Command command)
     var folder = Path.GetFullPath(command.Output ?? ProjectTemplate.FolderFor(".", command.Name));
     try
     {
-        var project = ProjectTemplate.Create(new NewProject { Name = command.Name, Folder = folder, Engine = engine });
+        var project = ProjectTemplate.Create(new NewProject { Name = command.Name, Folder = folder, Engine = engine, Style = command.Style });
         new ProjectList().Touch(project);
-        Console.WriteLine($"Made {command.Name} in {project.Folder}");
+        Console.WriteLine($"Made {command.Name} ({command.Style.Title()}) in {project.Folder}");
         Console.WriteLine(engine switch
         {
             EngineSource.Folder f => $"The engine comes from {f.Path}.",

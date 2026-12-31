@@ -74,6 +74,15 @@ sealed class ProjectSettings(Toasts toasts, Func<string[], IReadOnlyList<string>
             {
                 if (Choice("##scene", settings.StartScene, "Choose a scene", [".scene"], allowNone: false) is { } scene) (settings.StartScene, _dirty) = (scene, true);
             });
+            W.Row("Kind of game", "What new scenes and cameras start as. Scenes made before keep their cameras; gravity is on the Physics page.",
+                Field, () =>
+                {
+                    ImGui.SetNextItemWidth(Field.X);
+                    if (!ImGui.BeginCombo("##style", settings.Style.Title())) return;
+                    foreach (var style in GameStyles.All)
+                        if (ImGui.Selectable(style.Title(), style == settings.Style)) (settings.Style, _dirty) = (style, true);
+                    ImGui.EndCombo();
+                });
             W.EndRows();
         }
 

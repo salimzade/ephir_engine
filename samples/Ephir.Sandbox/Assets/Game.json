@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "icon": "Icon.png",
   "startScene": "Scenes/Town.scene",
+  "style": "iso",
   "window": {
     "width": 1600,
     "height": 900,

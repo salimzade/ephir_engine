@@ -54,7 +54,7 @@ public abstract class SceneGame : EphirGame
     /// <summary>Where the player's own key choices live in <see cref="Saving.Settings"/>.</summary>
     const string BindingsSetting = "inputBindings";
 
-    readonly Camera _fallbackCamera = Camera.Isometric(Vector3.Zero, 12f);
+    Camera? _fallbackCamera; // made when first needed: the style comes from Game.json, read once the assets are found
     double _settingsFlushAt;
 
     protected SceneGame() => Scenes = new SceneManager(() => _scene);
@@ -107,10 +107,10 @@ public abstract class SceneGame : EphirGame
     /// <summary>Your setup that runs before the first scene loads (e.g. generating assets).</summary>
     protected virtual void OnInit() { }
 
-    /// <summary>Fills a brand-new start scene. The default adds a camera.</summary>
+    /// <summary>Fills a brand-new start scene. The default adds a camera for the game's style (Assets/Game.json).</summary>
     protected virtual void BuildDefaultScene(Scene scene)
     {
-        scene.CreateEntity("Main Camera").AddComponent<SceneCamera>();
+        scene.CreateEntity("Main Camera").AddComponent<SceneCamera>().ApplyStyle(GameSettings.Current.Style);
     }
 
     void LoadStartScene()
@@ -168,7 +168,7 @@ public abstract class SceneGame : EphirGame
     protected override void Render(Frame frame)
     {
         var main = _scene.MainCamera;
-        var camera = EditorCamera ?? main?.Camera ?? _fallbackCamera;
+        var camera = EditorCamera ?? main?.Camera ?? (_fallbackCamera ??= Camera.ForStyle(GameSettings.Current.Style));
         var clear = main?.Background ?? ClearColor;
         Renderer.Render(frame, _scene, camera, clear, EditorCamera is not null, ctx =>
         {

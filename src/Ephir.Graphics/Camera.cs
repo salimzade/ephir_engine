@@ -57,6 +57,20 @@ public sealed class Camera
         OrthoSize = viewHeight,
     };
 
+    /// <summary>The camera a <see cref="GameStyle"/> starts with, looking at <paramref name="target"/>.</summary>
+    public static Camera ForStyle(GameStyle style, Vector3 target = default)
+    {
+        var camera = style switch
+        {
+            GameStyle.SideView => Orthographic2D(new Vector2(target.X, target.Y), 10f),
+            GameStyle.TopDown => Orthographic2D(new Vector2(target.X, target.Y), 12f),
+            GameStyle.Isometric => Isometric(target, 12f),
+            _ => Perspective(target, 14f, yaw: 30f, pitch: 25f),
+        };
+        if (camera.Projection == CameraProjection.Orthographic) camera.Distance = 100f;
+        return camera;
+    }
+
     public static Camera Perspective(Vector3 target, float distance, float yaw = 45f, float pitch = 35f, float fov = 60f) => new()
     {
         Target = target,

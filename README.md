@@ -25,7 +25,7 @@ A game lives in a folder of its own, anywhere on disk; the engine's repository s
 ```bash
 dotnet run --project src/Ephir.Cli                                   # the Project Hub (`ephir` with nothing more)
 dotnet run --project src/Ephir.Cli -- hub ~/games/CastleKeeper       # the Hub, opening that game in the editor
-dotnet run --project src/Ephir.Cli -- new "Castle Keeper" -o ~/games/CastleKeeper
+dotnet run --project src/Ephir.Cli -- new "Castle Keeper" -o ~/games/CastleKeeper --style top
 cd ~/games/CastleKeeper && dotnet run                                # opens it in the editor
 ```
 
@@ -503,6 +503,20 @@ var cameraIso = Camera.Isometric(target, viewHeight: 12);               // 2:1 p
 var cameraTrue = Camera.Isometric(target, 12, IsometricStyle.True);     // true isometric
 var camera3D  = Camera.Perspective(target, distance: 15);               // 3D
 ```
+
+No style is built in: a project only picks what its scenes **start** as, its **kind of game** (Game.json `"style"`,
+chosen in the Project Hub, with `ephir new --style side|top|iso|3d`, or later in Settings › Project › Game):
+
+| Style | Camera | Gravity | For |
+|---|---|---|---|
+| `side` (default) | Orthographic, flat (XY plane) | Down | Platformers, runners |
+| `top` | Orthographic, flat (XY plane) | None | Strategy, RPGs, top-down shooters |
+| `iso` | Orthographic, yaw 45°, pitch 30° | Down | City builders, tactics |
+| `3d` | Perspective over the ground (XZ) | Down | 3D games |
+
+New scenes (Hierarchy › New scene lets you choose again) and new cameras follow it; `SceneCamera.ApplyStyle(style)`
+and `Camera.ForStyle(style)` do the same from code. A camera component starts flat (2D). The editor's grid lies in
+the XY plane under a flat camera and on the ground otherwise.
 
 Sprites are quads in that world, so tiles, characters and 3D meshes share the depth buffer
 and sort correctly without painter's-algorithm tricks:

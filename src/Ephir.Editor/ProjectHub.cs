@@ -34,6 +34,7 @@ public sealed class ProjectHub : IGameOverlay
     // New project form.
     string _name = "", _location = Engine.DefaultProjectsFolder, _enginePath = Engine.SourceFolder ?? "", _version = Engine.Version;
     int _engineKind = Engine.SourceFolder is null ? 1 : 0; // 0: engine folder, 1: packages
+    GameStyle _style;
     string _formError = "";
 
     // Opening: the project being compiled and how it ended. Written by the compile task, read by the frame.
@@ -291,6 +292,10 @@ public sealed class ProjectHub : IGameOverlay
         if (problem is not null) W.Wrapped(problem, Theme.Warning, ImGui.GetContentRegionAvail().X, Theme.Small);
         else if (folder is not null) W.Wrapped($"Folder: {folder}", Theme.TextMuted, ImGui.GetContentRegionAvail().X, Theme.Small);
 
+        W.SectionTitle("Kind of game", "Where its scenes start: the camera and gravity. Any scene can change them later.");
+        W.Spacing(4);
+        SceneEditing.SceneEditor.StylePicker("##style", ref _style, ImGui.GetContentRegionAvail().X, Theme.S(88));
+
         W.SectionTitle("Engine", "Where the game gets Ephir from.");
         W.Spacing(4);
         float w = (ImGui.GetContentRegionAvail().X - Theme.S(12)) / 2;
@@ -350,7 +355,7 @@ public sealed class ProjectHub : IGameOverlay
         EngineSource engine = _engineKind == 0 ? new EngineSource.Folder(Path.GetFullPath(Expand(_enginePath.Trim()))) : new EngineSource.Packages(_version.Trim());
         try
         {
-            var project = ProjectTemplate.Create(new NewProject { Name = name, Folder = folder, Engine = engine });
+            var project = ProjectTemplate.Create(new NewProject { Name = name, Folder = folder, Engine = engine, Style = _style });
             _list.Touch(project);
             _name = "";
             _page = Page.Projects;

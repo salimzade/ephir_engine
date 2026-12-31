@@ -29,6 +29,9 @@ public sealed record NewProject
     public required string Folder { get; init; }
 
     public EngineSource Engine { get; init; } = EngineSource.Default;
+
+    /// <summary>What the game's first scene and its new scenes start as (the camera, gravity). Changeable later.</summary>
+    public GameStyle Style { get; init; } = GameStyle.SideView;
 }
 
 /// <summary>
@@ -90,7 +93,7 @@ public static class ProjectTemplate
             throw new BuildException("Name the engine version to use.");
 
         var code = CodeName(name);
-        var files = Files(name, code, project.Engine);
+        var files = Files(name, code, project.Engine, project.Style);
         try
         {
             foreach (var (path, text) in files)
@@ -109,9 +112,9 @@ public static class ProjectTemplate
     }
 
     /// <summary>The project's files: path in the folder, and contents.</summary>
-    internal static List<(string Path, string Text)> Files(string name, string code, EngineSource engine)
+    internal static List<(string Path, string Text)> Files(string name, string code, EngineSource engine, GameStyle style = GameStyle.SideView)
     {
-        var settings = new GameSettings { Name = name, StartScene = "Scenes/Main.scene" };
+        var settings = new GameSettings { Name = name, StartScene = "Scenes/Main.scene", Style = style };
         var files = new List<(string, string)>
         {
             ($"{code}.csproj", Csproj(engine)),
@@ -125,8 +128,13 @@ public static class ProjectTemplate
             ("README.md", Readme(name, engine)),
         };
         if (engine is EngineSource.Packages) files.Add(("nuget.config", NuGetConfig));
+        var g = style.Gravity();
+        if (g != new System.Numerics.Vector3(0, -9.81f, 0)) // the physics default
+            files.Add(("Assets/Physics.json", $"{{\n  \"gravity\": [{F(g.X)}, {F(g.Y)}, {F(g.Z)}]\n}}\n"));
         return files;
     }
+
+    static string F(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static string Xml(string text) => SecurityElement.Escape(text);
 
@@ -197,8 +205,8 @@ public static class ProjectTemplate
         {
             protected override void BuildDefaultScene(Scene scene)
             {
-                var camera = scene.CreateEntity("Main Camera").AddComponent<SceneCamera>();
-                camera.OrthoSize = 6;
+                base.BuildDefaultScene(scene); // a camera for the style in Assets/Game.json ("side", "top", "iso" or "3d")
+                if (scene.MainCamera is { Projection: Ephir.Graphics.CameraProjection.Orthographic } camera) camera.OrthoSize = 6;
 
                 var hello = scene.CreateEntity("Hello");
                 var text = hello.AddComponent<TextRenderer>();
