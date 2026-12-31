@@ -1,0 +1,12 @@
+{
+  "ephirInput": 1,
+  "actions": [
+    { "name": "Move", "type": "Vector2", "bindings": ["Key/W,Key/S,Key/A,Key/D", "Key/Up,Key/Down,Key/Left,Key/Right", "Gamepad/LeftStick", "Gamepad/DPad"] },
+    { "name": "Attack", "type": "Button", "bindings": ["Mouse/Left", "Key/Space", "Gamepad/X"] },
+    { "name": "Dash", "type": "Button", "bindings": ["Key/ShiftLeft", "Mouse/Right", "Gamepad/B"] },
+    { "name": "Build", "type": "Button", "bindings": ["Key/E", "Gamepad/A"] },
+    { "name": "NextWave", "type": "Button", "bindings": ["Key/N", "Gamepad/Y"] },
+    { "name": "Zoom", "type": "Axis", "bindings": ["Mouse/Wheel"] },
+    { "name": "Pause", "type": "Button", "bindings": ["Key/Escape", "Gamepad/Start"] }
+  ]
+}

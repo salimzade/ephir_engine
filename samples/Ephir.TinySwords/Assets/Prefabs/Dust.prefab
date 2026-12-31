@@ -1,0 +1,70 @@
+{
+  "ephirPrefab": 1,
+  "name": "Dust",
+  "entities": [
+    {
+      "id": "3d04cc0643944d95b52baa93bcce9f73",
+      "name": "Dust",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ParticleSystem",
+          "data": {
+            "Enabled": true,
+            "PlayOnStart": true,
+            "Looping": false,
+            "Duration": 0.1,
+            "RateOverTime": 0,
+            "RateOverDistance": 0,
+            "Burst": 10,
+            "MaxParticles": 32,
+            "DestroyWhenDone": true,
+            "Lifetime": [0.3, 0.6],
+            "Speed": [0.8, 1.8],
+            "StartSize": [0.25, 0.4],
+            "EndSize": 1.8,
+            "SizeOverLife": null,
+            "StartRotation": [0, 0],
+            "RotationSpeed": [0, 0],
+            "Gravity": 0,
+            "Drag": 3,
+            "SpeedOverLife": null,
+            "StartColor": [1, 0.95, 0.8, 0.9],
+            "EndColor": [1, 0.95, 0.8, 0],
+            "ColorOverLife": null,
+            "FadeIn": 0,
+            "Shape": "Sphere",
+            "Radius": 0.3,
+            "ConeAngle": 25,
+            "BoxSize": [1, 1, 1],
+            "Space": "World",
+            "Collide": false,
+            "Bounce": 0.4,
+            "SurfaceFriction": 0.3,
+            "LifeLostOnHit": 0,
+            "EmitOnDeath": null,
+            "EmitOnHit": null,
+            "InheritVelocity": 0,
+            "Texture": "Sprites/puff.png",
+            "Blend": "Alpha",
+            "Softness": 0,
+            "Facing": "Billboard",
+            "SheetColumns": 4,
+            "SheetRows": 1,
+            "SheetMode": "OverLifetime",
+            "SheetCycles": 1,
+            "Seed": 0
+          }
+        }
+      ]
+    }
+  ]
+}

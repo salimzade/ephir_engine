@@ -484,3 +484,6 @@ Screenshots/
 
 # Games built with `ephir build`
 Builds/
+
+# The downloaded art pack (its license forbids passing the files on); see samples/Ephir.TinySwords/import_assets.py
+/samples/Tiny Swords/

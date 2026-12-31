@@ -1,0 +1,44 @@
+{
+  "ephirPrefab": 1,
+  "name": "Arrow",
+  "entities": [
+    {
+      "id": "cec40ea806e44533b933c7abd6be37c6",
+      "name": "Arrow",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/arrow.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.5],
+            "Columns": 1,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Arrow",
+          "data": {
+            "Enabled": true,
+            "Speed": 15
+          }
+        }
+      ]
+    }
+  ]
+}

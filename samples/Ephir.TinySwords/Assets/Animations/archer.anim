@@ -1,0 +1,14 @@
+{
+  "texture": "Sprites/archer.png",
+  "columns": 8,
+  "rows": 7,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1, 2, 3, 4, 5], "fps": 10 },
+    { "name": "Up", "frames": [16, 17, 18, 19, 20, 21, 22, 23], "fps": 14, "loop": false, "events": [{ "frame": 6, "name": "Shoot" }] },
+    { "name": "UpSide", "frames": [24, 25, 26, 27, 28, 29, 30, 31], "fps": 14, "loop": false, "events": [{ "frame": 6, "name": "Shoot" }] },
+    { "name": "Side", "frames": [32, 33, 34, 35, 36, 37, 38, 39], "fps": 14, "loop": false, "events": [{ "frame": 6, "name": "Shoot" }] },
+    { "name": "DownSide", "frames": [40, 41, 42, 43, 44, 45, 46, 47], "fps": 14, "loop": false, "events": [{ "frame": 6, "name": "Shoot" }] },
+    { "name": "Down", "frames": [48, 49, 50, 51, 52, 53, 54, 55], "fps": 14, "loop": false, "events": [{ "frame": 6, "name": "Shoot" }] }
+  ],
+  "start": "Idle"
+}

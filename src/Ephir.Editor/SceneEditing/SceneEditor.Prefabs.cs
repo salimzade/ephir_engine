@@ -106,7 +106,7 @@ sealed partial class SceneEditor
         }
         try
         {
-            var at = position ?? MathUtil.Snap(_viewCamera.Target with { Y = 0 }, _settings.MoveSnap);
+            var at = position ?? MathUtil.Snap(LooksAtXY(_viewCamera) ? _viewCamera.Target with { Z = 0 } : _viewCamera.Target with { Y = 0 }, _settings.MoveSnap);
             if (parent is not null) at = Vector3.Transform(at, Matrix4x4.Invert(parent.Transform.WorldMatrix, out var inv) ? inv : Matrix4x4.Identity);
             RecordChange();
             var e = Prefabs.Instantiate(Scene, path, parent, at);

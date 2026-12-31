@@ -1,0 +1,66 @@
+{
+  "ephirPrefab": 1,
+  "name": "Meat",
+  "entities": [
+    {
+      "id": "a158a1fd5e1f46ed990b2a3718b842cb",
+      "name": "Meat",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/meat.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.3],
+            "Columns": 7,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 7,
+            "Fps": 12,
+            "Loop": false,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Pickup",
+          "data": {
+            "Enabled": true,
+            "Gold": 0,
+            "Healing": 35,
+            "PullDistance": 2,
+            "CollectAfter": 0
+          }
+        }
+      ]
+    }
+  ]
+}

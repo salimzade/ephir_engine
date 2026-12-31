@@ -17,7 +17,7 @@ public sealed class SceneCamera : Component
     [Range(-360, 360), Tooltip("Turn around the vertical axis, in degrees. 45 gives the classic isometric diamond.")]
     public float Yaw = 45f;
 
-    [Range(1, 89), Tooltip("Tilt down, in degrees. 30 = 2:1 pixel-art isometric, 35.26 = true isometric.")]
+    [Range(0, 89), Tooltip("Tilt down, in degrees. 0 = 2D (the XY plane), 30 = 2:1 pixel-art isometric, 35.26 = true isometric.")]
     public float Pitch = Camera.TwoToOnePitch;
 
     [Tooltip("Height of the view in world units (orthographic).")]

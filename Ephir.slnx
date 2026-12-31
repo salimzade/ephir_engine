@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/samples/">
     <Project Path="samples/Ephir.Sandbox/Ephir.Sandbox.csproj" />
+    <Project Path="samples/Ephir.TinySwords/Ephir.TinySwords.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Ephir.Audio/Ephir.Audio.csproj" />

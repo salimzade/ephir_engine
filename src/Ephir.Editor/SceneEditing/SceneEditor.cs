@@ -32,7 +32,7 @@ sealed partial class SceneEditor : IDisposable
     bool _pressed, _dragging, _pressHitSelected;
     Vector2 _pressPos;
     Vector3 _dragOffset;
-    float _dragY;
+    Vector3 _dragFrom;
 
     // A pending action that waits for "save changes?".
     Action? _afterSavePrompt;
@@ -387,8 +387,7 @@ sealed partial class SceneEditor : IDisposable
     {
         RecordChange();
         var e = Scene.CreateEntity(kind switch { "sprite" => "Sprite", "camera" => "Camera", _ => "Entity" }, parent);
-        // New entities appear where the view is looking, on the ground.
-        if (parent is null) e.Transform.Position = (SceneView ? _viewCamera.Target : Scene.MainCamera?.Target ?? Vector3.Zero) with { Y = 0 };
+        if (parent is null) e.Transform.Position = SpawnPoint;
         switch (kind)
         {
             case "sprite":
@@ -481,8 +480,8 @@ sealed partial class SceneEditor : IDisposable
             if (_pressHitSelected)
             {
                 var sel2 = Selected!;
-                _dragY = sel2.Transform.Position.Y;
-                if (ray.IntersectPlaneY(_dragY) is { } p) _dragOffset = sel2.Transform.Position - p;
+                _dragFrom = sel2.Transform.Position;
+                if (DragPoint(cam, ray, _dragFrom) is { } p) _dragOffset = _dragFrom - p;
             }
             else if (hit is { } h2) Select(h2.Entity);
         }
@@ -494,11 +493,11 @@ sealed partial class SceneEditor : IDisposable
                 _dragging = true;
                 RecordChange();
             }
-            if (_dragging && ray.IntersectPlaneY(_dragY) is { } p)
+            if (_dragging && DragPoint(cam, ray, _dragFrom) is { } p)
             {
                 var pos = p + _dragOffset;
-                if (Snapping) pos = MathUtil.Snap(pos, _settings.MoveSnap) with { Y = pos.Y };
-                target.Transform.Position = pos with { Y = _dragY };
+                if (Snapping) pos = MathUtil.Snap(pos, _settings.MoveSnap);
+                target.Transform.Position = LooksAtXY(cam) ? pos with { Z = _dragFrom.Z } : pos with { Y = _dragFrom.Y };
             }
         }
 
@@ -509,6 +508,21 @@ sealed partial class SceneEditor : IDisposable
         }
 
         if (hovered && _dragging && Selected is { } moved) W.Tooltip(GizmoReadout(moved));
+    }
+
+    /// <summary>A 2D scene seen from the front: things move in the XY plane instead of along the ground.</summary>
+    static bool LooksAtXY(Camera cam) => MathF.Abs(cam.Pitch) < 1f;
+
+    /// <summary>New entities appear where the view is looking: on the ground, or in the XY plane of a 2D scene.</summary>
+    Vector3 SpawnPoint => (SceneView ? _viewCamera : Scene.MainCamera?.Camera) is not { } cam ? Vector3.Zero
+        : LooksAtXY(cam) ? cam.Target with { Z = 0 } : cam.Target with { Y = 0 };
+
+    /// <summary>Where the mouse ray meets the plane that <paramref name="point"/> is dragged in.</summary>
+    static Vector3? DragPoint(Camera cam, Ray ray, Vector3 point)
+    {
+        if (!LooksAtXY(cam)) return ray.IntersectPlaneY(point.Y);
+        float facing = Vector3.Dot(ray.Direction, cam.Forward);
+        return facing < 1e-4f ? null : ray.Origin + ray.Direction * (Vector3.Dot(point - ray.Origin, cam.Forward) / facing);
     }
 
     void Navigate(ImGuiIOPtr io, Vector2 size)
@@ -531,7 +545,7 @@ sealed partial class SceneEditor : IDisposable
             var forward = Vector3.Normalize(cam.Forward with { Y = 0 });
             float sinPitch = MathF.Max(0.2f, MathF.Sin(cam.Pitch * MathF.PI / 180f));
             var d = io.MouseDelta * worldPerPixel;
-            cam.Target += -right * d.X + forward * (d.Y / sinPitch);
+            cam.Target += -right * d.X + (LooksAtXY(cam) ? Vector3.UnitY * d.Y : forward * (d.Y / sinPitch));
         }
 
         // Alt + left drag orbits freely.

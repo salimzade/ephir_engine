@@ -1,0 +1,6 @@
+# Pixel Frog's Tiny Swords art may be used in games but not passed on, so it isn't in the repository.
+# import_assets.py copies it here from the downloaded pack.
+/Assets/Sprites/*
+!/Assets/Sprites/puff.png
+/Assets/Ui/
+/Assets/Icon.png

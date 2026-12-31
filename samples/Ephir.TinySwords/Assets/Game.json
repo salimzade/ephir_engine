@@ -1,0 +1,13 @@
+{
+  "name": "Tiny Swords",
+  "version": "1.0.0",
+  "icon": "Icon.png",
+  "startScene": "Scenes/Island.scene",
+  "window": {
+    "width": 1600,
+    "height": 900,
+    "resizable": true,
+    "fullscreen": false,
+    "vsync": true
+  }
+}

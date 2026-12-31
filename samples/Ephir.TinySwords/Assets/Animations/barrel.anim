@@ -1,0 +1,11 @@
+{
+  "texture": "Sprites/barrel.png",
+  "columns": 6,
+  "rows": 6,
+  "clips": [
+    { "name": "Idle", "frames": [12], "fps": 1 },
+    { "name": "Run", "frames": [24, 25, 26], "fps": 11 },
+    { "name": "Fuse", "frames": [30, 31, 32], "fps": 12 }
+  ],
+  "start": "Idle"
+}

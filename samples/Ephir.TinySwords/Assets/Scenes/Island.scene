@@ -1,0 +1,6614 @@
+{
+  "ephirScene": 1,
+  "name": "Island",
+  "entities": [
+    {
+      "id": "32ff1dbdc9634ba29bcefa728482ebf6",
+      "name": "Island",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.TileMap",
+          "data": {
+            "Enabled": true,
+            "Rows": [
+              "........................................",
+              "........................................",
+              ".............gggggggggggggg.............",
+              "...........gggggggggggggggggg...........",
+              "..........gggHHHHHHHHHHHHHHggg..........",
+              ".........ggggHHHHHHHHHHHHHHgggg.........",
+              ".........ggggHHHHHHHHHHHHHHgggg.........",
+              "..gggg...ggggHHHHHHHHHHHHHHgggg...gggg..",
+              ".gggggg..ggggHHHHHHHHHHHHHHgggg..gggggg.",
+              ".gssssg..gggggggggSSSSggggggggg..gssssg.",
+              ".gssssg..gggggggggssssggggggggg..gssssg.",
+              ".gsssssbbssssssssssssssssssssssbbsssssg.",
+              ".gssssg..ssssssssssssssssssssss..gssssg.",
+              ".gssssg..gggggggggssssggggggggg..gssssg.",
+              ".gggggg..gggggggggssssggggggggg..gggggg.",
+              "..gggg...gggggggggggggggggggggg...gggg..",
+              ".........gggg...ggggggggggggggg.........",
+              ".........ggg.....gggggggggggggg.........",
+              ".........gggg...ggggggggggggggg.........",
+              "..........gggggggggggggggggggg..........",
+              "...........gggggggggggggggggg...........",
+              ".............gggggggggggggg.............",
+              "........................................",
+              "........................................"
+            ],
+            "FoamFps": 8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Paths",
+          "data": {
+            "Enabled": true,
+            "Clearance": 0.24
+          }
+        }
+      ]
+    },
+    {
+      "id": "283c9f9be8da4d0499f8d5f35668911b",
+      "name": "Hero",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20, 11.6, -1.1600001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/warrior.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 6,
+            "Rows": 8,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/warrior.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 2,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 100,
+            "Side": "Knights",
+            "Middle": [0, 0.35],
+            "BarHeight": 0,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Hero",
+          "data": {
+            "Enabled": true,
+            "Speed": 4.2,
+            "Damage": 12,
+            "Reach": 1.45,
+            "DashSpeed": 13,
+            "DashCooldown": 0.7,
+            "RespawnTime": 5,
+            "DeathEffect": "Prefabs/Dead.prefab",
+            "Dust": "Prefabs/Dust.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bac7c47e090d47ddb07e8e3d5c55a7bd",
+      "name": "Castle",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20, 16.6, -1.6600001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/castle.png",
+            "Facing": "Flat",
+            "Size": [5, 4],
+            "Pivot": [0.5, 0.08],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.65],
+            "IsTrigger": false,
+            "Friction": 0.6,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [4.3, 1.3]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 500,
+            "Side": "Knights",
+            "Middle": [0, 1],
+            "BarHeight": 0,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Castle",
+          "data": {
+            "Enabled": true,
+            "Ruin": "Sprites/castle_destroyed.png",
+            "Fires": [
+              "756eeebf1b684db1a48407ba61509bbc",
+              "47393d3cf3894ee6aed61e08b0035b0b",
+              "bd3f7d6b007f458089e1cd1a621e6295",
+              "b0e88ec2f21c44d792ddd4b949cd19f4"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "756eeebf1b684db1a48407ba61509bbc",
+      "name": "Fire",
+      "parent": "bac7c47e090d47ddb07e8e3d5c55a7bd",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.6000004, 1.5, 0.45000005],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/fire.png",
+            "Facing": "Flat",
+            "Size": [1.6, 1.6],
+            "Pivot": [0.5, 0.18],
+            "Columns": 7,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0.6
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 7,
+            "Fps": 12,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "47393d3cf3894ee6aed61e08b0035b0b",
+      "name": "Fire",
+      "parent": "bac7c47e090d47ddb07e8e3d5c55a7bd",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.7000008, 1.2999992, 0.47000015],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/fire.png",
+            "Facing": "Flat",
+            "Size": [1.6, 1.6],
+            "Pivot": [0.5, 0.18],
+            "Columns": 7,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0.6
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 7,
+            "Fps": 12,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "bd3f7d6b007f458089e1cd1a621e6295",
+      "name": "Fire",
+      "parent": "bac7c47e090d47ddb07e8e3d5c55a7bd",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.20000076, 2.1000004, 0.39],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/fire.png",
+            "Facing": "Flat",
+            "Size": [1.6, 1.6],
+            "Pivot": [0.5, 0.18],
+            "Columns": 7,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0.6
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 7,
+            "Fps": 12,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "b0e88ec2f21c44d792ddd4b949cd19f4",
+      "name": "Fire",
+      "parent": "bac7c47e090d47ddb07e8e3d5c55a7bd",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.70000076, 0.70000076, 0.53],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/fire.png",
+            "Facing": "Flat",
+            "Size": [1.6, 1.6],
+            "Pivot": [0.5, 0.18],
+            "Columns": 7,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0.6
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 7,
+            "Fps": 12,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "260ef5ec02dd4df58220ec57b35da1ae",
+      "name": "Tower Sites",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7adfece881e74185aa14a9c03b8de78d",
+      "name": "Tower",
+      "parent": "260ef5ec02dd4df58220ec57b35da1ae",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [15.5, 10.2, -1.02],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tower_site.png",
+            "Facing": "Flat",
+            "Size": [2, 4],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.TowerSite",
+          "data": {
+            "Enabled": true,
+            "Costs": [50, 80, 120],
+            "Looks": [
+              "Sprites/tower_1.png",
+              "Sprites/tower_2.png",
+              "Sprites/tower_3.png"
+            ],
+            "Range": 5.5,
+            "Damage": 10,
+            "Interval": 1.5,
+            "BuildTime": 2.2,
+            "Pawn": "e2d0dd588f4a4e7db7ebbf5ff721a7af",
+            "Archer": "439095b494ea41948335fc18afc42ec4",
+            "Prompt": "526a58b13b7a42b9877fc4f9ab979f34",
+            "ArrowPrefab": "Prefabs/Arrow.prefab",
+            "Dust": "Prefabs/Dust.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "439095b494ea41948335fc18afc42ec4",
+      "name": "Archer",
+      "parent": "7adfece881e74185aa14a9c03b8de78d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.15, 0.05],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/archer.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.345],
+            "Columns": 8,
+            "Rows": 7,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/archer.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "e2d0dd588f4a4e7db7ebbf5ff721a7af",
+      "name": "Pawn",
+      "parent": "7adfece881e74185aa14a9c03b8de78d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.1499996, -0.10000038, 0.00999999],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/pawn.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 6,
+            "Rows": 6,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/pawn.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "526a58b13b7a42b9877fc4f9ab979f34",
+      "name": "Prompt",
+      "parent": "7adfece881e74185aa14a9c03b8de78d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, -0.75, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Build",
+            "Font": "",
+            "Size": 0.36,
+            "Color": [1, 1, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.14,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "69aa833a395c4195b308720aae12a2ca",
+      "name": "Tower",
+      "parent": "260ef5ec02dd4df58220ec57b35da1ae",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [24.5, 10.2, -1.02],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tower_site.png",
+            "Facing": "Flat",
+            "Size": [2, 4],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.TowerSite",
+          "data": {
+            "Enabled": true,
+            "Costs": [50, 80, 120],
+            "Looks": [
+              "Sprites/tower_1.png",
+              "Sprites/tower_2.png",
+              "Sprites/tower_3.png"
+            ],
+            "Range": 5.5,
+            "Damage": 10,
+            "Interval": 1.5,
+            "BuildTime": 2.2,
+            "Pawn": "cad9ef60b6aa48dba0b6af13f7b6bad0",
+            "Archer": "f5ea94dbfbe0401db121f6b6d37f5b24",
+            "Prompt": "c1046968bd6e451984b8be28abdaf7f3",
+            "ArrowPrefab": "Prefabs/Arrow.prefab",
+            "Dust": "Prefabs/Dust.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f5ea94dbfbe0401db121f6b6d37f5b24",
+      "name": "Archer",
+      "parent": "69aa833a395c4195b308720aae12a2ca",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.15, 0.05],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/archer.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.345],
+            "Columns": 8,
+            "Rows": 7,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/archer.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cad9ef60b6aa48dba0b6af13f7b6bad0",
+      "name": "Pawn",
+      "parent": "69aa833a395c4195b308720aae12a2ca",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.1499996, -0.10000038, 0.00999999],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/pawn.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 6,
+            "Rows": 6,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": true,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/pawn.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "c1046968bd6e451984b8be28abdaf7f3",
+      "name": "Prompt",
+      "parent": "69aa833a395c4195b308720aae12a2ca",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, -0.75, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Build",
+            "Font": "",
+            "Size": 0.36,
+            "Color": [1, 1, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.14,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "ea1fc60e41ed4179816fa4308931932c",
+      "name": "Tower",
+      "parent": "260ef5ec02dd4df58220ec57b35da1ae",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11.4, 9.3, -0.93],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tower_site.png",
+            "Facing": "Flat",
+            "Size": [2, 4],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.TowerSite",
+          "data": {
+            "Enabled": true,
+            "Costs": [50, 80, 120],
+            "Looks": [
+              "Sprites/tower_1.png",
+              "Sprites/tower_2.png",
+              "Sprites/tower_3.png"
+            ],
+            "Range": 5.5,
+            "Damage": 10,
+            "Interval": 1.5,
+            "BuildTime": 2.2,
+            "Pawn": "41e9e893a089417db976fbb9b61ef3af",
+            "Archer": "c5cb11f7b4064c6c9605f1405000f5e4",
+            "Prompt": "8110fe86e3234974bfc30c054c3efdcc",
+            "ArrowPrefab": "Prefabs/Arrow.prefab",
+            "Dust": "Prefabs/Dust.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c5cb11f7b4064c6c9605f1405000f5e4",
+      "name": "Archer",
+      "parent": "ea1fc60e41ed4179816fa4308931932c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.15, 0.05],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/archer.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.345],
+            "Columns": 8,
+            "Rows": 7,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/archer.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "41e9e893a089417db976fbb9b61ef3af",
+      "name": "Pawn",
+      "parent": "ea1fc60e41ed4179816fa4308931932c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.1499996, -0.10000038, 0.00999999],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/pawn.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 6,
+            "Rows": 6,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/pawn.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "8110fe86e3234974bfc30c054c3efdcc",
+      "name": "Prompt",
+      "parent": "ea1fc60e41ed4179816fa4308931932c",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, -0.75, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Build",
+            "Font": "",
+            "Size": 0.36,
+            "Color": [1, 1, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.14,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "4bfba60fe0674637b7d6aef550288b9e",
+      "name": "Tower",
+      "parent": "260ef5ec02dd4df58220ec57b35da1ae",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [28.6, 9.3, -0.93],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tower_site.png",
+            "Facing": "Flat",
+            "Size": [2, 4],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.TowerSite",
+          "data": {
+            "Enabled": true,
+            "Costs": [50, 80, 120],
+            "Looks": [
+              "Sprites/tower_1.png",
+              "Sprites/tower_2.png",
+              "Sprites/tower_3.png"
+            ],
+            "Range": 5.5,
+            "Damage": 10,
+            "Interval": 1.5,
+            "BuildTime": 2.2,
+            "Pawn": "922bbc2983e1418ea04a7caa99b25fe3",
+            "Archer": "bcbda093945e4985900515df9a02af16",
+            "Prompt": "3a42ef793c8d48d19a81f60bb2a3a6c5",
+            "ArrowPrefab": "Prefabs/Arrow.prefab",
+            "Dust": "Prefabs/Dust.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bcbda093945e4985900515df9a02af16",
+      "name": "Archer",
+      "parent": "4bfba60fe0674637b7d6aef550288b9e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 2.15, 0.05],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/archer.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.345],
+            "Columns": 8,
+            "Rows": 7,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/archer.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "922bbc2983e1418ea04a7caa99b25fe3",
+      "name": "Pawn",
+      "parent": "4bfba60fe0674637b7d6aef550288b9e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.1499996, -0.10000038, 0.00999999],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/pawn.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 6,
+            "Rows": 6,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": true,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/pawn.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "3a42ef793c8d48d19a81f60bb2a3a6c5",
+      "name": "Prompt",
+      "parent": "4bfba60fe0674637b7d6aef550288b9e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, -0.75, 6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.TextRenderer",
+          "data": {
+            "Enabled": true,
+            "Text": "Build",
+            "Font": "",
+            "Size": 0.36,
+            "Color": [1, 1, 1, 1],
+            "OutlineColor": [0, 0, 0, 0.85],
+            "OutlineWidth": 0.14,
+            "Facing": "Billboard",
+            "Align": "Center",
+            "MaxWidth": 0,
+            "Pivot": [0.5, 0],
+            "AlwaysOnTop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "ea190fb616984582899b72426998344d",
+      "name": "West Camp",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b509214234154df0852bffff8e472195",
+      "name": "Goblin House",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3, 14.6, -1.46],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/goblin_house.png",
+            "Facing": "Flat",
+            "Size": [2, 3],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.4],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.8]
+          }
+        }
+      ]
+    },
+    {
+      "id": "da3c3fb62bbc4652a516de1656beca02",
+      "name": "Goblin Tower",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [4.3, 9.7, -0.96999997],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/goblin_tower.png",
+            "Facing": "Flat",
+            "Size": [4, 3],
+            "Pivot": [0.5, 0.14],
+            "Columns": 4,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.3],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cd2d91d9bad7490a96eefbc6757b1fe8",
+      "name": "Skull Sign",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [6.1, 13.35, -1.335],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_16.png",
+            "Facing": "Flat",
+            "Size": [1, 2],
+            "Pivot": [0.5, 0.17],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "d1469ffe0f7f40d1bd3c7c9c15164071",
+      "name": "Bone",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [2.1, 11.2, -1.12],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_14.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.4],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "083e86c84cfb48719b17d86688edcf16",
+      "name": "Pumpkin",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.8, 10.1, -1.0100001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_13.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "14f4235d27284050b11e9370ee053d9c",
+      "name": "Spawn",
+      "parent": "ea190fb616984582899b72426998344d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3, 12.4, -1.24],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "name": "East Camp",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "706e13ef14e4418b80f6e6c179cd8224",
+      "name": "Goblin House",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [37, 14.6, -1.46],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/goblin_house.png",
+            "Facing": "Flat",
+            "Size": [2, 3],
+            "Pivot": [0.5, 0.14],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.4],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.8]
+          }
+        }
+      ]
+    },
+    {
+      "id": "8850a2e340e04050bac5f6458273cda6",
+      "name": "Goblin Tower",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [35.7, 9.7, -0.96999997],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/goblin_tower.png",
+            "Facing": "Flat",
+            "Size": [4, 3],
+            "Pivot": [0.5, 0.14],
+            "Columns": 4,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.3],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.6]
+          }
+        }
+      ]
+    },
+    {
+      "id": "da584c9dfee24a678e1eb5acd44451e1",
+      "name": "Skull Sign",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [33.9, 13.35, -1.335],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_16.png",
+            "Facing": "Flat",
+            "Size": [1, 2],
+            "Pivot": [0.5, 0.17],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "018b0f7f41a2447d9817878e700cf5e6",
+      "name": "Bone",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [37.9, 11.2, -1.12],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_14.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.4],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "5512b5cc8a8a4b87b3636fb9bfa77421",
+      "name": "Pumpkin",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [38.2, 10.1, -1.0100001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_13.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "0c205838e13443d280fae9fb09297add",
+      "name": "Spawn",
+      "parent": "0d6a52546e8d4d9e9230371d152fb0d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [37, 12.4, -1.24],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fe07caebcff84f809dd6c25a45fd3b3b",
+      "name": "Wave Director",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.WaveDirector",
+          "data": {
+            "Enabled": true,
+            "Waves": [
+              "TTTT",
+              "TTTTTTT",
+              "TTDTTDTT",
+              "TTBTTBTTDD",
+              "DTTDTTBBTTDTT",
+              "TTTTBBDDTTTTBBDDTTTT"
+            ],
+            "Camps": [
+              "14f4235d27284050b11e9370ee053d9c",
+              "0c205838e13443d280fae9fb09297add"
+            ],
+            "Gap": 0.9,
+            "FirstBreak": 12,
+            "Break": 12,
+            "Repairs": 60,
+            "StartGold": 50,
+            "Torch": "Prefabs/Torch.prefab",
+            "Thrower": "Prefabs/Thrower.prefab",
+            "Barrel": "Prefabs/Barrel.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "184dad9b56544fd8bdafe3b15c45334d",
+      "name": "Scenery",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "96c9b205712e4d73866888cc9e76fc4c",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.8, 18.4, -1.84],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "589056e012a84e38b2047ad1caf176cc",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12, 19.4, -1.9399999],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "50b68641ff40496a8d2025bf27908880",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12.1, 16.7, -1.6700001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "1feb1768b4074cf4bedc71d19fddd7dc",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.3, 16, -1.6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5bd2b43be1924789ab2bede8e9067452",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [27.9, 19.3, -1.93],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0ab8ba0104a24e58a43b6bbdcadbeef4",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [29.2, 18, -1.8000001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d7be99f8c82440adac30b935a5cc0ed5",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [28, 16.6, -1.6600001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "120f315be4ee4eeda7546b71d657cc3a",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [29.6, 15.4, -1.54],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "71ebd9d71c2e453ca7b29a8a34dc3604",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [9.8, 4.4, -0.44000003],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c220a35ff2ac4d1e8906da54b9a23a9e",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11.4, 3.7, -0.37],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0afb4e6cb72b43a98a88d707c70bf796",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [13.2, 3, -0.3],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "089fed3d5e4b47a19c99be206ec39d69",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [26.4, 3, -0.3],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c06f0c3059b0447d943fccff930c7c60",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [28, 3.6, -0.35999998],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "04768840b03645f4be1c72336652c055",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [29.5, 5, -0.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7adf458e310045989c39e746828ce8df",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [28.4, 5.6, -0.56],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "53c3fcbfe69b4090a4876ab339864c04",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [14.5, 21, -2.1000001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "81061e4fd2e34ce9a706ab4baae5b1cd",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [25.6, 21, -2.1000001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5365da578e6f4183ab4ff25133fae6c3",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.2, 14.1, -1.4100001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "70388a5ac5d44a88bb19b4c23ca555d0",
+      "name": "Tree",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [29.9, 13.6, -1.36],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/tree.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 4,
+            "Rows": 3,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 4,
+            "Fps": 6,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.175],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.5, 0.35]
+          }
+        }
+      ]
+    },
+    {
+      "id": "06425506fac74ddda4182747c4e43849",
+      "name": "West House",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [14.6, 16.7, -1.6700001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/house.png",
+            "Facing": "Flat",
+            "Size": [2, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        }
+      ]
+    },
+    {
+      "id": "481bec2db083411785d2e0edad78f268",
+      "name": "East House",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [25.4, 16.7, -1.6700001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/house.png",
+            "Facing": "Flat",
+            "Size": [2, 3],
+            "Pivot": [0.5, 0.12],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.35],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [1.5, 0.7]
+          }
+        }
+      ]
+    },
+    {
+      "id": "96d44406773f4abd8d1dde6ba393141d",
+      "name": "Gold Mine",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [26.8, 6.4, -0.64000005],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/gold_mine.png",
+            "Facing": "Flat",
+            "Size": [3, 2],
+            "Pivot": [0.5, 0.2],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.4],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [2.3, 0.8]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7043aa2c379c43a0b4d58c87f24237b4",
+      "name": "Scarecrow",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [18.6, 6.3, -0.63000005],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_18.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.17],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.BoxCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0.15],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Size": [0.4, 0.3]
+          }
+        }
+      ]
+    },
+    {
+      "id": "831e1b0c3b1d4ae8a26521062f798c5e",
+      "name": "Signpost",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [17.2, 13.3, -1.33],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_17.png",
+            "Facing": "Flat",
+            "Size": [1, 2],
+            "Pivot": [0.5, 0.17],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "7bcbad2430ea46a792da2116ca8c915b",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [11.6, 6.6, -0.66],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_01.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "0c375dfb6e7144aa93a8907adc4ad27c",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12.3, 6.1, -0.61],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_02.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "94d7d6a266754da09ed25bba0b4fec0a",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [24.2, 3.6, -0.35999998],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_03.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e177cfbf0f9a468a9af2f57fb8d2e37a",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [17.2, 4.4, -0.44000003],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_05.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "060b8a29db434117a2f0a5bf47b4c90d",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [23.8, 8.3, -0.83000004],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_06.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "5d2d05e2b8eb4a519dd6da97af412a44",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [14.2, 8.4, -0.84],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_07.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c9caa73afc6d4d5fa14d1231221ebda3",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [22.4, 4.4, -0.44000003],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_08.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "8fa32d8261854a1b817afa957abeac19",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [16.4, 9.2, -0.92],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_09.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "a781e46abf574c469ce5b5f5a7b2ceac",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20.6, 5.2, -0.52],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_10.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "b3f8e2eee9a44a9ea588a21fc6609d0c",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [25.6, 8.8, -0.88000005],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_11.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e7f0688d6a0d464cbaddd85859d2bd11",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [19.6, 5.6, -0.56],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_12.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "a484db0e5f094d09a30b4d1ad667a20f",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [17.7, 5.4, -0.54],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_13.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "5d4bfc7b71f04fcc9b04ec936b93c499",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [21.4, 7.7, -0.77],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_04.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "fbb77cb0d70c44d2856cd4fa8bfad4b8",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [13.6, 15.6, -1.5600001],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_08.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "072fbb3c1ea848fa8bb48ae01c13add7",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [26.2, 15.8, -1.58],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_11.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "636e76ea18f242d58f0e536fb2faf768",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [12.2, 13.9, -1.39],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_07.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "dd222580ed904d1d88afd85bdde08ae3",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [27.6, 13.8, -1.38],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_09.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "d7efd644985f4d5e8d45359acb80b388",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [23.2, 15.4, -1.54],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_10.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "3b99dc5675684176ae7e6c6f0a162b59",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [29.4, 7.8, -0.78000003],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_01.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "6d791042915048259a35f97ff2b61af0",
+      "name": "Plant",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [10.4, 7.7, -0.77],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/deco_05.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.25],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e659894052574e4fb171be57d89b5723",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [7.6, 16.6, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_1.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "bb5b981cbf48483fb0084bdd3fc22f61",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [32.4, 17.2, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_2.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "a9bc9cc88a3b4fdfbdcb3faa567679c0",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [8, 6.4, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_3.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "c90e02e591234bedb1d218b3f1fd95e9",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [31.8, 5.6, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_4.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "221fb1cf540548b88ba4d21690c8f64c",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [14.5, 6.5, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_1.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "12acc40937d34355ad12d0d109b0c55d",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [6.5, 20.5, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_2.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "8019201508804e5cb561b3aaff7567c3",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [34.5, 20, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_4.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "8b4b7bdaebc444e9af45978c2bcd8f80",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [35, 4.5, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_3.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "6df52c937a3e420685e08418a82e941b",
+      "name": "Rock",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [6, 5, -18],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/rocks_2.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 8,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 8,
+            "Fps": 9,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "c7cde7bffe0542519c38f53d096a2d6f",
+      "name": "Sheep",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20.4, 6.6, -0.66],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/sheep.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.36],
+            "Columns": 8,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/sheep.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 20,
+            "Side": "Nature",
+            "Middle": [0, 0.35],
+            "BarHeight": 0.8,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Sheep",
+          "data": {
+            "Enabled": true,
+            "Speed": 0.9,
+            "Roam": 1.6,
+            "Meat": "Prefabs/Meat.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f7f10ef794df4d78a65e4b9ef53798bd",
+      "name": "Sheep",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [21.8, 5.6, -0.56],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/sheep.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.36],
+            "Columns": 8,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/sheep.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 20,
+            "Side": "Nature",
+            "Middle": [0, 0.35],
+            "BarHeight": 0.8,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Sheep",
+          "data": {
+            "Enabled": true,
+            "Speed": 0.9,
+            "Roam": 1.6,
+            "Meat": "Prefabs/Meat.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "95f5025ce766457f8edc3caa1fae071d",
+      "name": "Sheep",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [23, 6.8, -0.68],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/sheep.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.36],
+            "Columns": 8,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/sheep.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 20,
+            "Side": "Nature",
+            "Middle": [0, 0.35],
+            "BarHeight": 0.8,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Sheep",
+          "data": {
+            "Enabled": true,
+            "Speed": 0.9,
+            "Roam": 1.6,
+            "Meat": "Prefabs/Meat.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e7857057f1dd4e31a5efb5750ba346f9",
+      "name": "Sheep",
+      "parent": "184dad9b56544fd8bdafe3b15c45334d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [16, 5.2, -0.52],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/sheep.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.36],
+            "Columns": 8,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/sheep.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 0,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 20,
+            "Side": "Nature",
+            "Middle": [0, 0.35],
+            "BarHeight": 0.8,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Sheep",
+          "data": {
+            "Enabled": true,
+            "Speed": 0.9,
+            "Roam": 1.6,
+            "Meat": "Prefabs/Meat.prefab"
+          }
+        }
+      ]
+    },
+    {
+      "id": "32e745d7d9414fedb7ac517e73cc98f0",
+      "name": "Main Camera",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [20, 12, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SceneCamera",
+          "data": {
+            "Enabled": true,
+            "Projection": "Orthographic",
+            "Yaw": 0,
+            "Pitch": 0,
+            "OrthoSize": 11.25,
+            "Distance": 100,
+            "FieldOfView": 60,
+            "Near": 0.1,
+            "Far": 1000,
+            "Background": [0.06301003, 0.4072403, 0.3967553, 1],
+            "ShakeDistance": 0.35,
+            "ShakeAngle": 0.4,
+            "ShakeFrequency": 22,
+            "ShakeRecovery": 1.6
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FollowCamera",
+          "data": {
+            "Enabled": true,
+            "Follow": "283c9f9be8da4d0499f8d5f35668911b",
+            "Sharpness": 6,
+            "ZoomLimits": [7, 16]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cef3fce41b2b4774ab8360b588fdfcf4",
+      "name": "Music",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Audio.AudioSource",
+          "data": {
+            "Enabled": true,
+            "Clip": "Sounds/music_town.ogg",
+            "Volume": 0.4,
+            "Pitch": 1,
+            "PitchVariation": 0,
+            "Loop": true,
+            "PlayOnStart": true,
+            "Spatial": false,
+            "MinDistance": 2,
+            "MaxDistance": 25,
+            "Rolloff": "Inverse",
+            "Bus": "Music",
+            "Stream": true,
+            "FadeIn": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "3eecc02ffce441faa9ec5ccf8fc68cf0",
+      "name": "Interface",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiCanvas",
+          "data": {
+            "Enabled": true,
+            "ReferenceResolution": [1280, 720],
+            "ScaleMode": "MatchHeight",
+            "SortOrder": 0,
+            "FirstSelected": null,
+            "AutoFocus": true,
+            "Interactive": true,
+            "ClickSound": "Sounds/ui_click.wav",
+            "FocusSound": "Sounds/ui_focus.wav",
+            "SoundVolume": 0.5
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.GameUi",
+          "data": {
+            "Enabled": true,
+            "ShowTitle": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "91eff98ce93d450e9e370ae77cd3eb49",
+      "name": "Hud",
+      "parent": "3eecc02ffce441faa9ec5ccf8fc68cf0",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [0, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "01bae1823d23441893bcc75ac55ef5c6",
+      "name": "Status",
+      "parent": "91eff98ce93d450e9e370ae77cd3eb49",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [16, 14],
+            "Size": [306, 124],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/carved.png",
+            "Border": 20,
+            "BorderScale": 1,
+            "BlockClicks": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "3895f26610f640619a7e7a5a6615a7e5",
+      "name": "Hero Bar Title",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [20, 16],
+            "Size": [80, 24],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Knight",
+            "Font": "",
+            "FontSize": 17,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "592039047ec74c7cab16681bf00cf631",
+      "name": "Hero Bar",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [100, 18],
+            "Size": [186, 20],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiProgressBar",
+          "data": {
+            "Enabled": true,
+            "Value": 1,
+            "BackgroundColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "FillColor": [0.1221388, 0.4341537, 0.10702311, 1],
+            "Direction": "LeftToRight",
+            "Padding": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "f725cd41da7a49968f9e3bc2d45566ad",
+      "name": "Castle Bar Title",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [20, 48],
+            "Size": [80, 24],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Castle",
+            "Font": "",
+            "FontSize": 17,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ae174551cf4a4bd095616be66389758b",
+      "name": "Castle Bar",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [100, 50],
+            "Size": [186, 20],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiProgressBar",
+          "data": {
+            "Enabled": true,
+            "Value": 1,
+            "BackgroundColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "FillColor": [0.06480328, 0.29613832, 0.5149178, 1],
+            "Direction": "LeftToRight",
+            "Padding": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "98f0480cf3d8490da80b24842695a708",
+      "name": "Gold Icon",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [20, 80],
+            "Size": [32, 32],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiImage",
+          "data": {
+            "Enabled": true,
+            "Texture": "Ui/gold.png",
+            "Tint": [1, 1, 1, 1],
+            "PreserveAspect": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "bfcb52d0774843c89d0449e8845736d5",
+      "name": "Gold Text",
+      "parent": "01bae1823d23441893bcc75ac55ef5c6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "TopLeft",
+            "Offset": [60, 80],
+            "Size": [120, 32],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "0",
+            "Font": "",
+            "FontSize": 25,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Left",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "141fb5d57b7b480f8a1fff9539adea43",
+      "name": "Wave Text",
+      "parent": "91eff98ce93d450e9e370ae77cd3eb49",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 16],
+            "Size": [600, 30],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "",
+            "Font": "",
+            "FontSize": 21,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 3,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "e7581b71b52249edaca56b2f657f1af4",
+      "name": "Hint",
+      "parent": "91eff98ce93d450e9e370ae77cd3eb49",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Bottom",
+            "Offset": [0, -12],
+            "Size": [1000, 26],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "WASD move  \u00B7  left click or Space attack  \u00B7  Shift dash  \u00B7  E build a tower  \u00B7  Esc pause",
+            "Font": "",
+            "FontSize": 16,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 2.5,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "68718f9a9c8a4551878205ea72fb9308",
+      "name": "Respawn",
+      "parent": "91eff98ce93d450e9e370ae77cd3eb49",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 60],
+            "Size": [500, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "",
+            "Font": "",
+            "FontSize": 32,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 4,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ec29fe9d0d1c40ad87dc6f6d3277aaaa",
+      "name": "Ribbon",
+      "parent": "91eff98ce93d450e9e370ae77cd3eb49",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 74],
+            "Size": [580, 80],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 0
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/ribbon_blue.png",
+            "Border": 0,
+            "BorderScale": 1,
+            "BlockClicks": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "d2b9a398f2734535b7de9783f97b75e0",
+      "name": "Ribbon Text",
+      "parent": "ec29fe9d0d1c40ad87dc6f6d3277aaaa",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -8],
+            "Size": [400, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "",
+            "Font": "",
+            "FontSize": 30,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 3,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "3ab8a5c091934ec2b0aba178821a7e66",
+      "name": "Title",
+      "parent": "3eecc02ffce441faa9ec5ccf8fc68cf0",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [0, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "435bf8cec2da49a99cb9ec591e076bec",
+      "name": "Title Ribbon",
+      "parent": "3ab8a5c091934ec2b0aba178821a7e66",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -190],
+            "Size": [800, 110],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/ribbon_blue.png",
+            "Border": 0,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "88a99dc8799a4b51b8c3e3b7ce6768c0",
+      "name": "Title Text",
+      "parent": "435bf8cec2da49a99cb9ec591e076bec",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -10],
+            "Size": [700, 80],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Tiny Swords",
+            "Font": "",
+            "FontSize": 56,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 5,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "c30ef3dbd34f42bf970b6e06a5773c56",
+      "name": "Title Menu",
+      "parent": "3ab8a5c091934ec2b0aba178821a7e66",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 50],
+            "Size": [470, 320],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/banner.png",
+            "Border": 34,
+            "BorderScale": 1.4,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "76292f93da064ca49a108c8de1bc6f51",
+      "name": "Story",
+      "parent": "c30ef3dbd34f42bf970b6e06a5773c56",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 50],
+            "Size": [340, 60],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Goblins are coming over the bridges.\nKeep them from burning the castle.",
+            "Font": "",
+            "FontSize": 18,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "bb23f1424d2d4c1683b71126fc1df7c5",
+      "name": "Play",
+      "parent": "c30ef3dbd34f42bf970b6e06a5773c56",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 128],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_blue.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "3f528a5351c94945946237d69d9b6892",
+      "name": "Play Text",
+      "parent": "bb23f1424d2d4c1683b71126fc1df7c5",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Play",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "e89783ac8ae447dc844c4b191764b6e7",
+      "name": "Quit",
+      "parent": "c30ef3dbd34f42bf970b6e06a5773c56",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 206],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_red.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "f9343f78f3184fc2ac369525205c1c95",
+      "name": "Quit Text",
+      "parent": "e89783ac8ae447dc844c4b191764b6e7",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Quit",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "6d9baccc74834a97ae93e20c51e978e3",
+      "name": "Credit",
+      "parent": "3ab8a5c091934ec2b0aba178821a7e66",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Bottom",
+            "Offset": [0, -14],
+            "Size": [600, 24],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Art: Tiny Swords by Pixel Frog",
+            "Font": "",
+            "FontSize": 16,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 2.5,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "23e2462050c742a4b06b31b6635f0831",
+      "name": "Pause",
+      "parent": "3eecc02ffce441faa9ec5ccf8fc68cf0",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [0, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.02, 0.03, 0.05, 0.55],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "0765a6c2f2ef4599aa271b4e3d41201e",
+      "name": "Pause Menu",
+      "parent": "23e2462050c742a4b06b31b6635f0831",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 0],
+            "Size": [470, 390],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/banner.png",
+            "Border": 34,
+            "BorderScale": 1.4,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "589d36834aa84a1b871103b97e1ba5f4",
+      "name": "Pause Text",
+      "parent": "0765a6c2f2ef4599aa271b4e3d41201e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 50],
+            "Size": [300, 40],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Paused",
+            "Font": "",
+            "FontSize": 34,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "0ba78a5abced43ed9bc499b6d13e9b5a",
+      "name": "Resume",
+      "parent": "0765a6c2f2ef4599aa271b4e3d41201e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 106],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_blue.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "d5410c99c39a4bbeaa544b52e01d39b5",
+      "name": "Resume Text",
+      "parent": "0ba78a5abced43ed9bc499b6d13e9b5a",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Resume",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "27ac786251c748b0b72a31ec9cde7016",
+      "name": "Restart",
+      "parent": "0765a6c2f2ef4599aa271b4e3d41201e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 184],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_blue.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "06237f41cf314cb0ad4bd4118ddd593d",
+      "name": "Restart Text",
+      "parent": "27ac786251c748b0b72a31ec9cde7016",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Start over",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "130f87aceadf4f1c9d213676be8e88bb",
+      "name": "Quit Game",
+      "parent": "0765a6c2f2ef4599aa271b4e3d41201e",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 262],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_red.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "67458bb8ff934e59a8e8370516e53492",
+      "name": "Quit Game Text",
+      "parent": "130f87aceadf4f1c9d213676be8e88bb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Quit",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "a06b043b5a8f4e8994994a6c031d0fdc",
+      "name": "End",
+      "parent": "3eecc02ffce441faa9ec5ccf8fc68cf0",
+      "active": false,
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Fill",
+            "Offset": [0, 0],
+            "Size": [0, 0],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [0.02, 0.03, 0.05, 0.45],
+            "Texture": "",
+            "Border": 0,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "d53b06e98a4f480ea0f62a58df23a895",
+      "name": "End Menu",
+      "parent": "a06b043b5a8f4e8994994a6c031d0fdc",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, 50],
+            "Size": [470, 310],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/banner.png",
+            "Border": 34,
+            "BorderScale": 1.4,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c5b82fea1bc1447f86676be639622f40",
+      "name": "End Text",
+      "parent": "d53b06e98a4f480ea0f62a58df23a895",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 56],
+            "Size": [380, 40],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "",
+            "Font": "",
+            "FontSize": 20,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "4ea51afc0bb54ebdba4a8fbc668a08a4",
+      "name": "Play Again",
+      "parent": "d53b06e98a4f480ea0f62a58df23a895",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 112],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_blue.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "9d37159ea4da478485a00e5b4b8d2121",
+      "name": "Play Again Text",
+      "parent": "4ea51afc0bb54ebdba4a8fbc668a08a4",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Play again",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "36a425c7a6954ad294bee82e0da40e3b",
+      "name": "Quit End",
+      "parent": "d53b06e98a4f480ea0f62a58df23a895",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Top",
+            "Offset": [0, 190],
+            "Size": [250, 68],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/button_red.png",
+            "Border": 26,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiButton",
+          "data": {
+            "Enabled": true,
+            "Interactable": true,
+            "NormalColor": [1, 1, 1, 1],
+            "HighlightColor": [1.25, 1.2, 1.05, 1],
+            "PressedColor": [0.7, 0.7, 0.7, 1],
+            "DisabledColor": [0.26225072, 0.26225072, 0.26225072, 0.6],
+            "FadeTime": 0.08,
+            "ClickSound": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "c38dd7ddaf7f442db1b78afe3ee0233c",
+      "name": "Quit End Text",
+      "parent": "36a425c7a6954ad294bee82e0da40e3b",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -4],
+            "Size": [230, 50],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "Quit",
+            "Font": "",
+            "FontSize": 24,
+            "Color": [0.048171822, 0.025186857, 0.034339808, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 0,
+            "AutoSize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "0dbc6c2f778b471a969863b157fb3fde",
+      "name": "End Ribbon",
+      "parent": "a06b043b5a8f4e8994994a6c031d0fdc",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -170],
+            "Size": [800, 110],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiPanel",
+          "data": {
+            "Enabled": true,
+            "Color": [1, 1, 1, 1],
+            "Texture": "Ui/ribbon_yellow.png",
+            "Border": 0,
+            "BorderScale": 1,
+            "BlockClicks": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "4639f3b2b6b842c4b921a4f27bf9b328",
+      "name": "End Title",
+      "parent": "0dbc6c2f778b471a969863b157fb3fde",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiTransform",
+          "data": {
+            "Enabled": true,
+            "Anchor": "Center",
+            "Offset": [0, -10],
+            "Size": [560, 80],
+            "Margin": [0, 0, 0, 0],
+            "Opacity": 1
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Ui.UiText",
+          "data": {
+            "Enabled": true,
+            "Text": "",
+            "Font": "",
+            "FontSize": 42,
+            "Color": [1, 0.9559735, 0.80695236, 1],
+            "Align": "Center",
+            "VerticalAlign": "Middle",
+            "Wrap": false,
+            "OutlineColor": [0.048171822, 0.025186857, 0.034339808, 1],
+            "OutlineWidth": 4,
+            "AutoSize": false
+          }
+        }
+      ]
+    }
+  ]
+}

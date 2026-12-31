@@ -1,0 +1,10 @@
+{
+  "texture": "Sprites/pawn.png",
+  "columns": 6,
+  "rows": 6,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1, 2, 3, 4, 5], "fps": 8 },
+    { "name": "Build", "frames": [12, 13, 14, 15, 16, 17], "fps": 12, "events": [{ "frame": 3, "name": "Knock" }] }
+  ],
+  "start": "Idle"
+}

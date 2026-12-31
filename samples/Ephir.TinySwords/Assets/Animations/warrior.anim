@@ -1,0 +1,17 @@
+{
+  // The knight: 6 × 8 frames. Every attack swings on its fourth frame. Hero.cs picks the clips.
+  "texture": "Sprites/warrior.png",
+  "columns": 6,
+  "rows": 8,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1, 2, 3, 4, 5], "fps": 10 },
+    { "name": "Run", "frames": [6, 7, 8, 9, 10, 11], "fps": 12, "events": [{ "frame": 1, "name": "Step" }, { "frame": 4, "name": "Step" }] },
+    { "name": "Side1", "frames": [12, 13, 14, 15, 16, 17], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] },
+    { "name": "Side2", "frames": [18, 19, 20, 21, 22, 23], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] },
+    { "name": "Down1", "frames": [24, 25, 26, 27, 28, 29], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] },
+    { "name": "Down2", "frames": [30, 31, 32, 33, 34, 35], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] },
+    { "name": "Up1", "frames": [36, 37, 38, 39, 40, 41], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] },
+    { "name": "Up2", "frames": [42, 43, 44, 45, 46, 47], "fps": 16, "loop": false, "events": [{ "frame": 3, "name": "Hit" }] }
+  ],
+  "start": "Idle"
+}

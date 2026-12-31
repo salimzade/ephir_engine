@@ -1,0 +1,6 @@
+{
+  "ephirPhysics": 1,
+  "gravity": [0, -9.81, 0],
+  "layers": { "0": "World", "1": "Goblins", "2": "Hero" },
+  "ignore": [[1, 1], [1, 2]]
+}

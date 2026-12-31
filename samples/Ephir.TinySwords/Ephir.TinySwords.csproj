@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <!-- The engine, the editor (left out of built games) and the Assets folder. -->
+  <Import Project="..\..\src\Ephir.Game.targets" />
+</Project>

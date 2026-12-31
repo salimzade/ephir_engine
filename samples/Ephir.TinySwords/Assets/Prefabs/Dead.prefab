@@ -1,0 +1,49 @@
+{
+  "ephirPrefab": 1,
+  "name": "Dead",
+  "entities": [
+    {
+      "id": "f63f74d527ea4962a84e8f47ce4c8109",
+      "name": "Dead",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/dead.png",
+            "Facing": "Flat",
+            "Size": [2, 2],
+            "Pivot": [0.5, 0.31],
+            "Columns": 7,
+            "Rows": 2,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 14,
+            "Fps": 11,
+            "Loop": false,
+            "RandomStart": true,
+            "DestroyWhenDone": true
+          }
+        }
+      ]
+    }
+  ]
+}

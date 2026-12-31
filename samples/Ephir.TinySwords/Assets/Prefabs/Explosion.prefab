@@ -1,0 +1,56 @@
+{
+  "ephirPrefab": 1,
+  "name": "Explosion",
+  "entities": [
+    {
+      "id": "79ec6027366d4d80b61c737b110d75e9",
+      "name": "Explosion",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/explosion.png",
+            "Facing": "Flat",
+            "Size": [4.2, 4.2],
+            "Pivot": [0.5, 0.5],
+            "Columns": 9,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 9,
+            "Fps": 14,
+            "Loop": false,
+            "RandomStart": true,
+            "DestroyWhenDone": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Explosion",
+          "data": {
+            "Enabled": true,
+            "Radius": 1.7
+          }
+        }
+      ]
+    }
+  ]
+}

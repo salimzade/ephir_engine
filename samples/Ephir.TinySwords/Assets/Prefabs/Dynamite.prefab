@@ -1,0 +1,59 @@
+{
+  "ephirPrefab": 1,
+  "name": "Dynamite",
+  "entities": [
+    {
+      "id": "26f0df11e4174999a73a9b3153e5de4a",
+      "name": "Dynamite",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/dynamite.png",
+            "Facing": "Flat",
+            "Size": [1, 1],
+            "Pivot": [0.5, 0.5],
+            "Columns": 6,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.FlipBook",
+          "data": {
+            "Enabled": true,
+            "First": 0,
+            "Count": 6,
+            "Fps": 12,
+            "Loop": true,
+            "RandomStart": true,
+            "DestroyWhenDone": false
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Dynamite",
+          "data": {
+            "Enabled": true,
+            "FlightTime": 0.75,
+            "FuseTime": 0.35,
+            "ArcHeight": 1.4,
+            "Explosion": "Prefabs/Explosion.prefab"
+          }
+        }
+      ]
+    }
+  ]
+}

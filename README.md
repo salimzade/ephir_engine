@@ -454,6 +454,7 @@ EPHIR_BUILD_TESTS=1 dotnet test --filter EndToEnd   # also builds and starts rea
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
 | `Ephir.Build` · `Ephir.Cli` | Building a game for players; the `ephir` command |
 | `samples/Ephir.Sandbox` | Isometric test game |
+| `samples/Ephir.TinySwords` | 2D castle defense; its art has to be [downloaded separately](samples/Ephir.TinySwords/README.md) |
 | `tests/Ephir.Tests` | Unit tests |
 
 ## How 2D, isometric and 3D fit together

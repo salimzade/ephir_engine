@@ -1,0 +1,10 @@
+{
+  "texture": "Sprites/sheep.png",
+  "columns": 8,
+  "rows": 2,
+  "clips": [
+    { "name": "Idle", "frames": [0, 1, 2, 3, 4, 5, 6, 7], "fps": 9 },
+    { "name": "Hop", "frames": [8, 9, 10, 11, 12, 13], "fps": 11 }
+  ],
+  "start": "Idle"
+}

@@ -1,0 +1,107 @@
+{
+  "ephirPrefab": 1,
+  "name": "Torch",
+  "entities": [
+    {
+      "id": "64f05dec35594df2a54ed58baf951154",
+      "name": "Torch",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/torch.png",
+            "Facing": "Flat",
+            "Size": [3, 3],
+            "Pivot": [0.5, 0.36],
+            "Columns": 1,
+            "Rows": 1,
+            "Frame": 0,
+            "Tint": [1, 1, 1, 1],
+            "FlipX": false,
+            "Transparent": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteAnimator",
+          "data": {
+            "Enabled": true,
+            "Animation": "Animations/torch.anim",
+            "StartClip": "",
+            "Speed": 1
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.SortByY",
+          "data": {
+            "Enabled": true,
+            "Bias": 0
+          }
+        },
+        {
+          "type": "Ephir.Physics.Rigidbody2D",
+          "data": {
+            "Enabled": true,
+            "Type": "Dynamic",
+            "Mass": 1,
+            "GravityScale": 0,
+            "LinearDamping": 0,
+            "AngularDamping": 0.05,
+            "FreezeRotation": true,
+            "Interpolate": true,
+            "ContinuousCollision": false
+          }
+        },
+        {
+          "type": "Ephir.Physics.CircleCollider2D",
+          "data": {
+            "Enabled": true,
+            "Offset": [0, 0],
+            "IsTrigger": false,
+            "Friction": 0,
+            "Bounciness": 0,
+            "Layer": 1,
+            "Radius": 0.26
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Health",
+          "data": {
+            "Enabled": true,
+            "Max": 30,
+            "Side": "Goblins",
+            "Middle": [0, 0.35],
+            "BarHeight": 1.15,
+            "BarWidth": 0.8
+          }
+        },
+        {
+          "type": "Ephir.TinySwords.Goblin",
+          "data": {
+            "Enabled": true,
+            "Kind": "Torch",
+            "Speed": 1.9,
+            "Damage": 8,
+            "Range": 1,
+            "Cooldown": 1.2,
+            "Sight": 4,
+            "Gold": 1,
+            "GoldPrefab": "Prefabs/Gold.prefab",
+            "DeathEffect": "Prefabs/Dead.prefab",
+            "Dynamite": "Prefabs/Dynamite.prefab",
+            "Explosion": "Prefabs/Explosion.prefab"
+          }
+        }
+      ]
+    }
+  ]
+}
