@@ -7,4 +7,20 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- The engine's version: its NuGet packages, `ephir new` and the editor's About page. -->
+  <PropertyGroup>
+    <Version>0.3.0</Version>
+    <Authors>Ephir</Authors>
+    <Description>Ephir, a C# engine for 2D, 3D and isometric games.</Description>
+    <PackageTags>ephir;game-engine;gamedev</PackageTags>
+    <!-- `dotnet pack` puts the packages in the local feed, where games made with `ephir new` find them (see README). -->
+    <EphirHome Condition="'$(EphirHome)' == ''">$(EPHIR_HOME)</EphirHome>
+    <EphirHome Condition="'$(EphirHome)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/.ephir</EphirHome>
+    <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(EphirHome)/packages</PackageOutputPath>
+  </PropertyGroup>
+  <!-- Only the engine (src) becomes packages; samples and tests don't. -->
+  <PropertyGroup Condition="!$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/').StartsWith('src/'))">
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
 </Project>

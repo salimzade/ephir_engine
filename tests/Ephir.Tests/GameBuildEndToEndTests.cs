@@ -116,7 +116,7 @@ public sealed class GameBuildEndToEndTests : IDisposable
         Assets.Root = project.AssetsFolder;
         try
         {
-            using var panel = new BuildPanel(new Toasts(), _ => [], start => start());
+            using var panel = new BuildPanel(new Toasts(), start => start(), () => { });
             panel.Start();
             Assert.True(panel.IsBuilding);
             for (int i = 0; panel.IsBuilding && i < 1200; i++)

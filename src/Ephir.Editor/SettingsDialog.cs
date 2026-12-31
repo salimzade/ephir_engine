@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Reflection;
 using Ephir.Editor.Panels;
 using Ephir.Editor.Ui;
 using ImGuiNET;
@@ -9,38 +8,47 @@ namespace Ephir.Editor;
 /// <summary>The editor's settings dialog: side menu with search, pages of grouped settings.</summary>
 sealed class SettingsDialog
 {
-    enum Page { General, Appearance, Viewport, Notifications, Shortcuts, Assets, About }
+    public enum Page { General, Appearance, Viewport, Notifications, Shortcuts, Game, Window, Physics, Assets, About }
 
     static readonly (string Section, (Page Page, Icon Icon, string Name)[] Items)[] Menu =
     [
         ("Preferences", [(Page.General, Icon.Gear, "General"), (Page.Appearance, Icon.Palette, "Appearance"),
                          (Page.Viewport, Icon.Monitor, "Viewport"), (Page.Notifications, Icon.Bell, "Notifications"),
                          (Page.Shortcuts, Icon.Keyboard, "Keyboard Shortcuts")]),
-        ("Project", [(Page.Assets, Icon.Folder, "Assets")]),
+        ("Project", [(Page.Game, Icon.Sliders, "Game"), (Page.Window, Icon.Maximize, "Window"),
+                     (Page.Physics, Icon.Collider, "Physics & Layers"), (Page.Assets, Icon.Folder, "Assets")]),
     ];
 
-    static readonly string EngineVersion =
-        typeof(EphirGame).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.2.0";
+    static string EngineVersion => Build.Engine.Version;
 
     readonly EditorSettings _settings;
     readonly Toasts _toasts;
+    readonly ProjectSettings _project;
     readonly Action _onStyleChanged, _onScaleChanged, _onLayoutReset;
     Page _page;
     string _search = "";
-    bool _requestOpen;
+    bool _requestOpen, _wasOpen;
 
     public bool IsOpen { get; private set; }
 
-    public SettingsDialog(EditorSettings settings, Toasts toasts, Action onStyleChanged, Action onScaleChanged, Action onLayoutReset)
+    public SettingsDialog(EditorSettings settings, Toasts toasts, ProjectSettings project, Action onStyleChanged, Action onScaleChanged, Action onLayoutReset)
     {
         _settings = settings;
         _toasts = toasts;
+        _project = project;
         _onStyleChanged = onStyleChanged;
         _onScaleChanged = onScaleChanged;
         _onLayoutReset = onLayoutReset;
     }
 
     public void Open() => _requestOpen = true;
+
+    /// <summary>Opens the dialog at <paramref name="page"/>.</summary>
+    public void Open(Page page)
+    {
+        _page = page;
+        _requestOpen = true;
+    }
 
     void Changed()
     {
@@ -70,7 +78,13 @@ sealed class SettingsDialog
             ImGuiWindowFlags.NoScrollbar);
         ImGui.PopStyleColor(2);
         ImGui.PopStyleVar(2);
-        if (!IsOpen) return;
+        if (!IsOpen)
+        {
+            if (_wasOpen) _project.Flush(); // closed while a field was still being typed in
+            _wasOpen = false;
+            return;
+        }
+        _wasOpen = true;
 
         var dl = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
@@ -95,7 +109,8 @@ sealed class SettingsDialog
 
         foreach (var (section, items) in Menu)
         {
-            var visible = items.Where(i => _search.Length == 0 || i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var visible = items.Where(i => (_search.Length == 0 || i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+                                           (i.Page != Page.Physics || _project.HasScenes)).ToArray();
             if (visible.Length == 0) continue;
             W.Caption(section);
             foreach (var (page, icon, name) in visible)
@@ -116,7 +131,7 @@ sealed class SettingsDialog
         Icons.Draw(dl, Icon.Logo, avatar + new Vector2(Theme.S(15), Theme.S(15)), Theme.S(14), Theme.U32(Theme.Text));
         ImGui.SetCursorScreenPos(avatar + new Vector2(Theme.S(40), 0));
         ImGui.BeginGroup();
-        W.Text(GameName(game), Theme.Text, Theme.Regular);
+        W.Text(GameSettings.Current.Name, Theme.Text, Theme.Regular);
         W.Text($"Ephir {EngineVersion}", Theme.TextMuted, Theme.Small);
         ImGui.EndGroup();
         ImGui.EndChild();
@@ -152,6 +167,9 @@ sealed class SettingsDialog
             case Page.Viewport: Viewport(); break;
             case Page.Notifications: Notifications(); break;
             case Page.Shortcuts: Shortcuts(); break;
+            case Page.Game: _project.Game(assetsRoot); break;
+            case Page.Window: _project.Window(); break;
+            case Page.Physics: _project.Physics(); break;
             case Page.Assets: AssetsPage(assetsRoot); break;
             case Page.About: About(game); break;
         }
