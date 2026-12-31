@@ -1,26 +1,67 @@
 {
-  // The dll is started through dotnet, so the same settings work on Windows and Linux.
+  // F5 starts the first one: the Project Hub. Pick a project there (or make one) and its editor opens.
+  // Games opened from the Hub run as programs of their own, without the debugger: to debug the engine or a game,
+  // start it from one of the configurations below it. The dlls are started through dotnet, so the same settings
+  // work on Windows, Linux and macOS.
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Ephir: Editor",
+      "name": "Ephir: Project Hub",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "build",
-      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
+      "preLaunchTask": "build: hub",
+      "program": "${workspaceFolder}/src/Ephir.Hub/bin/Debug/net10.0/Ephir.Hub.dll",
       "args": [],
       "cwd": "${workspaceFolder}",
       "console": "internalConsole"
     },
     {
-      "name": "Ephir: Game without the editor",
+      "name": "Ephir: Open a project…",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "build",
-      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
-      "args": ["--no-editor"],
+      "preLaunchTask": "build: hub",
+      "program": "${workspaceFolder}/src/Ephir.Hub/bin/Debug/net10.0/Ephir.Hub.dll",
+      "args": ["--open", "${input:project}"],
       "cwd": "${workspaceFolder}",
       "console": "internalConsole"
+    },
+    {
+      "name": "Debug: Sandbox in the editor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build: sandbox",
+      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/samples/Ephir.Sandbox",
+      "console": "internalConsole"
+    },
+    {
+      "name": "Debug: Sandbox without the editor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build: sandbox",
+      "program": "${workspaceFolder}/samples/Ephir.Sandbox/bin/Debug/net10.0/Ephir.Sandbox.dll",
+      "args": ["--no-editor"],
+      "cwd": "${workspaceFolder}/samples/Ephir.Sandbox",
+      "console": "internalConsole"
+    },
+    {
+      "name": "Debug: Tiny Swords in the editor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build: tiny swords",
+      "program": "${workspaceFolder}/samples/Ephir.TinySwords/bin/Debug/net10.0/Ephir.TinySwords.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/samples/Ephir.TinySwords",
+      "console": "internalConsole"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "project",
+      "type": "promptString",
+      "description": "The game's folder or .csproj (anywhere on disk)",
+      "default": "${workspaceFolder}/samples/Ephir.TinySwords"
     }
   ]
 }

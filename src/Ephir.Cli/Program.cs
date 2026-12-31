@@ -15,6 +15,8 @@ switch (command.Verb)
     case Verb.Help:
         Console.WriteLine(Command.Help);
         return 0;
+    case Verb.Hub:
+        return Hub(command.Open);
     case Verb.New:
         return New(command);
     case Verb.Projects:
@@ -50,6 +52,35 @@ catch (OperationCanceledException)
 {
     Console.Error.WriteLine("Build cancelled.");
     return 1;
+}
+
+// The Hub is a program of its own (it carries the editor; this command doesn't): from the engine's source when this
+// command was built there, else the installed ephir-hub tool. Waits for it, so its messages stay in this terminal.
+static int Hub(string? open)
+{
+    var source = Engine.SourceFolder;
+    var info = source is not null
+        ? new System.Diagnostics.ProcessStartInfo(GameBuilder.DotnetPath()) { ArgumentList = { "run", "--project", Path.Combine(source, "src", "Ephir.Hub"), "--" } }
+        : new System.Diagnostics.ProcessStartInfo("ephir-hub");
+    info.UseShellExecute = false;
+    if (open is not null)
+    {
+        info.ArgumentList.Add("--open");
+        info.ArgumentList.Add(Path.GetFullPath(open));
+    }
+    try
+    {
+        using var process = System.Diagnostics.Process.Start(info)!;
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+    catch (System.ComponentModel.Win32Exception)
+    {
+        Console.Error.WriteLine(source is not null
+            ? "The .NET SDK isn't installed, or `dotnet` isn't on the PATH."
+            : "The Project Hub isn't installed: dotnet tool install -g Ephir.Hub (or run it from the engine's folder).");
+        return 1;
+    }
 }
 
 static int New(Command command)

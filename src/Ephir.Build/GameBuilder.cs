@@ -236,7 +236,8 @@ public static partial class GameBuilder
         return text.ToString();
     }
 
-    internal static string DotnetPath() =>
+    /// <summary>The dotnet program that runs us, or the one on the PATH.</summary>
+    public static string DotnetPath() =>
         Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path && File.Exists(path) ? path : "dotnet";
 
     // ---------------------------------------------------------------- output
