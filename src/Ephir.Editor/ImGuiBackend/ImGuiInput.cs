@@ -8,10 +8,14 @@ namespace Ephir.Editor.ImGuiBackend;
 using Key = Silk.NET.Input.Key;
 using MouseButton = Silk.NET.Input.MouseButton;
 
-/// <summary>Feeds raw keyboard and mouse events into ImGui.</summary>
+/// <summary>
+/// Feeds raw keyboard and mouse events of one window into ImGui: into the context that was current when it was made,
+/// whichever is current when the events come (one poll delivers the events of every window).
+/// </summary>
 public sealed class ImGuiInput : IDisposable
 {
     readonly IInputContext _context;
+    readonly nint _imgui;
     readonly Action<IKeyboard, Key, int> _keyDown, _keyUp;
     readonly Action<IKeyboard, char> _keyChar;
     readonly Action<IMouse, Vector2> _mouseMove;
@@ -23,13 +27,14 @@ public sealed class ImGuiInput : IDisposable
     public ImGuiInput(IInputContext context)
     {
         _context = context;
-        _keyDown = (kb, key, _) => OnKey(kb, key, true);
-        _keyUp = (kb, key, _) => OnKey(kb, key, false);
-        _keyChar = (_, c) => ImGui.GetIO().AddInputCharacter(c);
-        _mouseMove = (_, p) => ImGui.GetIO().AddMousePosEvent(p.X, p.Y);
-        _mouseDown = (_, b) => OnMouseButton(b, true);
-        _mouseUp = (_, b) => OnMouseButton(b, false);
-        _scroll = (_, w) => ImGui.GetIO().AddMouseWheelEvent(w.X, w.Y);
+        _imgui = ImGui.GetCurrentContext();
+        _keyDown = (kb, key, _) => In(() => OnKey(kb, key, true));
+        _keyUp = (kb, key, _) => In(() => OnKey(kb, key, false));
+        _keyChar = (_, c) => In(() => ImGui.GetIO().AddInputCharacter(c));
+        _mouseMove = (_, p) => In(() => ImGui.GetIO().AddMousePosEvent(p.X, p.Y));
+        _mouseDown = (_, b) => In(() => OnMouseButton(b, true));
+        _mouseUp = (_, b) => In(() => OnMouseButton(b, false));
+        _scroll = (_, w) => In(() => ImGui.GetIO().AddMouseWheelEvent(w.X, w.Y));
 
         foreach (var kb in context.Keyboards)
         {
@@ -44,6 +49,19 @@ public sealed class ImGuiInput : IDisposable
             m.MouseUp += _mouseUp;
             m.Scroll += _scroll;
         }
+    }
+
+    void In(Action action)
+    {
+        var current = ImGui.GetCurrentContext();
+        if (current == _imgui)
+        {
+            action();
+            return;
+        }
+        ImGui.SetCurrentContext(_imgui);
+        try { action(); }
+        finally { ImGui.SetCurrentContext(current); }
     }
 
     /// <summary>True once after F1 was pressed (toggles the editor UI).</summary>

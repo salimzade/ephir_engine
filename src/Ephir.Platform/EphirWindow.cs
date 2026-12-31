@@ -122,6 +122,18 @@ public sealed class EphirWindow : IDisposable
     public (int Width, int Height) FramebufferSize => (_window.FramebufferSize.X, _window.FramebufferSize.Y);
     public bool IsMinimized => _window.WindowState == WindowState.Minimized || _window.FramebufferSize.X == 0;
 
+    /// <summary>Screen position, or null where the system doesn't tell it (Wayland).</summary>
+    public (int X, int Y)? Position => TryPosition(_window);
+
+    internal static (int X, int Y)? TryPosition(IWindow window)
+    {
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 }
+            && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") != "x11")
+            return null; // GLFW on Wayland reports 0, 0 for every window
+        try { return (window.Position.X, window.Position.Y); }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>Native handles for graphics backends to create a surface from.</summary>
     public INativeWindowSource NativeSource => _window;
 

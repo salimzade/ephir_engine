@@ -269,6 +269,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             _splash = null;
         }
         if (_input.ConsumeToggle()) _visible = !_visible;
+        SyncWindows();
         _stats.Record(time);
         _toasts.Muted = _settings.Toasts == 2;
         _buildPage?.Finish();
@@ -349,8 +350,11 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         ImGui.NewFrame();
         DrawEditor();
         ImGui.Render();
-        using var pass = frame.BeginPass(Color.FromSrgb(0x07, 0x07, 0x08));
-        _renderer.Render(pass, ImGui.GetDrawData(), fw, fh);
+        using (var pass = frame.BeginPass(Color.FromSrgb(0x07, 0x07, 0x08)))
+            _renderer.Render(pass, ImGui.GetDrawData(), fw, fh);
+
+        // 3. Tools in windows of their own, each a frame of its own.
+        RenderWindows();
     }
 
     void EnsureViewportTarget(int width, int height)
@@ -665,6 +669,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         _scene?.Dispose();
         _assets.Dispose();
         _console.Dispose();
+        CloseAllWindows();
         _input.Dispose();
         if (_viewportTarget is not null)
         {
