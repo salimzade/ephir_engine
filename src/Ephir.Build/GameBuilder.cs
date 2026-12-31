@@ -90,8 +90,12 @@ public static partial class GameBuilder
 
         string? warning = target.IsWindows && !VisualCppRuntime.CopyTo(programs) ? VisualCppRuntime.Missing : null;
 
+        progress?.Invoke("Importing textures…");
+        var packed = project.PackedFiles().ToList();
+        packed.AddRange(await Task.Run(() => ImportTextures(project, packed, Path.Combine(work, "imported"), cancel), cancel));
+
         progress?.Invoke("Packing assets…");
-        try { AssetPack.Create(Path.Combine(programs, AssetPack.FileName), project.PackedFiles()); }
+        try { AssetPack.Create(Path.Combine(programs, AssetPack.FileName), packed); }
         catch (InvalidDataException e) { throw new BuildException(e.Message); }
         cancel.ThrowIfCancellationRequested();
 
@@ -107,6 +111,35 @@ public static partial class GameBuilder
         }
         return new BuildResult(output, Path.Combine(output, Path.GetRelativePath(staging, program)), archive,
             files.Sum(f => new FileInfo(Path.Combine(output, f)).Length), watch.Elapsed, warning);
+    }
+
+    /// <summary>
+    /// Textures whose import settings change them (smaller, mipmaps, compressed) go into the pack ready for the GPU, so the
+    /// game doesn't import them at start. Uses the editor's cache when it's up to date.
+    /// </summary>
+    internal static List<(string Path, string Source)> ImportTextures(GameProject project, IEnumerable<(string Path, string Source)> files,
+        string folder, CancellationToken cancel = default)
+    {
+        var result = new List<(string, string)>();
+        using var root = Assets.UseRoot(project.AssetsFolder);
+        Directory.CreateDirectory(folder);
+        foreach (var (path, _) in files)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tga" or ".gif")) continue;
+            if (AssetDatabase.IdOf(path) is not { } id) continue;
+            byte[]? bytes;
+            try { bytes = TextureImporter.ForPack(path); }
+            catch (Exception e) when (e is InvalidOperationException or IOException or ArgumentException)
+            {
+                throw new BuildException($"{path} could not be imported: {e.Message}");
+            }
+            if (bytes is null) continue;
+            var file = Path.Combine(folder, $"{id:N}.etex");
+            File.WriteAllBytes(file, bytes);
+            result.Add((TextureImporter.PackedPath(id), file));
+        }
+        return result;
     }
 
     /// <summary>Finds mistakes before the slow part.</summary>

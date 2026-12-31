@@ -67,8 +67,8 @@ public sealed class GameSettings
             s.Name = Text(root, "name", s.Name);
             if (s.Name.Trim().Length == 0) s.Name = "Ephir Game";
             s.Version = Text(root, "version", s.Version);
-            s.Icon = Text(root, "icon", s.Icon);
-            s.StartScene = Text(root, "startScene", s.StartScene);
+            s.Icon = AssetDatabase.Resolve(Text(root, "icon", s.Icon));
+            s.StartScene = AssetDatabase.Resolve(Text(root, "startScene", s.StartScene));
             if (GameStyles.Parse(Text(root, "style", "")) is { } style) s.Style = style;
             if (root["window"] is JsonObject window)
             {
@@ -92,8 +92,8 @@ public sealed class GameSettings
     {
         ["name"] = Name,
         ["version"] = Version,
-        ["icon"] = Icon,
-        ["startScene"] = StartScene,
+        ["icon"] = AssetDatabase.Reference(Icon),
+        ["startScene"] = AssetDatabase.Reference(StartScene),
         ["style"] = Style.Key(),
         ["window"] = new JsonObject
         {

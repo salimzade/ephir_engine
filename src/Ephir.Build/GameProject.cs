@@ -52,6 +52,8 @@ public sealed class GameProject
     {
         var file = Path.Combine(AssetsFolder, GameSettings.FileName);
         if (!System.IO.File.Exists(file)) return new GameSettings { Name = Path.GetFileNameWithoutExtension(File) };
+        // Paths in it may carry asset ids, which are looked up in this project's Assets.
+        using var root = Assets.UseRoot(AssetsFolder);
         try { return GameSettings.Parse(System.IO.File.ReadAllText(file)); }
         catch (InvalidDataException e) { throw new BuildException($"{GameSettings.FileName} can't be read: {e.Message}"); }
     }

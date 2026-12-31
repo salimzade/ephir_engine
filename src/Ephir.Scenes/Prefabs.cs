@@ -144,7 +144,7 @@ public static class Prefabs
                 n["name"]?.GetValue<string>() ?? "Entity",
                 n["active"]?.GetValue<bool>() ?? true,
                 components,
-                n["prefab"]?.GetValue<string>(),
+                n["prefab"]?.GetValue<string>() is { } link ? AssetDatabase.Resolve(link) : null,
                 ParseGuid(n["source"]),
                 (n["overrides"] as JsonArray)?.Select(o => o?.GetValue<string>() ?? "").ToArray()));
         }
@@ -192,7 +192,7 @@ public static class Prefabs
             {
                 if (links[i].Source is { } source) entities[i]!["source"] = source.ToString("N");
                 if (links[i].Prefab is not { } prefab) continue;
-                entities[i]!["prefab"] = prefab;
+                entities[i]!["prefab"] = AssetDatabase.Reference(prefab);
                 if (links[i].Overrides is { } known) entities[i]!["overrides"] = new JsonArray(known.Select(o => (JsonNode)o).ToArray());
             }
             // A scratch copy where only the links that stay are in place works out what each of them overrides.

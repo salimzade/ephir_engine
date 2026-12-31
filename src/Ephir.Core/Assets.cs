@@ -27,6 +27,30 @@ public static class Assets
         set => (_root, _pack) = (value, null);
     }
 
+    /// <summary>
+    /// Reads assets from <paramref name="root"/> until the result is disposed (tools working on another project's
+    /// Assets folder, such as the game builder). Does nothing when that already is the root.
+    /// </summary>
+    public static IDisposable UseRoot(string root)
+    {
+        root = System.IO.Path.GetFullPath(root);
+        if (_root is null) Detect();
+        var (oldRoot, oldPack) = (_root, _pack);
+        if (_pack is null && string.Equals(System.IO.Path.GetFullPath(oldRoot!), root, StringComparison.Ordinal)) return new Restore(null);
+        Root = root;
+        return new Restore(() => (_root, _pack) = (oldRoot, oldPack));
+    }
+
+    sealed class Restore(Action? undo) : IDisposable
+    {
+        Action? _undo = undo;
+        public void Dispose()
+        {
+            _undo?.Invoke();
+            _undo = null;
+        }
+    }
+
     /// <summary>The pack assets are read from, or null when they are loose files. Setting <see cref="Root"/> clears it.</summary>
     public static AssetPack? Pack
     {

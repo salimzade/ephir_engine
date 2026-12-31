@@ -70,6 +70,7 @@ public sealed class SpriteAnimation
         {
             throw new FormatException($"Not valid animation JSON: {e.Message}");
         }
+        anim.Texture = AssetDatabase.Resolve(anim.Texture ?? "");
         anim.Validate();
         return anim;
     }
@@ -83,7 +84,7 @@ public sealed class SpriteAnimation
         static string Block(IEnumerable<string> lines) => "[\n    " + string.Join(",\n    ", lines) + "\n  ]";
         var parts = new List<string>
         {
-            $"\"texture\": {V(Texture)}",
+            $"\"texture\": {V(AssetDatabase.Reference(Texture))}",
             $"\"columns\": {Columns}",
             $"\"rows\": {Rows}",
             "\"clips\": " + Block(Clips.Select(c =>

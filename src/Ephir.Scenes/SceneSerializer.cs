@@ -81,7 +81,7 @@ public static partial class SceneSerializer
             {
                 if (e.PrefabPath is { } prefab)
                 {
-                    node["prefab"] = prefab;
+                    node["prefab"] = AssetDatabase.Reference(prefab);
                     var overrides = Prefabs.OverridesForSave(e).ToArray();
                     if (overrides.Length > 0) node["overrides"] = new JsonArray(overrides.Select(o => (JsonNode)o).ToArray());
                 }
@@ -130,7 +130,7 @@ public static partial class SceneSerializer
             entity.PrefabSource = ParseGuid(node["source"]);
             if (node["prefab"]?.GetValue<string>() is { Length: > 0 } prefab)
             {
-                entity.PrefabPath = prefab;
+                entity.PrefabPath = AssetDatabase.Resolve(prefab);
                 entity.LoadedOverrides = (node["overrides"] as JsonArray ?? []).Select(o => o?.GetValue<string>() ?? "").ToHashSet();
             }
             created.Add(entity);
@@ -210,7 +210,10 @@ public static partial class SceneSerializer
 
         var data = new JsonObject();
         foreach (var m in Members.Of(c.GetType()))
-            data[m.Name] = MemberValues.Write(m.GetValue(c), m.Type, idOf);
+        {
+            var value = MemberValues.Write(m.GetValue(c), m.Type, idOf);
+            data[m.Name] = m.Asset is null ? value : WithAssetIds(value);
+        }
         return new JsonObject { ["type"] = c.GetType().FullName, ["data"] = data };
     }
 
@@ -233,6 +236,14 @@ public static partial class SceneSerializer
         }
     }
 
+    /// <summary>Asset paths (also in lists) as references with the asset's id, so they survive renames.</summary>
+    static JsonNode? WithAssetIds(JsonNode? node) => node switch
+    {
+        JsonValue v when v.TryGetValue<string>(out var path) => AssetDatabase.Reference(path),
+        JsonArray a => new JsonArray(a.Select(item => WithAssetIds(item?.DeepClone())).ToArray()),
+        _ => node,
+    };
+
     internal static JsonNode? WriteValue(object? value) => value switch
     {
         null => null,
@@ -248,7 +259,7 @@ public static partial class SceneSerializer
         Vector4 v => new JsonArray(v.X, v.Y, v.Z, v.W),
         Color c => new JsonArray(c.R, c.G, c.B, c.A),
         Entity e => e.Id.ToString("N"),
-        Prefab p => p.Path,
+        Prefab p => AssetDatabase.Reference(p.Path),
         Curve c => c.ToJson(),
         Gradient g => g.ToJson(),
         Animation.Timeline t => t.ToJson(),
@@ -263,8 +274,9 @@ public static partial class SceneSerializer
         if (type == typeof(long)) return node is JsonValue v && v.TryGetValue<long>(out var l) ? l : (long)Math.Round(Number(node));
         if (type == typeof(float)) return (float)Number(node);
         if (type == typeof(double)) return Number(node);
-        if (type == typeof(string)) return node.GetValue<string>();
-        if (type == typeof(Prefab)) return node.GetValue<string>() is { Length: > 0 } p ? new Prefab(p) : null;
+        // Asset references carry an id ("Sprites/a.png#9f86…"): they come back as the asset's path today.
+        if (type == typeof(string)) return AssetDatabase.Resolve(node.GetValue<string>());
+        if (type == typeof(Prefab)) return node.GetValue<string>() is { Length: > 0 } p ? new Prefab(AssetDatabase.Resolve(p)) : null;
         if (type == typeof(Curve))
             return new Curve(Rows(node["keys"]).Select(k => new CurveKey(k[0], k[1])), node["smooth"]?.GetValue<bool>() ?? false);
         if (type == typeof(Animation.Timeline)) return Animation.Timeline.FromJson(node);
