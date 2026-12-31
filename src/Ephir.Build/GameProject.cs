@@ -12,6 +12,9 @@ public sealed class GameProject
     public string File { get; }
 
     public string Folder => Path.GetDirectoryName(File)!;
+
+    /// <summary>The project's name for the code: its .csproj without the extension.</summary>
+    public string CodeName => Path.GetFileNameWithoutExtension(File);
     public string AssetsFolder => Path.Combine(Folder, "Assets");
 
     /// <summary>Where finished games go unless told otherwise.</summary>
@@ -37,8 +40,10 @@ public sealed class GameProject
         if (!System.IO.File.Exists(path)) throw new BuildException($"{path} doesn't exist.");
         var project = new GameProject(path);
         if (!Directory.Exists(project.AssetsFolder)) throw new BuildException($"{project.Folder} has no Assets folder, so it isn't a game.");
-        if (!System.IO.File.ReadAllText(path).Contains("Ephir.Game.targets", StringComparison.OrdinalIgnoreCase))
-            throw new BuildException($"{Path.GetFileName(path)} doesn't import Ephir.Game.targets, which leaves the editor out of built games.");
+        // Ephir.Game.targets from the engine's folder, or the Ephir.Game package: either leaves the editor out of built games.
+        if (!System.IO.File.ReadAllText(path).Contains("Ephir.Game", StringComparison.OrdinalIgnoreCase))
+            throw new BuildException($"{Path.GetFileName(path)} doesn't get the engine through Ephir.Game.targets or the Ephir.Game package, " +
+                                     "which leave the editor out of built games.");
         return project;
     }
 

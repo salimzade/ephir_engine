@@ -15,6 +15,37 @@ bare game.
 In VS Code, install the C# extension and press F5 (Run and Debug): **Ephir: Editor** or **Ephir: Game without the
 editor**. It builds first, and breakpoints work in the engine and in `Assets/Scripts`.
 
+## Make your own game
+
+A game lives in a folder of its own, anywhere on disk; the engine's repository stays untouched. Make one in the
+**Project Hub** or with the `ephir` command:
+
+```bash
+dotnet run --project src/Ephir.Hub                                   # the Project Hub
+dotnet run --project src/Ephir.Cli -- new "Castle Keeper" -o ~/games/CastleKeeper
+cd ~/games/CastleKeeper && dotnet run                                # opens it in the editor
+```
+
+The Hub lists the projects (the last opened first; the editor adds the one it opens, the engine's samples too), makes
+new ones and opens them: it compiles the project, shows the compiler's errors if any, then starts its editor in a window
+of its own. Drop a project's folder on the Hub to add it. `ephir projects` prints the same list.
+
+A new project has a `.csproj`, `Program.cs`, a `SceneGame` class, `Assets/Game.json`, a first script in
+`Assets/Scripts`, VS Code settings (F5 runs the editor) and a `.gitignore`. It gets the engine in one of two ways:
+
+| | How | For |
+|---|---|---|
+| Engine folder (`--engine DIR`) | `<Import Project="$(EphirPath)/src/Ephir.Game.targets" />`; `EphirPath` is in the .csproj | Working on the engine and a game together: engine changes show up at once. The default when `ephir` runs from the engine's folder |
+| Packages (`--package [VERSION]`) | `PackageReference` to `Ephir.Game` and `Ephir.Editor` (`EphirVersion` in the .csproj) | Games that only use the engine |
+
+`dotnet pack -c Release` in the engine's folder puts its packages into the local feed `~/.ephir/packages`
+(`EPHIR_HOME` moves `~/.ephir`), which a package project's `nuget.config` points at. NuGet keeps a package once it has
+it, so raise `Version` in `Directory.Build.props` before packing changes again. `src/Ephir.Hub` and `src/Ephir.Cli`
+pack as .NET tools too (`ephir-hub`, `ephir`).
+
+The project's settings are in the editor's Settings (Ctrl+,) › Project: the game's name, version, icon and start scene,
+its window (resolution, full screen, vsync), physics layers and gravity.
+
 ### Editor
 
 The running game stays in the middle and panels are docked around it, as in JetBrains IDEs: the hierarchy on the left,
@@ -58,11 +89,11 @@ The editor, Roslyn and script sources stay out; scripts are compiled into the pr
 every other (`windows`, `linux`, `macos`, `osx-x64`). Building needs the .NET SDK. Build the Windows version on Windows
 when you can: only there can the C++ runtime be added, which a fresh Windows lacks (otherwise the build warns).
 
-`Assets/Game.json` (the Build panel edits it) has the game's name, version, icon (a square PNG), start scene and window.
+`Assets/Game.json` (Settings › Project edits it) has the game's name, version, icon (a square PNG), start scene and window.
 Saves are kept in a folder with the game's name, together with `log.txt`, which replaces the console.
 
-A game project needs one line, `<Import Project="…/src/Ephir.Game.targets" />`, and creates the editor only under
-`#if EPHIR_EDITOR` (see the sandbox). In game code, read assets with `Assets.Exists`, `OpenRead`, `ReadText` and
+A game project gets the engine through `src/Ephir.Game.targets` or the `Ephir.Game` package (see
+[Make your own game](#make-your-own-game)) and creates the editor only under `#if EPHIR_EDITOR` (see the sandbox). In game code, read assets with `Assets.Exists`, `OpenRead`, `ReadText` and
 `ReadBytes`: files at `Assets.Path(…)` don't exist in a built game.
 
 `--aot` compiles to machine code ahead of time (experimental, only for the system it runs on, needs its C++ tools).
@@ -452,7 +483,9 @@ EPHIR_BUILD_TESTS=1 dotnet test --filter EndToEnd   # also builds and starts rea
 | `Ephir` | `EphirGame`, the game loop (fixed-step `FixedUpdate`, then `Update`, then `Render`), overlay hooks |
 | `Ephir.Scenes` | Scenes, entities, components, transforms, JSON scene files, scene renderer, `SceneGame`, 3D and 2D physics (BepuPhysics, Box2D), scene changes, saves and settings |
 | `Ephir.Editor` | Dear ImGui editor: hierarchy, inspector, play mode, viewport, assets, console, stats |
-| `Ephir.Build` · `Ephir.Cli` | Building a game for players; the `ephir` command |
+| `Ephir.Build` · `Ephir.Cli` | Building a game for players, new projects and the list of projects; the `ephir` command |
+| `Ephir.Game` | The package games reference: `Ephir.Scenes` and the build settings (`build/Ephir.Game.targets`) |
+| `Ephir.Hub` | The Project Hub |
 | `samples/Ephir.Sandbox` | Isometric test game |
 | `samples/Ephir.TinySwords` | 2D castle defense; its art has to be [downloaded separately](samples/Ephir.TinySwords/README.md) |
 | `tests/Ephir.Tests` | Unit tests |

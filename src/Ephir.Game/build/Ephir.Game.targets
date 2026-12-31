@@ -1,0 +1,58 @@
+<Project>
+  <!--
+    What every Ephir game project needs, however it gets the engine. A game made with `ephir new` gets it either from
+    the Ephir.Game NuGet package (which imports this file by itself) or from the engine's source folder through
+    src/Ephir.Game.targets, which imports this file and adds the engine's projects.
+
+    Normally (dotnet run) the game comes with the editor, EPHIR_EDITOR is defined and assets are read from the project's
+    Assets folder. `ephir build` sets EphirEditor=false: no editor, no Roslyn, and the scripts in Assets/Scripts are
+    compiled into the game like the rest of its code. It passes the name, icon and version from Assets/Game.json.
+  -->
+  <PropertyGroup>
+    <EphirEditor Condition="'$(EphirEditor)' == ''">true</EphirEditor>
+    <!-- Where `ephir build` puts finished games. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Builds/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EphirEditor)' == 'true'">
+    <DefineConstants>$(DefineConstants);EPHIR_EDITOR</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EphirEditor)' != 'true'">
+    <!-- No console window on Windows; the log goes to a file next to the saves. -->
+    <OutputType>WinExe</OutputType>
+    <AssemblyName Condition="'$(EphirGameFile)' != ''">$(EphirGameFile)</AssemblyName>
+    <Product Condition="'$(EphirGameName)' != ''">$(EphirGameName)</Product>
+    <AssemblyTitle Condition="'$(EphirGameName)' != ''">$(EphirGameName)</AssemblyTitle>
+    <Version Condition="'$(EphirGameVersion)' != ''">$(EphirGameVersion)</Version>
+    <ApplicationIcon Condition="'$(EphirGameIcon)' != ''">$(EphirGameIcon)</ApplicationIcon>
+    <!-- Otherwise Linux players would need the ICU libraries installed. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Only the .NET libraries are trimmed: components and their fields are found by reflection. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <!-- They would hold paths of the developer's computer. -->
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(EphirEditor)' != 'true' And '$(EphirAot)' != 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(EphirEditor)' != 'true' And '$(EphirAot)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <StripSymbols>true</StripSymbols>
+  </PropertyGroup>
+
+  <!-- Assets are copied next to the exe; in development Ephir reads them from the project folder instead, so edited
+       shaders hot-reload without a rebuild. A built game has them in Assets.pak. -->
+  <ItemGroup Condition="'$(EphirEditor)' == 'true'">
+    <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="EphirAssetRoot" Value="$(MSBuildProjectDirectory)/Assets" />
+  </ItemGroup>
+  <!-- Ahead-of-time compilation drops code nothing calls directly, which is how scenes use components. -->
+  <ItemGroup Condition="'$(EphirEditor)' != 'true' And '$(EphirAot)' == 'true'">
+    <TrimmerRootAssembly Include="$(AssemblyName);Ephir;Ephir.Core;Ephir.Audio;Ephir.Platform;Ephir.Graphics;Ephir.Render2D;Ephir.Scenes" />
+  </ItemGroup>
+</Project>

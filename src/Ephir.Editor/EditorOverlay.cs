@@ -61,10 +61,6 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         _assets = new AssetBrowser(game.Graphics, _renderer, _settings, _toasts, Assets.Root) { Audio = game.Audio };
         _console = new ConsolePanel();
         _stats = new StatsPanel();
-        _settingsDialog = new SettingsDialog(_settings, _toasts,
-            onStyleChanged: () => Theme.Apply(_settings),
-            onScaleChanged: () => _fontRebuildPending = true,
-            onLayoutReset: RegisterTools);
 
         _onDrop = paths =>
         {
@@ -89,11 +85,11 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
                     return ((_scene.SelectedId, animation), string.IsNullOrWhiteSpace(animation) ? null : Assets.Path(animation));
                 },
             };
-            _buildPage = new BuildPanel(_toasts, _scene.AssetFiles, start =>
+            _buildPage = new BuildPanel(_toasts, start =>
             {
                 if (_scene.IsPlaying) _toasts.Push("Stop the game to build", "A build uses the scenes as they are saved.", ToastKind.Warning, 4);
                 else _scene.WhenSaved(start);
-            });
+            }, () => _settingsDialog.Open(SettingsDialog.Page.Game));
             _paused = false; // scene games start in edit mode; Play decides
             _scene.SelectionChanged += _assets.ClearSelection; // the inspector shows what was picked last
             RegisterCreateItems(_scene);
@@ -122,12 +118,31 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
                 return true;
             };
         }
+        var project = new ProjectSettings(_toasts, _scene is null ? null : _scene.AssetFiles, _scene is null ? null : _physicsPage);
+        _settingsDialog = new SettingsDialog(_settings, _toasts, project,
+            onStyleChanged: () => Theme.Apply(_settings),
+            onScaleChanged: () => _fontRebuildPending = true,
+            onLayoutReset: RegisterTools);
         CreateTools();
         Log.Logged += OnLogged;
+        RememberProject();
 
         Log.Info(_scene is null
             ? "Editor ready. F1 hides/shows the editor; click the game to control it."
             : "Editor ready. Press Play (Ctrl+P) to run the scene; edit it in the Hierarchy and Inspector.");
+    }
+
+    /// <summary>Puts the game on the Project Hub's list, so projects opened with <c>dotnet run</c> show up there too.</summary>
+    static void RememberProject()
+    {
+        if (!Assets.IsSourceFolder) return;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(Assets.Root));
+        if (folder is null) return;
+        Task.Run(() =>
+        {
+            try { new Build.ProjectList().Touch(Build.GameProject.Open(folder)); }
+            catch (Exception e) when (e is Build.BuildException or IOException or UnauthorizedAccessException) { } // not a usual project: nothing to list
+        });
     }
 
     /// <summary>ImGui and its fonts: at the first splash frame, or in <see cref="Attach"/> without a splash.</summary>

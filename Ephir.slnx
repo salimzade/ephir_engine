@@ -9,7 +9,9 @@
     <Project Path="src/Ephir.Cli/Ephir.Cli.csproj" />
     <Project Path="src/Ephir.Core/Ephir.Core.csproj" />
     <Project Path="src/Ephir.Editor/Ephir.Editor.csproj" />
+    <Project Path="src/Ephir.Game/Ephir.Game.csproj" />
     <Project Path="src/Ephir.Graphics/Ephir.Graphics.csproj" />
+    <Project Path="src/Ephir.Hub/Ephir.Hub.csproj" />
     <Project Path="src/Ephir.Platform/Ephir.Platform.csproj" />
     <Project Path="src/Ephir.Render2D/Ephir.Render2D.csproj" />
     <Project Path="src/Ephir.Scenes/Ephir.Scenes.csproj" />

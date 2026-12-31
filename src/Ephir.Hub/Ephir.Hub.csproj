@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Project Hub: run it from this folder with `dotnet run`, or install it as the ephir-hub tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>ephir-hub</ToolCommandName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir.Editor\Ephir.Editor.csproj" />
+  </ItemGroup>
+</Project>

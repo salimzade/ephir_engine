@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- The built-in font: Noto Sans Bold, SIL Open Font License 1.1 (Text/Fonts/OFL.txt). -->
     <EmbeddedResource Include="Text\Fonts\NotoSans-Bold.ttf" LogicalName="Ephir.Fonts.NotoSans-Bold.ttf" />
+    <!-- Ephir.Game packs it too: content of packages a game gets indirectly doesn't reach the game. -->
     <None Include="Text\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses\NotoSans-OFL.txt" />
   </ItemGroup>
 

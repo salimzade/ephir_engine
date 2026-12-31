@@ -1,4 +1,3 @@
-using Ephir;
 using Ephir.Build;
 using Ephir.Cli;
 
@@ -10,10 +9,16 @@ catch (BuildException e)
     Console.Error.WriteLine($"{e.Message}\n\n{Command.Help}");
     return 2;
 }
-if (command.ShowHelp)
+
+switch (command.Verb)
 {
-    Console.WriteLine(Command.Help);
-    return 0;
+    case Verb.Help:
+        Console.WriteLine(Command.Help);
+        return 0;
+    case Verb.New:
+        return New(command);
+    case Verb.Projects:
+        return Projects();
 }
 
 using var cancel = new CancellationTokenSource();
@@ -45,4 +50,46 @@ catch (OperationCanceledException)
 {
     Console.Error.WriteLine("Build cancelled.");
     return 1;
+}
+
+static int New(Command command)
+{
+    var engine = command.Engine ?? EngineSource.Default;
+    var folder = Path.GetFullPath(command.Output ?? ProjectTemplate.FolderFor(".", command.Name));
+    try
+    {
+        var project = ProjectTemplate.Create(new NewProject { Name = command.Name, Folder = folder, Engine = engine });
+        new ProjectList().Touch(project);
+        Console.WriteLine($"Made {command.Name} in {project.Folder}");
+        Console.WriteLine(engine switch
+        {
+            EngineSource.Folder f => $"The engine comes from {f.Path}.",
+            EngineSource.Packages p => $"The engine comes from its {p.Version} packages.",
+            _ => "",
+        });
+        if (engine is EngineSource.Packages { Version: var version } && !Engine.FeedHas(version))
+            Console.WriteLine($"Warning: the local feed ({Engine.PackageFeed}) has no Ephir {version} packages yet. " +
+                              "Run `dotnet pack -c Release` in the engine's folder first, or restoring the game fails.");
+        var relative = Path.GetRelativePath(Environment.CurrentDirectory, project.Folder);
+        Console.WriteLine($"\nOpen it in the editor:\n  cd \"{relative}\"\n  dotnet run");
+        return 0;
+    }
+    catch (BuildException e)
+    {
+        Console.Error.WriteLine($"The project wasn't made.\n{e.Message}");
+        return 1;
+    }
+}
+
+static int Projects()
+{
+    var list = new ProjectList();
+    if (list.Entries.Count == 0)
+    {
+        Console.WriteLine("No projects yet. Make one with `ephir new NAME`.");
+        return 0;
+    }
+    foreach (var p in list.Entries)
+        Console.WriteLine($"{p.Name,-28} {(p.Exists ? "" : "(missing) ")}{p.Folder}");
+    return 0;
 }

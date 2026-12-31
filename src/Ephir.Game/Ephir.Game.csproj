@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The package a game references to get the engine: it brings Ephir.Scenes (and with it the rest of the runtime) and
+    build/Ephir.Game.targets, which NuGet imports into the game. The editor is the separate Ephir.Editor package, which
+    games reference only while EphirEditor isn't false, so built games leave it out. Nothing of its own is compiled.
+  -->
+  <PropertyGroup>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PackageDescription>Ephir game engine: the runtime and the build settings every Ephir game needs.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ephir.Scenes\Ephir.Scenes.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="build\Ephir.Game.targets" Pack="true" PackagePath="build" />
+    <!-- The built-in font's license, next to the game's program as with games that use the engine's folder. -->
+    <None Include="..\Ephir.Render2D\Text\Fonts\OFL.txt" Pack="true" PackagePath="contentFiles/any/any/Licenses/NotoSans-OFL.txt"
+          PackageCopyToOutput="true" BuildAction="None" Visible="false" />
+  </ItemGroup>
+</Project>
