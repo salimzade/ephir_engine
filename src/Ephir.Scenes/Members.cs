@@ -57,12 +57,15 @@ public static partial class Members
 
     static readonly HashSet<Type> Simple =
     [
-        typeof(bool), typeof(int), typeof(float), typeof(double), typeof(string),
+        typeof(bool), typeof(int), typeof(long), typeof(float), typeof(double), typeof(string),
         typeof(Vector2), typeof(Vector3), typeof(Vector4), typeof(Color), typeof(Entity),
     ];
 
-    public static bool IsSupported(Type type) => Simple.Contains(type) || type.IsEnum || type == typeof(Prefab) || type == typeof(Curve) || type == typeof(Gradient)
-        || type == typeof(Animation.Timeline);
+    /// <summary>Single values, references to entities and components, and arrays and lists of those.</summary>
+    public static bool IsSupported(Type type) => type == typeof(Animation.Timeline) || IsValue(MemberValues.ElementType(type) ?? type);
+
+    static bool IsValue(Type type) => Simple.Contains(type) || type.IsEnum || type == typeof(Prefab) || type == typeof(Curve) || type == typeof(Gradient)
+        || typeof(Component).IsAssignableFrom(type);
 
     /// <summary>Saved members in declaration order, base classes first.</summary>
     public static IReadOnlyList<ComponentMember> Of(Type type) => Cache.GetOrAdd(type, Build);

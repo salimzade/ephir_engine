@@ -168,16 +168,12 @@ public sealed class PhysicsWorld2D : IDisposable
     {
         _bodies.Clear();
         _statics.Clear();
-        foreach (var e in _scene.All())
+        foreach (var collider in _scene.ComponentsOf<Collider2D>())
         {
-            if (!e.ActiveInHierarchy) continue;
-            foreach (var c in e.Components)
-            {
-                if (c is not Collider2D { Enabled: true } collider) continue;
-                if (collider.AttachedRigidbody is not { } rb) _statics.Add(collider);
-                else if (_bodies.TryGetValue(rb, out var list)) list.Add(collider);
-                else _bodies[rb] = [collider];
-            }
+            if (!collider.IsActive) continue;
+            if (collider.AttachedRigidbody is not { } rb) _statics.Add(collider);
+            else if (_bodies.TryGetValue(rb, out var list)) list.Add(collider);
+            else _bodies[rb] = [collider];
         }
     }
 
@@ -188,7 +184,7 @@ public sealed class PhysicsWorld2D : IDisposable
             var def = b2DefaultWorldDef();
             def.gravity = V(_gravity);
             def.restitutionThreshold = 0.5f;
-            lock (Worlds) _world = b2CreateWorld(ref def);
+            lock (Worlds) _world = b2CreateWorld(in def);
             _created = true;
         }
         _generation++;
@@ -253,7 +249,7 @@ public sealed class PhysicsWorld2D : IDisposable
         else if (Vector2.DistanceSquared(position, V(b2Body_GetPosition(st.Body))) < 25f)
         {
             var target = new B2Transform(V(position), b2MakeRot(angle));
-            b2Body_SetTargetTransform(st.Body, ref target, dt, true);
+            b2Body_SetTargetTransform(st.Body, in target, dt, true);
         }
         else b2Body_SetTransform(st.Body, V(position), b2MakeRot(angle));
         (st.LastPosition, st.LastAngle) = (position, angle);
@@ -293,7 +289,7 @@ public sealed class PhysicsWorld2D : IDisposable
         }
         if (old is not null) Remove(old);
 
-        var st = new State { Owner = owner, Rigidbody = rb, Body = b2CreateBody(_world, ref def) };
+        var st = new State { Owner = owner, Rigidbody = rb, Body = b2CreateBody(_world, in def) };
         float area = parts.Where(p => !p.Collider.IsTrigger).Sum(p => p.Shape.Area);
         foreach (var (c, spec, center, turn) in parts)
         {
@@ -310,18 +306,18 @@ public sealed class PhysicsWorld2D : IDisposable
             if (spec.Radius <= 0)
             {
                 var box = b2MakeOffsetBox(spec.Half.X, spec.Half.Y, V(center), b2MakeRot(turn));
-                id = b2CreatePolygonShape(st.Body, ref shape, ref box);
+                id = b2CreatePolygonShape(st.Body, in shape, in box);
             }
             else if (spec.Half.Y <= 0)
             {
                 var circle = new B2Circle(V(center), spec.Radius);
-                id = b2CreateCircleShape(st.Body, ref shape, ref circle);
+                id = b2CreateCircleShape(st.Body, in shape, in circle);
             }
             else
             {
                 var up = new Vector2(-MathF.Sin(turn), MathF.Cos(turn)) * spec.Half.Y;
                 var capsule = new B2Capsule(V(center - up), V(center + up), spec.Radius);
-                id = b2CreateCapsuleShape(st.Body, ref shape, ref capsule);
+                id = b2CreateCapsuleShape(st.Body, in shape, in capsule);
             }
             st.Shapes.Add(id);
             _shapes[KeyOf(id)] = (c, st);
@@ -487,7 +483,7 @@ public sealed class PhysicsWorld2D : IDisposable
         SyncForQuery();
         float length = MathF.Min(maxDistance, QueryDistance);
         var filter = Filter(layerMask);
-        b2World_CastRay(_world, V(origin), V(Vector2.Normalize(direction) * length), ref filter, (id, point, normal, fraction, _) =>
+        b2World_CastRay(_world, V(origin), V(Vector2.Normalize(direction) * length), in filter, (id, point, normal, fraction, _) =>
         {
             if (_shapes.TryGetValue(KeyOf(id), out var s) && !s.Collider.IsTrigger)
                 results.Add(new RaycastHit2D(s.Collider, V(point), V(normal), fraction * length));
@@ -519,7 +515,7 @@ public sealed class PhysicsWorld2D : IDisposable
         SyncForQuery();
         var proxy = b2MakeProxy(points.Select(V).ToArray(), points.Length, radius);
         var filter = Filter(layerMask);
-        b2World_OverlapShape(_world, ref proxy, ref filter, (id, _) =>
+        b2World_OverlapShape(_world, ref proxy, in filter, (id, _) =>
         {
             if (_shapes.TryGetValue(KeyOf(id), out var s) && !s.Collider.IsTrigger) results.Add(s.Collider);
             return true;

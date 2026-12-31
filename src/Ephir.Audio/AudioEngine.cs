@@ -57,11 +57,14 @@ public sealed class AudioEngine : IDisposable
     public AudioVoice Play(AudioClip clip, SoundOptions options = default)
     {
         if (options == default) options = new SoundOptions();
-        var voice = Mixer.Play(clip, options.Bus);
-        voice.Volume = options.Volume;
-        voice.Pitch = options.Pitch;
-        voice.Pan = options.Pan;
-        voice.Loop = options.Loop;
+        // Set up first, started last: the output thread must never catch it at the wrong volume, place or fade.
+        var voice = new AudioVoice(clip, Mixer.Bus(options.Bus))
+        {
+            Volume = options.Volume,
+            Pitch = options.Pitch,
+            Pan = options.Pan,
+            Loop = options.Loop,
+        };
         if (options.Position is { } p)
         {
             voice.Spatial = true;
@@ -71,7 +74,7 @@ public sealed class AudioEngine : IDisposable
             voice.Rolloff = options.Rolloff;
         }
         voice.FadeIn(options.FadeIn);
-        return voice;
+        return Mixer.Start(voice);
     }
 
     /// <summary>The music playing now, if any.</summary>

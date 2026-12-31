@@ -84,7 +84,9 @@ has a `Transform` and components. Game logic is written in C# as script componen
 
 Scripts are also part of the game's own project, so IntelliSense works as usual and the game builds and ships
 with them (`dotnet run` without the editor uses the compiled-in versions). Public fields and properties are saved
-and editable; `[Range]`, `[Tooltip]`, `[Asset(".png")]` and `Entity` fields shape the Inspector:
+and editable; `[Range]`, `[Tooltip]`, `[Asset(".png")]` and `Entity` fields shape the Inspector. A field can also hold
+another component (`public Health? Target;`), or an array or `List<T>` of any of these. Mark public state that
+shouldn't be saved with `[NotSerialized]`:
 
 ```csharp
 public sealed class Spinner : Component

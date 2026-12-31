@@ -30,7 +30,10 @@ public sealed class SaveGame
 
     JsonObject _scenes = [];     // scene path -> component key -> data
     JsonObject _persistent = []; // component key -> data, for entities that travel between scenes
-    bool _skipCapture, _restorePersistent;
+
+    // From Load until its scene is in place (or couldn't be read): where it leads, and what to go back to if it fails.
+    string? _loading;
+    (SaveData Data, JsonObject Scenes, JsonObject Persistent)? _beforeLoad;
 
     public SaveGame(string folder) => Folder = folder;
 
@@ -75,22 +78,21 @@ public sealed class SaveGame
     /// <summary>Writes the game (progress, the current scene's state and every visited scene's) to a slot file.</summary>
     public void Write(string slot = DefaultSlot)
     {
+        // While a loaded game is still on its way, that game is what gets saved, not the scene about to be left.
         var scene = CurrentScene?.Invoke();
         if (scene is not null) CaptureScene(scene);
         var root = new JsonObject
         {
             ["ephirSave"] = FormatVersion,
             ["savedAt"] = DateTime.Now.ToString("o"),
-            ["scene"] = scene?.Path,
+            ["scene"] = _loading ?? scene?.Path,
             ["data"] = Data.Node.DeepClone(),
             ["scenes"] = _scenes.DeepClone(),
             [PersistentSection] = _persistent.DeepClone(),
         };
         Directory.CreateDirectory(Folder);
         var path = PathOf(slot);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(Indented));
-        File.Move(temp, path, overwrite: true); // a crash mid-write leaves the old save intact
+        SafeFile.WriteAllText(path, root.ToJsonString(Indented)); // a crash mid-write leaves the old save intact
         Log.Info($"Game saved: {path}");
     }
 
@@ -102,29 +104,32 @@ public sealed class SaveGame
     {
         var path = PathOf(slot);
         JsonObject root;
+        string? scenePath;
         try
         {
-            root = JsonNode.Parse(File.ReadAllText(path))?.AsObject() ?? throw new InvalidDataException("empty file");
+            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException("it doesn't hold a saved game");
+            scenePath = root["scene"]?.GetValue<string>() ?? CurrentScene?.Invoke()?.Path;
         }
-        catch (Exception e) when (e is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or JsonException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
         {
             Log.Error($"Could not load save '{slot}': {e.Message}");
             return false;
         }
+        bool changesScene = Scenes is not null && scenePath is not null;
+        if (changesScene && !Scenes!.Change(scenePath!)) return false; // another change is in progress: nothing was touched
+        if (changesScene) (_loading, _beforeLoad) = (scenePath, (Data, _scenes, _persistent));
         Data = new SaveData(root["data"]?.DeepClone() as JsonObject ?? []);
         _scenes = root["scenes"]?.DeepClone() as JsonObject ?? [];
         _persistent = root[PersistentSection]?.DeepClone() as JsonObject ?? [];
-        var scenePath = root["scene"]?.GetValue<string>() ?? CurrentScene?.Invoke()?.Path;
-        if (Scenes is null || scenePath is null) return true;
-        _skipCapture = true; // the scene on screen must not overwrite what was just loaded
-        _restorePersistent = true;
-        if (!Scenes.Change(scenePath))
-        {
-            _skipCapture = _restorePersistent = false;
-            return false;
-        }
-        Log.Info($"Loading save '{slot}' ({scenePath})");
+        if (changesScene) Log.Info($"Loading save '{slot}' ({scenePath})");
         return true;
+    }
+
+    /// <summary>The scene of a loaded game couldn't be opened, or its change was called off: the game goes on as it was.</summary>
+    internal void AbandonLoad()
+    {
+        if (_beforeLoad is { } before) (Data, _scenes, _persistent) = before;
+        (_loading, _beforeLoad) = (null, null);
     }
 
     /// <summary>Forgets all progress and scene state (a new game). Save files stay.</summary>
@@ -133,6 +138,7 @@ public sealed class SaveGame
         Data = new SaveData();
         _scenes = [];
         _persistent = [];
+        _beforeLoad = null;
     }
 
     public void Delete(string slot = DefaultSlot)
@@ -145,12 +151,7 @@ public sealed class SaveGame
     /// <summary>Remembers the state of every saveable component in <paramref name="scene"/>.</summary>
     internal void CaptureScene(Scene scene)
     {
-        if (_skipCapture)
-        {
-            _skipCapture = false;
-            return;
-        }
-        if (scene.Path is null) return;
+        if (_loading is not null || scene.Path is null) return; // the scene being left must not overwrite what was just loaded
         var section = new JsonObject();
         foreach (var (key, persistent, saveable) in Saveables(scene))
         {
@@ -165,10 +166,9 @@ public sealed class SaveGame
     /// <summary>Gives saveable components in <paramref name="scene"/> their remembered state.</summary>
     internal void RestoreScene(Scene scene)
     {
-        _skipCapture = false;
         var section = scene.Path is null ? null : _scenes[scene.Path] as JsonObject;
-        bool persistent = _restorePersistent;
-        _restorePersistent = false;
+        bool persistent = _loading is not null;
+        (_loading, _beforeLoad) = (null, null);
         foreach (var (key, isPersistent, saveable) in Saveables(scene))
         {
             var source = isPersistent ? persistent ? _persistent : null : section;
@@ -306,7 +306,7 @@ public static class Settings
         try
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, _data.Node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            SafeFile.WriteAllText(FilePath, _data.Node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

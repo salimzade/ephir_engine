@@ -286,7 +286,9 @@ sealed partial class SceneEditor
         var value = track is { } t ? t.Binding.Sample(_timelineTime) : m.GetValue(c);
         ImGui.PushFont(Theme.Regular);
         ImGui.BeginDisabled(animated || replaced);
-        bool changed = ValueField("##" + m.Name, c, m, value, out var result);
+        bool changed = MemberValues.ElementType(m.Type) is { } element
+            ? ListField(c, m, element, value, start, width, out var result)
+            : ValueField("##" + m.Name, c, m, m.Type, value, out result);
         ImGui.EndDisabled();
         ImGui.PopFont();
 
@@ -301,8 +303,53 @@ sealed partial class SceneEditor
         Scene.SafeCall(c, c.OnValidate, "OnValidate");
     }
 
-    /// <summary>The widget for a value of a member's type, as wide as the next item.</summary>
-    bool ValueField(string id, Component c, ComponentMember m, object? value, out object? result)
+    /// <summary>
+    /// An array or list: the number of elements and a button to add one, then a row for each. An edit gives a new
+    /// collection, so the component still holds the old one when the undo step is recorded.
+    /// </summary>
+    bool ListField(Component c, ComponentMember m, Type element, object? value, float left, float width, out object? result)
+    {
+        result = value;
+        var items = MemberValues.Items(value);
+        bool changed = false;
+        float button = Theme.S(24), right = left + width - button;
+        ImGui.PushID(m.Name);
+        W.Text(items.Count switch { 0 => "Empty", 1 => "1 item", var n => $"{n} items" }, Theme.TextMuted);
+        ImGui.SameLine(right);
+        if (W.IconButton("##add", Icon.Plus, "Add an item", button))
+        {
+            // Like the last one, which is mostly closer to what's wanted than a zero.
+            items.Add(items.Count > 0 ? items[^1] : element == typeof(string) ? "" : element.IsValueType ? Activator.CreateInstance(element) : null);
+            changed = true;
+        }
+        int removed = -1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            ImGui.PushID(i);
+            ImGui.SetCursorPosX(left + Theme.S(10));
+            ImGui.AlignTextToFramePadding();
+            W.Text($"{i}", Theme.TextMuted, Theme.Small);
+            float field = left + Theme.S(34);
+            ImGui.SameLine(field);
+            ImGui.SetNextItemWidth(right - field - Theme.S(6));
+            if (ValueField("##item", c, m, element, items[i], out var edited))
+            {
+                items[i] = edited;
+                changed = true;
+            }
+            ImGui.SameLine(right);
+            if (W.IconButton("##remove", Icon.Close, "Remove this item", button)) removed = i;
+            ImGui.PopID();
+        }
+        ImGui.PopID();
+        if (removed >= 0) items.RemoveAt(removed);
+        if (!changed && removed < 0) return false;
+        result = MemberValues.Collection(items, m.Type);
+        return true;
+    }
+
+    /// <summary>The widget for a value of <paramref name="type"/> (the member's, or that of its elements), as wide as the next item.</summary>
+    bool ValueField(string id, Component c, ComponentMember m, Type type, object? value, out object? result)
     {
         result = value;
         bool changed = false;
@@ -323,6 +370,10 @@ sealed partial class SceneEditor
             case int i:
                 changed = ImGui.DragInt(id, ref i, 0.1f);
                 result = i;
+                break;
+            case long l:
+                unsafe { changed = ImGui.DragScalar(id, ImGuiDataType.S64, (nint)(&l), 0.1f); }
+                result = l;
                 break;
             case float f when m.Range is { } r:
                 changed = ImGui.SliderFloat(id, ref f, r.Min, r.Max, "%.2f", SliderFlags(r));
@@ -364,40 +415,45 @@ sealed partial class SceneEditor
                 result = newEnum;
                 break;
             default:
-                if (m.Type == typeof(string))
+                if (type == typeof(string))
                 {
                     var s = (string?)value ?? "";
                     if (m.Asset is { } asset) changed = AssetPicker(id, asset, ref s);
                     else changed = ImGui.InputText(id, ref s, 1024);
                     result = s;
                 }
-                else if (m.Type == typeof(Prefab))
+                else if (type == typeof(Prefab))
                 {
                     var s = (value as Prefab)?.Path ?? "";
                     changed = AssetPicker(id, new AssetAttribute(Prefabs.Extension), ref s);
                     result = s.Length == 0 ? null : new Prefab(s);
                 }
-                else if (m.Type == typeof(Ephir.Scenes.Animation.Timeline))
+                else if (type == typeof(Ephir.Scenes.Animation.Timeline))
                 {
                     changed = TimelineField(id, c, (Ephir.Scenes.Animation.Timeline?)value, out var timeline);
                     result = timeline;
                 }
-                else if (m.Type == typeof(Curve))
+                else if (type == typeof(Curve))
                 {
                     changed = CurveField(id, (Curve?)value, () => DefaultCurve(c, m), m.Tooltip, out var curve);
                     result = curve;
                 }
-                else if (m.Type == typeof(Gradient))
+                else if (type == typeof(Gradient))
                 {
                     changed = GradientField(id, (Gradient?)value, () => DefaultGradient(c), m.Tooltip, out var gradient);
                     result = gradient;
                 }
-                else if (m.Type == typeof(Entity))
+                else if (type == typeof(Entity))
                 {
                     changed = EntityPicker(id, (Entity?)value, out var picked);
                     result = picked;
                 }
-                else W.Text($"({m.Type.Name})", Theme.TextMuted);
+                else if (typeof(Component).IsAssignableFrom(type))
+                {
+                    changed = ComponentPicker(id, type, (Component?)value, out var picked);
+                    result = picked;
+                }
+                else W.Text($"({type.Name})", Theme.TextMuted);
                 break;
         }
         return changed;
@@ -484,6 +540,48 @@ sealed partial class SceneEditor
         if (ImGui.BeginDragDropTarget())
         {
             if (AcceptEntity() is { } dropped && dropped != current)
+            {
+                result = dropped;
+                changed = true;
+            }
+            ImGui.EndDragDropTarget();
+        }
+        return changed;
+    }
+
+    /// <summary>Picks a component of a type from the scene, by the entity it's on.</summary>
+    bool ComponentPicker(string id, Type type, Component? current, out Component? result)
+    {
+        result = current;
+        bool changed = false;
+        var kind = ComponentTypes.DisplayName(type);
+        var label = current is null ? "None" : current.IsRemoved ? "Missing" : current.Entity.Name;
+        if (W.BeginCombo(id, label, ImGuiComboFlags.HeightLarge))
+        {
+            if (ImGui.Selectable("None", current is null) && current is not null) { result = null; changed = true; }
+            int row = 0;
+            foreach (var e in Scene.All())
+            {
+                var fitting = e.Components.Where(type.IsInstanceOfType).ToList();
+                for (int i = 0; i < fitting.Count; i++)
+                {
+                    ImGui.PushID(row++);
+                    var name = fitting.Count == 1 ? e.Name : $"{e.Name} · {ComponentTypes.DisplayName(fitting[i].GetType())} {i + 1}";
+                    if (ImGui.Selectable(name, fitting[i] == current) && fitting[i] != current)
+                    {
+                        result = fitting[i];
+                        changed = true;
+                    }
+                    ImGui.PopID();
+                }
+            }
+            if (row == 0) W.Text($"No entity has a {kind}", Theme.TextMuted, Theme.Small);
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered() && DraggedEntity is null) W.Tooltip($"Pick a {kind}, or drag an entity that has one here from the hierarchy");
+        if (ImGui.BeginDragDropTarget())
+        {
+            if (AcceptEntity()?.Components.FirstOrDefault(type.IsInstanceOfType) is { } dropped && dropped != current)
             {
                 result = dropped;
                 changed = true;

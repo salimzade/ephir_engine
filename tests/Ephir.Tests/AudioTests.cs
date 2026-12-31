@@ -181,6 +181,16 @@ public class AudioTests
     }
 
     [Fact]
+    public void VoiceLimitHoldsBetweenRenders()
+    {
+        var mixer = new AudioMixer { MaxVoices = 8 };
+        var voices = Enumerable.Range(0, 50).Select(_ => mixer.Play(Dc(0.1f))).ToArray();
+        Assert.Equal(8, mixer.VoiceCount);
+        Assert.Equal(8, voices.Count(v => v.IsPlaying));
+        Assert.All(voices[^8..], v => Assert.True(v.IsPlaying)); // the newest stay
+    }
+
+    [Fact]
     public void MusicCrossfades()
     {
         var audio = new AudioEngine(useDevice: false);

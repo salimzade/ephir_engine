@@ -224,20 +224,16 @@ public sealed partial class PhysicsWorld : IDisposable
         }
         _gatheredBodies.Clear();
         _gatheredStatics.Clear();
-        foreach (var e in _scene.All())
+        foreach (var collider in _scene.ComponentsOf<Collider>())
         {
-            if (!e.ActiveInHierarchy) continue;
-            foreach (var c in e.Components)
+            if (!collider.IsActive) continue;
+            if (collider.AttachedRigidbody is { } rb)
             {
-                if (c is not Collider { Enabled: true } collider) continue;
-                if (collider.AttachedRigidbody is { } rb)
-                {
-                    if (!_gatheredBodies.TryGetValue(rb, out var list))
-                        _gatheredBodies[rb] = list = _listPool.Count > 0 ? _listPool.Pop() : [];
-                    list.Add(collider);
-                }
-                else _gatheredStatics.Add(collider);
+                if (!_gatheredBodies.TryGetValue(rb, out var list))
+                    _gatheredBodies[rb] = list = _listPool.Count > 0 ? _listPool.Pop() : [];
+                list.Add(collider);
             }
+            else _gatheredStatics.Add(collider);
         }
     }
 

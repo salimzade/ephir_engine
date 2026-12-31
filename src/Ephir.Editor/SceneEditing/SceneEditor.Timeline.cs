@@ -593,7 +593,7 @@ sealed partial class SceneEditor
                 bool on = value is true;
                 if (W.Switch("##value", ref on)) Set(TimelineKey.Of(key.Time, on, key.Ease, key.Hold));
             }
-            else if (ValueField("##value", binding.Component!, binding.Member, value, out var result)) Set(TimelineKey.Of(key.Time, result, key.Ease, key.Hold));
+            else if (ValueField("##value", binding.Component!, binding.Member, binding.Member.Type, value, out var result)) Set(TimelineKey.Of(key.Time, result, key.Ease, key.Hold));
             ImGui.SameLine(0, gap);
         }
         ImGui.SetNextItemWidth(Theme.S(130));

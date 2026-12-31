@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Ephir.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Ephir.Audio\Ephir.Audio.csproj" />
     <ProjectReference Include="..\Ephir.Core\Ephir.Core.csproj" />
     <ProjectReference Include="..\Ephir.Platform\Ephir.Platform.csproj" />

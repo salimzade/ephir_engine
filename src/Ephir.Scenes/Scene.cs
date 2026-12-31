@@ -80,21 +80,31 @@ public sealed class Scene
     /// <summary>Removes the entity and its children. During an update this happens at the end of the frame.</summary>
     public void Destroy(Entity entity)
     {
-        if (entity.IsDestroyed || entity.Scene != this) return;
+        if (entity.IsDestroyed || entity.IsDestroying || entity.Scene != this) return;
         if (_updating)
         {
             _pendingDestroy.Add(entity);
             return;
         }
-        foreach (var e in entity.SelfAndDescendants().Reverse())
+        // OnDestroy may destroy more, also this entity or a parent of it: whatever is on its way out already is left alone.
+        var tree = entity.SelfAndDescendants().Where(e => !e.IsDestroying).Reverse().ToArray();
+        foreach (var e in tree) e.IsDestroying = true;
+        foreach (var e in tree)
         {
-            foreach (var c in e.Components.Reverse()) SafeCall(c, c.OnDestroy, "OnDestroy");
+            foreach (var c in e.Components.Reverse().ToArray()) CallOnDestroy(c);
             e.IsDestroyed = true;
             _byId.Remove(e.Id);
         }
         if (entity.Parent is { } parent) parent.DetachChild(entity);
         else RootList.Remove(entity);
         Touch();
+    }
+
+    internal void CallOnDestroy(Component c)
+    {
+        if (c.IsRemoved) return;
+        c.IsRemoved = true;
+        SafeCall(c, c.OnDestroy, "OnDestroy");
     }
 
     /// <summary>Copies an entity and its children (components and values included) with new ids.</summary>
@@ -117,27 +127,71 @@ public sealed class Scene
     /// <summary>Every entity, depth first in hierarchy order.</summary>
     public IEnumerable<Entity> All()
     {
-        foreach (var root in RootList.ToArray())
-        foreach (var e in root.SelfAndDescendants())
-            yield return e;
+        foreach (var e in Flat)
+            if (!e.IsDestroyed) yield return e;
     }
 
     public T? FindComponent<T>() where T : class
     {
-        foreach (var e in All())
-            if (e.GetComponent<T>() is { } c) return c;
+        foreach (var c in ComponentsOf<T>())
+            if (c is Component { IsRemoved: false }) return c;
         return null;
     }
 
-    public IEnumerable<T> FindComponents<T>() where T : class => All().SelectMany(e => e.GetComponents<T>());
+    /// <summary>Every component of a type (a class or an interface), in hierarchy order. Cheap to call every frame.</summary>
+    public IEnumerable<T> FindComponents<T>() where T : class
+    {
+        foreach (var c in ComponentsOf<T>())
+            if (c is Component { IsRemoved: false }) yield return c;
+    }
+
+    // Snapshots of the hierarchy, good until Version changes. An array is never modified once handed out, so code that
+    // walks one may add and destroy entities meanwhile.
+    Entity[] _flat = [];
+    int _flatVersion = -1;
+    readonly List<Entity> _walk = [];
+    readonly Dictionary<Type, Array> _byType = [];
+
+    /// <summary>Every entity, depth first in hierarchy order. Don't modify.</summary>
+    internal Entity[] Flat
+    {
+        get
+        {
+            if (_flatVersion == Version) return _flat;
+            _byType.Clear();
+            _walk.Clear();
+            foreach (var root in RootList) root.CollectTree(_walk);
+            _flat = [.. _walk];
+            _walk.Clear();
+            _flatVersion = Version;
+            return _flat;
+        }
+    }
+
+    /// <summary>
+    /// Every component of a type without allocating, inactive ones included. Don't modify. A component that is removed
+    /// during the walk is still in it.
+    /// </summary>
+    internal T[] ComponentsOf<T>() where T : class
+    {
+        var entities = Flat;
+        if (_byType.TryGetValue(typeof(T), out var known)) return (T[])known;
+        var found = new List<T>();
+        foreach (var e in entities)
+        foreach (var c in e.ComponentList)
+            if (c is T t) found.Add(t);
+        var result = found.ToArray();
+        _byType[typeof(T)] = result;
+        return result;
+    }
 
     /// <summary>The camera the game is seen through: the first enabled <see cref="SceneCamera"/> in an active entity.</summary>
     public SceneCamera? MainCamera
     {
         get
         {
-            foreach (var cam in FindComponents<SceneCamera>())
-                if (cam.IsActive) return cam;
+            foreach (var cam in ComponentsOf<SceneCamera>())
+                if (cam.IsActive && !cam.IsRemoved) return cam;
             return null;
         }
     }
@@ -169,13 +223,16 @@ public sealed class Scene
         _updating = true;
         foreach (var c in _updateList)
         {
-            if (c.Entity.IsDestroyed) continue;
+            if (c.IsRemoved) continue;
             if (!c.Started)
             {
                 c.Started = true;
                 SafeCall(c, c.Start, "Start");
+                if (c.IsRemoved) continue;
             }
-            SafeCall(c, () => c.Update(time), "Update");
+            // Not through SafeCall: a closure per component per frame is work for the garbage collector.
+            try { c.Update(time); }
+            catch (Exception e) { ReportError(c, e, "Update"); }
         }
         Tweens.Update(time.DeltaTime);
         _updating = false;
@@ -187,7 +244,9 @@ public sealed class Scene
     void UpdateListener()
     {
         if (Audio is not { } audio) return;
-        var listener = FindComponents<Ephir.Scenes.Audio.AudioListener>().FirstOrDefault(l => l.IsActive);
+        Ephir.Scenes.Audio.AudioListener? listener = null;
+        foreach (var l in ComponentsOf<Ephir.Scenes.Audio.AudioListener>())
+            if (l.IsActive) { listener = l; break; }
         var camera = MainCamera;
         var right = camera?.Camera.Right ?? System.Numerics.Vector3.UnitX;
         var position = listener?.Transform.Position ?? camera?.Transform.Position;
@@ -200,7 +259,11 @@ public sealed class Scene
         CollectActive();
         _updating = true;
         foreach (var c in _updateList)
-            if (c.Started && !c.Entity.IsDestroyed) SafeCall(c, () => c.FixedUpdate(dt), "FixedUpdate");
+        {
+            if (!c.Started || c.IsRemoved) continue;
+            try { c.FixedUpdate(dt); }
+            catch (Exception e) { ReportError(c, e, "FixedUpdate"); }
+        }
         // Physics steps after the scripts' FixedUpdate; collision callbacks run inside the step.
         Physics.Step(dt);
         Physics2D.Step(dt);
@@ -211,10 +274,11 @@ public sealed class Scene
     void CollectActive()
     {
         _updateList.Clear();
-        foreach (var e in All())
+        foreach (var e in Flat)
         {
-            if (!e.ActiveInHierarchy) continue;
-            foreach (var c in e.Components)
+            var components = e.ComponentList;
+            if (components.Count == 1 || !e.ActiveInHierarchy) continue; // only a Transform: nothing to update
+            foreach (var c in components)
                 if (c.Enabled && c is not Transform) _updateList.Add(c);
         }
     }
@@ -247,9 +311,14 @@ public sealed class Scene
         }
         catch (Exception e)
         {
-            if (_reportedErrors.Add((component, e.Message)))
-                Log.Error($"{component.GetType().Name}.{what} on '{component.Entity.Name}' threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+            ReportError(component, e, what);
         }
+    }
+
+    internal void ReportError(Component component, Exception e, string what)
+    {
+        if (_reportedErrors.Add((component, e.Message)))
+            Log.Error($"{component.GetType().Name}.{what} on '{component.Entity.Name}' threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
     }
 
     internal void AwakeAll(IEnumerable<Entity> entities)

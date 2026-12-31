@@ -36,6 +36,9 @@ public abstract class Component
 
     internal bool Started;
 
+    /// <summary>OnDestroy was called (or is running): it never is again, and neither is Update.</summary>
+    internal bool IsRemoved;
+
     // ---------------------------------------------------------------- lifecycle
 
     /// <summary>Called when the component joins a scene, in edit and play mode, after the scene's references are resolved.</summary>

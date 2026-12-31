@@ -82,6 +82,9 @@ public abstract class SceneGame : EphirGame
     /// <summary>A built game has no console: its log goes to log.txt next to the saves.</summary>
     protected override string? LogFile => Assets.IsPacked ? Path.Combine(SaveFolder, "log.txt") : null;
 
+    /// <summary>A built game may be installed where it can't write, so its screenshots go next to the saves.</summary>
+    protected override string ScreenshotFolder => Assets.IsPacked ? Path.Combine(SaveFolder, "Screenshots") : base.ScreenshotFolder;
+
     internal void RaiseSceneLoaded(Scene scene) => SceneLoaded?.Invoke(scene);
 
     protected sealed override void Init()

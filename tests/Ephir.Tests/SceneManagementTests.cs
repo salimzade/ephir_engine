@@ -155,6 +155,85 @@ public class SceneManagementTests : IDisposable
         Assert.False(saves.Exists());
     }
 
+    (Scene Scene, SaveGame Saves, SceneManager Manager, Counter Chest) SavedTown()
+    {
+        WriteScenes();
+        var scene = SceneSerializer.Load("Scenes/Town.scene");
+        var saves = new SaveGame(Path.Combine(_dir, "Saves"));
+        var manager = new SceneManager(() => scene) { Saves = saves, FadeTime = 0.3f };
+        (saves.Scenes, saves.CurrentScene) = (manager, () => scene);
+        var chest = scene.Find("Chest")!.GetComponent<Counter>()!;
+        chest.Value = 42;
+        saves.Data.Set("coins", 5);
+        saves.Write("a");
+        chest.Value = 7;
+        saves.Data.Set("coins", 1);
+        return (scene, saves, manager, chest);
+    }
+
+    [Fact]
+    public void SavingWhileALoadedGameFadesInKeepsTheLoadedGame()
+    {
+        var (scene, saves, manager, _) = SavedTown();
+        manager.ChangeNow("Scenes/Cave.scene");
+        Assert.True(saves.Load("a"));
+        manager.Update(0.1f);
+        saves.Write("auto"); // an autosave in the middle of the fade
+        saves.Write("auto");
+        Pump(manager);
+        Assert.Equal(42, scene.Find("Chest")!.GetComponent<Counter>()!.Value);
+
+        Assert.Equal("Scenes/Town.scene", saves.Slots().Single(s => s.Name == "auto").Scene);
+        scene.Find("Chest")!.GetComponent<Counter>()!.Value = 0;
+        Assert.True(saves.Load("auto"));
+        Pump(manager);
+        Assert.Equal(42, scene.Find("Chest")!.GetComponent<Counter>()!.Value);
+    }
+
+    [Fact]
+    public void ASaveWhoseSceneIsGoneLeavesTheGameAsItWas()
+    {
+        var (scene, saves, manager, chest) = SavedTown();
+        var file = saves.PathOf("a");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("Scenes/Town.scene", "Scenes/Gone.scene"));
+        Assert.True(saves.Load("a"));
+        Pump(manager);
+        Assert.Equal(1, saves.Data.Get("coins", 0));
+        chest.Value = 99;
+        saves.Write("b"); // this save has the scene's state again
+        chest.Value = 0;
+        Assert.True(saves.Load("b"));
+        Pump(manager);
+        Assert.Equal(99, scene.Find("Chest")!.GetComponent<Counter>()!.Value);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{\"scene\": 5}")]
+    [InlineData("null")]
+    [InlineData("{")]
+    public void AFileThatIsNoSaveIsRefused(string text)
+    {
+        var (_, saves, _, _) = SavedTown();
+        File.WriteAllText(saves.PathOf("bad"), text);
+        Assert.False(saves.Load("bad"));
+        Assert.Equal(1, saves.Data.Get("coins", 0));
+    }
+
+    [Fact]
+    public void AnAdditiveLoadThatTheSceneChangeOvertookIsReported()
+    {
+        WriteScenes();
+        var scene = SceneSerializer.Load("Scenes/Town.scene");
+        var manager = new SceneManager(() => scene);
+        bool completed = false;
+        var load = manager.LoadAdditive("Scenes/Cave.scene");
+        load.Completed += _ => completed = true;
+        manager.ChangeNow("Scenes/Cave.scene");
+        Assert.True(completed && load.IsDone);
+        Assert.NotNull(load.Error);
+    }
+
     [Fact]
     public void NewGameForgetsSceneState()
     {

@@ -229,7 +229,7 @@ public static class Prefabs
             throw new InvalidOperationException($"'{Path.GetFileNameWithoutExtension(path)}' can't contain itself, also not through another prefab.");
         var full = Assets.Path(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        System.IO.File.WriteAllText(full, json);
+        SafeFile.WriteAllText(full, json);
         Forget(path);
         Library[path] = Resolve(path, data);
     }
@@ -442,23 +442,14 @@ public static class Prefabs
         var (type, index) = IdentityOf(e, c);
         var values = data.Nodes.FirstOrDefault(n => n.Id == source)?.Components.FirstOrDefault(x => x.Type == type && x.Index == index).Data;
         if (values is null || !values.TryGetPropertyValue(m.Name, out var stored)) return;
-        if (m.Type == typeof(Entity))
-            m.SetValue(c, ParseGuid(stored) is { } g && Map(root).TryGetValue(g, out var t) ? t : null);
-        else m.SetValue(c, SceneSerializer.ReadValue(stored, m.Type));
+        m.SetValue(c, MemberValues.Read(stored, m.Type, Map(root).GetValueOrDefault));
     }
 
     static bool SameValue(Component c, ComponentMember m, JsonNode? stored, Dictionary<Guid, Entity> map)
     {
-        var value = m.GetValue(c);
-        if (m.Type == typeof(Entity))
-        {
-            // Compare what the prefab's reference means in this instance (its own entity, or nothing when that
-            // entity was deleted) with what the instance points at. References outside the instance are overrides.
-            var expected = ParseGuid(stored) is { } g && map.TryGetValue(g, out var mapped) ? mapped : null;
-            var actual = value is Entity { IsDestroyed: false } target ? target : null;
-            return expected == actual;
-        }
-        try { return Equals(SceneSerializer.ReadValue(stored, m.Type), value); }
+        // For references this compares what the prefab's one means in this instance (its own entity, or nothing when that
+        // was deleted) with what the instance points at. References outside the instance are overrides.
+        try { return MemberValues.Same(MemberValues.Read(stored, m.Type, map.GetValueOrDefault), m.GetValue(c), m.Type); }
         catch (Exception e) when (e is FormatException or InvalidOperationException or ArgumentException or JsonException) { return false; }
     }
 
@@ -476,7 +467,7 @@ public static class Prefabs
         var created = new HashSet<Entity>();
         var added = new List<Component>();
         var changed = new HashSet<Component>();
-        var references = new List<(Component Component, ComponentMember Member, Guid? Id)>();
+        var references = new List<(Component Component, ComponentMember Member, JsonNode? Value)>();
 
         foreach (var node in data.Nodes)
         {
@@ -534,22 +525,8 @@ public static class Prefabs
                 {
                     if (IsRootPlacement(c, m, isRoot) || !values.TryGetPropertyValue(m.Name, out var stored)) continue;
                     if (!isNew && !fresh && overrides.Contains($"{key}/{m.Name}")) continue;
-                    if (m.Type == typeof(Entity))
-                    {
-                        references.Add((c, m, ParseGuid(stored)));
-                        continue;
-                    }
-                    try
-                    {
-                        var v = SceneSerializer.ReadValue(stored, m.Type);
-                        if (Equals(v, m.GetValue(c))) continue;
-                        m.SetValue(c, v);
-                        changed.Add(c);
-                    }
-                    catch (Exception ex) when (ex is FormatException or InvalidOperationException or ArgumentException or JsonException)
-                    {
-                        Log.Warn($"Prefab '{data.Name}': could not read {c.GetType().Name}.{m.Name}: {ex.Message}");
-                    }
+                    if (MemberValues.HoldsReferences(m.Type)) references.Add((c, m, stored)); // once everything is there
+                    else Take(c, m, stored);
                 }
             }
 
@@ -570,12 +547,22 @@ public static class Prefabs
             if (e != root && !e.IsDestroyed && (!ids.Contains(source) || overrides.Contains(Key(source, "deleted"))))
                 scene.Destroy(e);
 
-        foreach (var (c, m, id) in references)
+        foreach (var (c, m, stored) in references) Take(c, m, stored);
+
+        void Take(Component c, ComponentMember m, JsonNode? stored)
         {
-            var target = id is { } g && map.TryGetValue(g, out var t) && !t.IsDestroyed ? t : null;
-            if (ReferenceEquals(m.GetValue(c), target)) continue;
-            m.SetValue(c, target);
-            changed.Add(c);
+            try
+            {
+                var value = MemberValues.Read(stored, m.Type, id => map.TryGetValue(id, out var t) && !t.IsDestroyed ? t : null);
+                var current = m.GetValue(c);
+                if (MemberValues.Same(value, current, m.Type) && !MemberValues.HoldsDead(current, m.Type)) return;
+                m.SetValue(c, value);
+                changed.Add(c);
+            }
+            catch (Exception ex) when (ex is FormatException or InvalidOperationException or ArgumentException or JsonException)
+            {
+                Log.Warn($"Prefab '{data.Name}': could not read {c.GetType().Name}.{m.Name}: {ex.Message}");
+            }
         }
 
         if (wake)

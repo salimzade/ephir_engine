@@ -108,11 +108,32 @@ public sealed class NavAgent : Component, IRenderer
         _next = 0;
     }
 
+    /// <summary>Each agent waits a little differently, so a crowd that set off together doesn't search in the same frame.</summary>
+    float NextLook => RepathInterval * (0.6f + 0.8f * (_order * 0.618034f % 1f));
+
+    NavGrid? _pathGrid;
+    int _pathBuild;
+
+    /// <summary>
+    /// A new search would find the path we have: nothing changed on the grid, and we can still walk straight to the next
+    /// point (we weren't pushed behind a corner).
+    /// </summary>
+    bool PathStillGood(Vector3 destination) =>
+        _reachable && HasPath && destination == _destination && Grid is { } grid && grid == _pathGrid &&
+        grid.Raycast(Transform.Position, _path[_next]) && grid.BuildCount == _pathBuild;
+
+    /// <summary>Looks for the way again when it may have changed.</summary>
+    void Refresh(Vector3 destination)
+    {
+        if (PathStillGood(destination)) _repathTimer = NextLook;
+        else Repath(destination);
+    }
+
     bool Repath(Vector3 destination)
     {
         _destination = destination;
         _hasDestination = true;
-        _repathTimer = RepathInterval;
+        _repathTimer = NextLook;
         _stuckTimer = 0;
         _next = 0;
         if (Grid is not { } grid)
@@ -122,6 +143,7 @@ public sealed class NavAgent : Component, IRenderer
             return _reachable = false;
         }
         _reachable = grid.FindPath(Transform.Position, destination, _path);
+        (_pathGrid, _pathBuild) = (grid, grid.BuildCount);
         if (_path.Count > 1) _next = 1; // the first point is the cell we're standing in
         return _reachable;
     }
@@ -144,11 +166,11 @@ public sealed class NavAgent : Component, IRenderer
                 _path.Clear();
             }
             else if (!_hasDestination || (_repathTimer -= dt) <= 0 || Flat(goal - _destination).Length() > 0.75f)
-                Repath(goal);
+                Refresh(goal);
         }
         else if (_follow is not null) Stop(); // the target was destroyed
         else if (_hasDestination && RepathInterval > 0 && (_repathTimer -= dt) <= 0 && HasPath)
-            Repath(_destination); // walls may have moved
+            Refresh(_destination); // walls may have moved
 
         Vector3 desired = Vector3.Zero;
         if (HasPath)
@@ -221,7 +243,7 @@ public sealed class NavAgent : Component, IRenderer
     bool GoalTaken(Vector3 goal)
     {
         float mine = Flat(Transform.Position - goal).Length();
-        foreach (var other in Scene.FindComponents<NavAgent>())
+        foreach (var other in Scene.ComponentsOf<NavAgent>())
         {
             if (other == this || !other.IsActive) continue;
             float theirs = Flat(other.Transform.Position - goal).Length();
@@ -238,12 +260,12 @@ public sealed class NavAgent : Component, IRenderer
     Vector3 Separation(Vector3 position)
     {
         var push = Vector3.Zero;
-        foreach (var other in Scene.FindComponents<NavAgent>())
+        foreach (var other in Scene.ComponentsOf<NavAgent>())
         {
-            if (other == this || !other.IsActive || !other.AvoidOthers) continue;
+            if (other == this) continue;
             var away = Flat(position - other.Transform.Position);
             float d = away.Length(), reach = Radius + other.Radius + 0.1f;
-            if (d >= reach) continue;
+            if (d >= reach || !other.IsActive || !other.AvoidOthers) continue;
             if (d < 1e-4f) away = new Vector3(MathF.Cos(GetHashCode()), 0, MathF.Sin(GetHashCode())); // same spot: pick a side
             else away /= d;
             push += away * (reach - d) / reach * Speed * 1.5f;

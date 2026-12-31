@@ -9,10 +9,27 @@ namespace Ephir.Scenes;
 [ComponentMenu("Transform")]
 public sealed class Transform : Component
 {
-    Vector3 _euler;
+    Vector3 _position, _euler, _scale = Vector3.One;
     Quaternion _rotation = Quaternion.Identity;
 
-    [Label("Position")] public Vector3 LocalPosition { get; set; }
+    // The matrices are kept until something they are made of changes. A parent's version tells its children that it moved.
+    Matrix4x4 _local, _world;
+    bool _localChanged = true, _worldChanged = true;
+    Transform? _worldParent;
+    int _worldParentVersion, _worldVersion;
+
+    void Changed() => _localChanged = _worldChanged = true;
+
+    [Label("Position")]
+    public Vector3 LocalPosition
+    {
+        get => _position;
+        set
+        {
+            if (value != _position) Changed();
+            _position = value;
+        }
+    }
 
     [Label("Rotation"), Tooltip("Degrees around Y (turn), X (tilt) and Z (roll).")]
     public Vector3 LocalEulerAngles
@@ -22,10 +39,20 @@ public sealed class Transform : Component
         {
             _euler = value;
             _rotation = EulerToQuaternion(value);
+            Changed();
         }
     }
 
-    [Label("Scale")] public Vector3 LocalScale { get; set; } = Vector3.One;
+    [Label("Scale")]
+    public Vector3 LocalScale
+    {
+        get => _scale;
+        set
+        {
+            if (value != _scale) Changed();
+            _scale = value;
+        }
+    }
 
     [NotSerialized]
     public Quaternion LocalRotation
@@ -35,18 +62,45 @@ public sealed class Transform : Component
         {
             _rotation = Quaternion.Normalize(value);
             _euler = QuaternionToEuler(_rotation);
+            Changed();
         }
     }
 
-    public Matrix4x4 LocalMatrix =>
-        Matrix4x4.CreateScale(LocalScale) * Matrix4x4.CreateFromQuaternion(_rotation) * Matrix4x4.CreateTranslation(LocalPosition);
+    public Matrix4x4 LocalMatrix
+    {
+        get
+        {
+            if (!_localChanged) return _local;
+            _local = Matrix4x4.CreateScale(_scale) * Matrix4x4.CreateFromQuaternion(_rotation) * Matrix4x4.CreateTranslation(_position);
+            _localChanged = false;
+            return _local;
+        }
+    }
 
-    public Matrix4x4 WorldMatrix => Entity.Parent is { } p ? LocalMatrix * p.Transform.WorldMatrix : LocalMatrix;
+    public Matrix4x4 WorldMatrix
+    {
+        get
+        {
+            RefreshWorld();
+            return _world;
+        }
+    }
+
+    /// <summary>Brings <see cref="_world"/> up to date and returns its version, which changes whenever the matrix does.</summary>
+    int RefreshWorld()
+    {
+        var parent = Entity.Parent?.Transform;
+        int parentVersion = parent?.RefreshWorld() ?? 0;
+        if (!_worldChanged && parent == _worldParent && parentVersion == _worldParentVersion) return _worldVersion;
+        _world = parent is null ? LocalMatrix : LocalMatrix * parent._world;
+        (_worldChanged, _worldParent, _worldParentVersion) = (false, parent, parentVersion);
+        return ++_worldVersion;
+    }
 
     [NotSerialized]
     public Vector3 Position
     {
-        get => WorldMatrix.Translation;
+        get => Entity.Parent is null ? _position : WorldMatrix.Translation;
         set
         {
             if (Entity.Parent is { } p && Matrix4x4.Invert(p.Transform.WorldMatrix, out var inv))

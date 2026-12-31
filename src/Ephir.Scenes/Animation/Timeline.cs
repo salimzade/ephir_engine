@@ -210,7 +210,8 @@ sealed class TimelineBinding
     }
 
     /// <summary>Entity references are ids inside one scene, which a timeline in a prefab couldn't follow; timelines don't nest.</summary>
-    public static bool CanAnimate(ComponentMember m) => m.Type != typeof(Entity) && m.Type != typeof(Timeline);
+    public static bool CanAnimate(ComponentMember m) =>
+        m.Type != typeof(Timeline) && !MemberValues.HoldsReferences(m.Type) && MemberValues.ElementType(m.Type) is null;
 
     public object? Current
     {

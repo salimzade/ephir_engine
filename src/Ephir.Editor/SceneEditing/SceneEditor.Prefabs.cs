@@ -214,22 +214,24 @@ sealed partial class SceneEditor
         });
     }
 
-    void SavePrefab()
+    bool SavePrefab()
     {
         if (Scene.Roots.Count != 1)
         {
             _toasts.Push("A prefab has one root", "Put everything under a single entity, then save.", ToastKind.Warning, 6);
-            return;
+            return false;
         }
         try
         {
             Prefabs.Save(Scene.Roots[0], _prefabPath!);
             Dirty = false;
             _toasts.Push("Prefab saved", $"{_prefabPath} · copies update when you go back to the scene", ToastKind.Success, 4);
+            return true;
         }
         catch (Exception e)
         {
             _toasts.Push("Could not save the prefab", e.Message, ToastKind.Error, 8);
+            return false;
         }
     }
 

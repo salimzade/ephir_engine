@@ -97,9 +97,7 @@ sealed class AnimationDocument
     /// <summary>Through a temporary file, so the game never reads half of it.</summary>
     void Write(string text)
     {
-        var temporary = Path + ".tmp";
-        File.WriteAllText(temporary, text);
-        File.Move(temporary, Path, overwrite: true);
+        SafeFile.WriteAllText(Path, text);
         _stamp = File.GetLastWriteTimeUtc(Path);
         _saved = text;
         Error = null;

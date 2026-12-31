@@ -102,5 +102,5 @@ public sealed class GameSettings
 
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public void Save() => File.WriteAllText(Assets.Path(FileName), ToJson());
+    public void Save() => SafeFile.WriteAllText(Assets.Path(FileName), ToJson());
 }

@@ -94,11 +94,18 @@ public sealed class ScriptCompiler
         catch { return false; }
     }
 
+    /// <summary>What <c>dotnet run</c> defines for a game with the editor, so <c>#if</c> means the same after a reload.</summary>
+    static readonly string[] Symbols =
+    [
+        "EPHIR_EDITOR", "DEBUG", "TRACE", "NET", "NETCOREAPP", $"NET{Environment.Version.Major}_0",
+        .. Enumerable.Range(5, Environment.Version.Major - 4).Select(v => $"NET{v}_0_OR_GREATER"),
+    ];
+
     /// <summary>Compiles every script. Safe to call from a background thread.</summary>
     public ScriptBuild Compile()
     {
         var watch = Stopwatch.StartNew();
-        var parse = new CSharpParseOptions(LanguageVersion.Latest);
+        var parse = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: Symbols);
         var trees = new List<SyntaxTree>();
         int fileCount = 0;
         foreach (var file in Files())

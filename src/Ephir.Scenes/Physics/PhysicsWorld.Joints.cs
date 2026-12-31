@@ -36,7 +36,7 @@ public sealed partial class PhysicsWorld
 
     void SyncJoints()
     {
-        foreach (var joint in _scene.FindComponents<Joint>())
+        foreach (var joint in _scene.ComponentsOf<Joint>())
         {
             if (!joint.IsActive || joint.Body is not { } rb || !_bodies.TryGetValue(rb, out var a)) continue;
             BodyState? b = null;

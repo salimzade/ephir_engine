@@ -63,6 +63,27 @@ public abstract class EphirGame : IDisposable
 
     string? _screenshotPath;
 
+    /// <summary>Where F12 puts screenshots.</summary>
+    protected virtual string ScreenshotFolder => "Screenshots";
+
+    /// <summary>Writes a captured frame. A folder that can't be written to is logged: it must not end the game.</summary>
+    internal static bool SaveScreenshot(string path, int width, int height, byte[] rgba)
+    {
+        try
+        {
+            path = Path.GetFullPath(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Png.Write(path, width, height, rgba);
+            Log.Info($"Screenshot saved: {path}");
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Log.Error($"Screenshot {path} could not be saved: {e.Message}");
+            return false;
+        }
+    }
+
     /// <summary>Background color used by the default <see cref="Render"/>.</summary>
     public Color ClearColor { get; set; } = Color.EphirNight;
 
@@ -163,12 +184,20 @@ public abstract class EphirGame : IDisposable
         int fpsFrames = 0;
         float fps = 0;
 
-        while (!Window.IsClosing)
+        bool Closing()
+        {
+            if (!Window.IsClosing) return false;
+            if (Overlay?.AllowClose() ?? true) return true;
+            Window.CancelClose();
+            return false;
+        }
+
+        while (!Closing())
         {
             Window.PollEvents();
-            if (Window.IsClosing) break;
+            if (Closing()) break;
             if (_inputWatcher?.PollChanged() == true) LoadInputActions(reload: true);
-            if (Input.WasPressed(Key.F12)) Screenshot(Path.Combine("Screenshots", $"ephir-{DateTime.Now:yyyyMMdd-HHmmss}.png"));
+            if (Input.WasPressed(Key.F12)) Screenshot(Path.Combine(ScreenshotFolder, $"ephir-{DateTime.Now:yyyyMMdd-HHmmss}.png"));
 
             double now = clock.Elapsed.TotalSeconds;
             double frameTime = Math.Min(now - previous, MaxFrameTime);
@@ -221,12 +250,7 @@ public abstract class EphirGame : IDisposable
                 if (_screenshotPath is { } shot && Graphics.CanCapture)
                 {
                     _screenshotPath = null;
-                    frame.Capture((w, h, rgba) =>
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(shot))!);
-                        Png.Write(shot, w, h, rgba);
-                        Log.Info($"Screenshot saved: {Path.GetFullPath(shot)}");
-                    });
+                    frame.Capture((w, h, rgba) => SaveScreenshot(shot, w, h, rgba));
                 }
                 Graphics.EndFrame();
                 if (!loading) AutoScreenshot(shown++);

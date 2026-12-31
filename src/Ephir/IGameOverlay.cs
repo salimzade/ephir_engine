@@ -29,6 +29,12 @@ public interface IGameOverlay : IDisposable
     /// <summary>Whether the game should run its update this frame (false while paused).</summary>
     bool ShouldUpdateGame();
 
+    /// <summary>
+    /// Called when the window is about to close (its close button, or <see cref="EphirGame.Exit"/>). Return false to keep
+    /// it open, for example to ask about unsaved work first; call <see cref="EphirGame.Exit"/> again once that's settled.
+    /// </summary>
+    bool AllowClose() => true;
+
     /// <summary>Renders the frame. Call <paramref name="renderGame"/> to draw the game wherever the overlay wants it.</summary>
     void Render(Frame frame, Action<Frame> renderGame);
 }

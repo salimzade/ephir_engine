@@ -225,6 +225,21 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         }
     }
 
+    bool _closing;
+
+    /// <summary>Asks about unsaved changes before the window closes.</summary>
+    public bool AllowClose()
+    {
+        if (_closing || IsLoading || _scene is not { HasUnsavedChanges: true } scene) return true;
+        _visible = true; // the question is drawn by the editor
+        scene.WhenAllSaved(() =>
+        {
+            _closing = true;
+            _game.Exit();
+        });
+        return false;
+    }
+
     // ---------------------------------------------------------------- frame hooks
 
     public void BeginFrame(GameTime time)

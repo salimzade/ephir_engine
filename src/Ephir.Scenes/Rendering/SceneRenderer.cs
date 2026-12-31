@@ -125,18 +125,23 @@ public sealed class SceneRenderer : IDisposable
         _ctx.Scene = scene;
         _ctx.IsEditorView = editorView;
 
-        foreach (var e in scene.All())
+        foreach (var r in scene.ComponentsOf<IRenderer>())
         {
-            if (!e.ActiveInHierarchy) continue;
-            foreach (var c in e.Components)
-                if (c.Enabled && c is IRenderer r) scene.SafeCall(c, () => r.Render(_ctx), "Render");
+            if (r is not Component { IsActive: true, IsRemoved: false } c) continue;
+            try { r.Render(_ctx); }
+            catch (Exception e) { scene.ReportError(c, e, "Render"); }
         }
         extra?.Invoke(_ctx);
 
         var pass = frame.BeginPass(clear);
         bool readsDepth = false;
-        foreach (var feature in _active.OrderBy(f => f.Order))
+        int count = _active.Count;
+        for (int i = 1; i < count; i++) // the few features by order; equal ones stay as they came
+        for (int j = i; j > 0 && _active[j].Order < _active[j - 1].Order; j--)
+            (_active[j], _active[j - 1]) = (_active[j - 1], _active[j]);
+        for (int i = 0; i < count; i++)
         {
+            var feature = _active[i];
             if (feature.ReadsDepth != readsDepth)
             {
                 readsDepth = feature.ReadsDepth;

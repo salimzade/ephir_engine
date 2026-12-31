@@ -39,7 +39,7 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     [Tooltip("Only colliders on these layers make floors and walls (a bit mask; -1: all).")]
     public int LayerMask = Layers.All;
 
-    [Tooltip("Rebuild every so often while playing, so built or broken walls change the paths. 0: only on Rebuild().")]
+    [Tooltip("Seconds between looks at the colliders while playing: when walls were built, moved or broken, the grid is rebuilt and paths change. 0: only on MarkDirty() or Build().")]
     public float RebuildInterval = 0.5f;
 
     [Tooltip("Show the cells in the editor's Scene view all the time, not only while the grid is selected: walkable green, blocked red, cheaper blue, dearer yellow.")]
@@ -57,11 +57,16 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     float[] _cost = []; // 0: blocked
     int[] _region = [];
     float _rebuildTimer;
-    bool _dirty = true;
-    readonly Dictionary<int, float> _gScore = [];
-    readonly Dictionary<int, int> _cameFrom = [];
+    bool _dirty = true, _lookForChanges;
+    int _builtSettings;
+    HashSet<Source> _builtFrom = [], _sources = []; // what the cells were scanned from, and room for the next look
+
+    // The path search, per cell. An entry counts only when its stamp is this search's, so nothing has to be cleared.
+    float[] _gScore = [];
+    int[] _cameFrom = [], _seen = [], _closed = [];
+    int _search;
     readonly PriorityQueue<int, float> _open = new();
-    readonly HashSet<int> _closed = [];
+    readonly List<int> _cells = [], _corners = [];
 
     /// <summary>Cells along X and Z.</summary>
     public int Width => _width;
@@ -70,7 +75,7 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     /// <summary>World position of cell (0, 0)'s corner.</summary>
     public Vector3 Origin => Transform.Position;
 
-    /// <summary>Times the grid has been built (tests and tools).</summary>
+    /// <summary>Times the grid has been built or brought up to date (tests and tools).</summary>
     public int BuildCount { get; private set; }
 
     /// <summary>Asks for a rebuild before the next query (walls were built or knocked down).</summary>
@@ -80,9 +85,9 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     public static NavGrid? For(Scene scene, Vector3 position)
     {
         NavGrid? any = null;
-        foreach (var g in scene.FindComponents<NavGrid>())
+        foreach (var g in scene.ComponentsOf<NavGrid>())
         {
-            if (!g.IsActive) continue;
+            if (!g.IsActive || g.IsRemoved) continue;
             any ??= g;
             var local = position - g.Transform.Position;
             if (local.X >= 0 && local.Z >= 0 && local.X <= g.Size.X && local.Z <= g.Size.Y) return g;
@@ -99,13 +104,79 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         if (_rebuildTimer <= 0)
         {
             _rebuildTimer = RebuildInterval;
-            _dirty = true;
+            _lookForChanges = true;
         }
     }
 
     void EnsureBuilt()
     {
         if (_dirty || _width == 0) Build();
+        else if (_lookForChanges)
+        {
+            _lookForChanges = false;
+            ScanChanges();
+        }
+    }
+
+    /// <summary>A standing collider or an area as the grid sees it: where it is (X and Z) and a hash of everything about it.</summary>
+    readonly record struct Source(int Hash, Vector2 Min, Vector2 Max);
+
+    int SettingsHash() => HashCode.Combine(Origin, Size, CellSize, HashCode.Combine(AgentRadius, AgentHeight, StepHeight, MaxSlope, ScanHeight, LayerMask));
+
+    void CollectSources(HashSet<Source> sources)
+    {
+        sources.Clear();
+        foreach (var c in Scene.ComponentsOf<Collider>())
+        {
+            if (c.IsTrigger || !c.IsActive || c.AttachedRigidbody is not null) continue;
+            var shape = c.WorldShape(Vector3.Abs(c.Transform.LossyScale));
+            var (center, rotation) = (c.WorldCenter, c.Transform.Rotation);
+            var half = shape.Type switch
+            {
+                ShapeType.Box => Vector3.Abs(Vector3.Transform(new Vector3(shape.Size.X / 2, 0, 0), rotation)) +
+                                 Vector3.Abs(Vector3.Transform(new Vector3(0, shape.Size.Y / 2, 0), rotation)) +
+                                 Vector3.Abs(Vector3.Transform(new Vector3(0, 0, shape.Size.Z / 2), rotation)),
+                ShapeType.Sphere => new Vector3(shape.Size.X),
+                _ => Vector3.Abs(Vector3.Transform(new Vector3(0, shape.Size.Y / 2, 0), rotation)) + new Vector3(shape.Size.X),
+            };
+            sources.Add(new Source(HashCode.Combine(c.PhysicsId, c.Layer, shape, center, rotation),
+                new Vector2(center.X - half.X, center.Z - half.Z), new Vector2(center.X + half.X, center.Z + half.Z)));
+        }
+        foreach (var a in Scene.ComponentsOf<NavArea>())
+        {
+            if (!a.IsActive) continue;
+            var box = a.WorldBounds;
+            sources.Add(new Source(HashCode.Combine(box, a.Blocked, a.Cost), new Vector2(box.Min.X, box.Min.Z), new Vector2(box.Max.X, box.Max.Z)));
+        }
+    }
+
+    /// <summary>Scans the cells around whatever was added, removed or changed since they were scanned last.</summary>
+    void ScanChanges()
+    {
+        if (SettingsHash() != _builtSettings)
+        {
+            Build();
+            return;
+        }
+        CollectSources(_sources);
+        if (_sources.SetEquals(_builtFrom)) return;
+        var stale = new bool[_cost.Length];
+        float cell = MathF.Max(0.05f, CellSize);
+        // An agent's body reaches this far from the middle of its cell.
+        var reach = new Vector2(AgentRadius + 0.1f) / cell;
+        var corner = new Vector2(Origin.X, Origin.Z);
+        void Mark(Source s)
+        {
+            Vector2 min = (s.Min - corner) / cell - reach, max = (s.Max - corner) / cell + reach;
+            int x1 = (int)MathF.Min(_width - 1, max.X), z1 = (int)MathF.Min(_depth - 1, max.Y);
+            for (int z = (int)MathF.Max(0, min.Y); z <= z1; z++)
+            for (int x = (int)MathF.Max(0, min.X); x <= x1; x++)
+                stale[Index(x, z)] = true;
+        }
+        foreach (var s in _sources) if (!_builtFrom.Contains(s)) Mark(s);
+        foreach (var s in _builtFrom) if (!_sources.Contains(s)) Mark(s);
+        (_builtFrom, _sources) = (_sources, _builtFrom);
+        Scan(stale);
     }
 
     // ---------------------------------------------------------------- building
@@ -113,8 +184,9 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     /// <summary>Scans the colliders now. Queries build the grid on demand; call this after big changes.</summary>
     public void Build()
     {
-        _dirty = false;
-        BuildCount++;
+        _dirty = _lookForChanges = false;
+        _builtSettings = SettingsHash();
+        CollectSources(_builtFrom);
         float cell = MathF.Max(0.05f, CellSize);
         _width = Math.Clamp((int)MathF.Ceiling(Size.X / cell), 1, 1024);
         _depth = Math.Clamp((int)MathF.Ceiling(Size.Y / cell), 1, 1024);
@@ -124,9 +196,21 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
             _height = new float[n];
             _cost = new float[n];
             _region = new int[n];
+            _gScore = new float[n];
+            _cameFrom = new int[n];
+            _seen = new int[n];
+            _closed = new int[n];
+            _search = 0;
         }
+        Scan(null);
+    }
 
-        var areas = Scene.FindComponents<NavArea>().Where(a => a.IsActive).ToList();
+    /// <summary>Looks at the ground of the cells marked in <paramref name="stale"/>, or of all of them.</summary>
+    void Scan(bool[]? stale)
+    {
+        BuildCount++;
+        float cell = MathF.Max(0.05f, CellSize);
+        var areas = Scene.ComponentsOf<NavArea>().Where(a => a.IsActive).ToList();
         var origin = Origin;
         float minUp = MathF.Cos(MaxSlope * MathF.PI / 180f);
         // The clearance box starts above step height (anything lower can be stepped over) and is a hair narrower than
@@ -140,6 +224,7 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         for (int x = 0; x < _width; x++)
         {
             int i = z * _width + x;
+            if (stale is not null && !stale[i]) continue;
             var top = origin + new Vector3((x + 0.5f) * cell, ScanHeight, (z + 0.5f) * cell);
             _cost[i] = 0;
             _height[i] = origin.Y;
@@ -168,6 +253,8 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
             }
             _cost[i] = MathF.Max(0, cost);
         }
+        _minCost = 1f;
+        foreach (var c in _cost) if (c > 0 && c < _minCost) _minCost = c;
         FloodRegions();
     }
 
@@ -343,7 +430,8 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         }
 
         if (!AStar(start, goal)) return false; // can't happen inside one region, but stay safe
-        var cells = new List<int>();
+        var cells = _cells;
+        cells.Clear();
         for (int c = goal; ; c = _cameFrom[c])
         {
             cells.Add(c);
@@ -382,13 +470,10 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
 
     bool AStar(int start, int goal)
     {
-        _gScore.Clear();
-        _cameFrom.Clear();
         _open.Clear();
-        _closed.Clear();
-        _minCost = 1f;
-        foreach (var c in _cost) if (c > 0 && c < _minCost) _minCost = c;
+        _search++;
 
+        _seen[start] = _search;
         _gScore[start] = 0;
         _cameFrom[start] = start;
         _open.Enqueue(start, Heuristic(start, goal));
@@ -396,16 +481,18 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         while (_open.TryDequeue(out int current, out _))
         {
             if (current == goal) return true;
-            if (!_closed.Add(current)) continue;
+            if (_closed[current] == _search) continue;
+            _closed[current] = _search;
             float g = _gScore[current];
             int count = Neighbors(current, neighbors, out int diagonals);
             for (int k = 0; k < count; k++)
             {
                 int nb = neighbors[k];
-                if (_closed.Contains(nb)) continue;
+                if (_closed[nb] == _search) continue;
                 float step = ((diagonals >> k) & 1) != 0 ? Diagonal : 1f;
                 float tentative = g + step * (_cost[current] + _cost[nb]) * 0.5f;
-                if (_gScore.TryGetValue(nb, out var old) && tentative >= old) continue;
+                if (_seen[nb] == _search && tentative >= _gScore[nb]) continue;
+                _seen[nb] = _search;
                 _gScore[nb] = tentative;
                 _cameFrom[nb] = current;
                 _open.Enqueue(nb, tentative + Heuristic(nb, goal));
@@ -418,7 +505,9 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     List<int> Smooth(List<int> cells)
     {
         if (cells.Count <= 2) return cells;
-        var result = new List<int> { cells[0] };
+        var result = _corners;
+        result.Clear();
+        result.Add(cells[0]);
         int anchor = 0;
         for (int i = 2; i < cells.Count; i++)
         {
@@ -445,9 +534,8 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         // Walk the segment with a corridor as wide as the agent: test the line and the lines offset by ±0.45 cell.
         var dir = new Vector2(x1 - x0, z1 - z0);
         var side = dir.LengthSquared() > 0 ? Vector2.Normalize(new Vector2(-dir.Y, dir.X)) * 0.45f : Vector2.Zero;
-        foreach (var offset in new[] { Vector2.Zero, side, -side })
-            if (!Supercover(new Vector2(x0 + 0.5f, z0 + 0.5f) + offset, new Vector2(x1 + 0.5f, z1 + 0.5f) + offset, maxCost)) return false;
-        return true;
+        Vector2 from = new(x0 + 0.5f, z0 + 0.5f), to = new(x1 + 0.5f, z1 + 0.5f);
+        return Supercover(from, to, maxCost) && Supercover(from + side, to + side, maxCost) && Supercover(from - side, to - side, maxCost);
     }
 
     /// <summary>Visits every cell a segment (in cell units) touches; false if one is blocked, costlier or a step too high.</summary>
@@ -476,7 +564,8 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     {
         if (!ctx.IsEditorView || !(AlwaysShow || (_selected && !Scene.IsPlaying))) return;
         if (!Scene.IsPlaying && _width == 0) _dirty = true;
-        if (!Scene.IsPlaying && (_dirty || _width == 0 || ++_editRefresh % 60 == 0)) Build(); // pick up edits about once a second
+        if (!Scene.IsPlaying && ++_editRefresh % 60 == 0) _lookForChanges = true; // pick up edits about once a second
+        if (!Scene.IsPlaying) EnsureBuilt();
         float cell = MathF.Max(0.05f, CellSize);
         var size = new Vector2(cell * 0.86f);
         var white = ctx.Textures.White;

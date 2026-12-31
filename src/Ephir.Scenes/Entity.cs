@@ -16,7 +16,13 @@ public sealed class Entity
     public Entity? Parent { get; private set; }
     public IReadOnlyList<Entity> Children => _children;
     public IReadOnlyList<Component> Components => _components;
+
+    /// <summary><see cref="Components"/> as the list itself, which loops without allocating.</summary>
+    internal List<Component> ComponentList => _components;
     public bool IsDestroyed { get; internal set; }
+
+    /// <summary>Its OnDestroy calls are running: destroying it again must do nothing.</summary>
+    internal bool IsDestroying;
 
     public string Name
     {
@@ -27,7 +33,15 @@ public sealed class Entity
     /// <summary>Inactive entities (and their children) don't update or render.</summary>
     public bool Active { get; set; } = true;
 
-    public bool ActiveInHierarchy => Active && (Parent?.ActiveInHierarchy ?? true);
+    public bool ActiveInHierarchy
+    {
+        get
+        {
+            for (var e = this; e is not null; e = e.Parent)
+                if (!e.Active) return false;
+            return true;
+        }
+    }
 
     // ---------------------------------------------------------------- prefabs
 
@@ -109,8 +123,8 @@ public sealed class Entity
     public bool RemoveComponent(Component component)
     {
         if (component is Transform || !_components.Remove(component)) return false;
-        Scene.SafeCall(component, component.OnDestroy, "OnDestroy");
         Scene.Touch();
+        Scene.CallOnDestroy(component);
         return true;
     }
 
@@ -169,6 +183,13 @@ public sealed class Entity
     }
 
     internal void DetachChild(Entity child) => _children.Remove(child);
+
+    /// <summary>Adds this entity and all of its descendants to <paramref name="list"/>, depth first.</summary>
+    internal void CollectTree(List<Entity> list)
+    {
+        list.Add(this);
+        foreach (var child in _children) child.CollectTree(list);
+    }
 
     /// <summary>This entity and all of its descendants, depth first.</summary>
     public IEnumerable<Entity> SelfAndDescendants()

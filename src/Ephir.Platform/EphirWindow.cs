@@ -104,6 +104,13 @@ public sealed class EphirWindow : IDisposable
     public bool IsClosing => _window.IsClosing;
     public void Close() => _window.Close();
 
+    /// <summary>Keeps the window open after <see cref="IsClosing"/> turned true, and brings it back when it was minimized.</summary>
+    public void CancelClose()
+    {
+        _window.IsClosing = false;
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+    }
+
     public string Title
     {
         get => _window.Title;

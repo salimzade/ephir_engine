@@ -29,10 +29,11 @@ public static partial class SceneSerializer
     }
 
     /// <summary>Keeps vectors and colors on one line: [1, 0.5, 0] instead of one number per line.</summary>
-    internal static string Compact(string json) => NumberArray().Replace(json, m =>
+    internal static string Compact(string json) => NumberArray().Replace(json, m => !m.Groups[1].Success ? m.Value :
         "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]");
 
-    [GeneratedRegex(@"\[\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
+    // Texts are matched first and left alone: "[1,2]" in one of them isn't an array.
+    [GeneratedRegex(@"""[^""\\]*(?:\\.[^""\\]*)*""|\[\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
     private static partial Regex NumberArray();
 
     /// <summary>Builds a new scene from JSON. Components get <see cref="Component.Awake"/> once everything is loaded.</summary>
@@ -48,7 +49,7 @@ public static partial class SceneSerializer
     {
         var full = Assets.Path(assetPath);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        File.WriteAllText(full, ToJson(scene));
+        SafeFile.WriteAllText(full, ToJson(scene));
         scene.Path = assetPath;
     }
 
@@ -109,7 +110,7 @@ public static partial class SceneSerializer
         var idMap = new Dictionary<Guid, Guid>();
         var created = new List<Entity>();
         var tops = new List<Entity>();
-        var references = new List<(Component Component, ComponentMember Member, Guid Id)>();
+        var references = new List<(Component Component, ComponentMember Member, JsonNode? Value)>();
         var survivors = skipPersistent ? Persistent.Roots(scene) : null;
         var skipped = new Dictionary<Guid, Entity?>(); // skipped data id -> the surviving entity it stands for
 
@@ -159,11 +160,8 @@ public static partial class SceneSerializer
             }
         }
 
-        foreach (var (component, member, refId) in references)
-        {
-            var target = idMap.TryGetValue(refId, out var mapped) ? scene.FindById(mapped) : scene.FindById(refId);
-            member.SetValue(component, target);
-        }
+        Entity? Referenced(Guid id) => scene.FindById(idMap.GetValueOrDefault(id, id));
+        foreach (var (component, member, value) in references) ReadValue(component, member, value, Referenced);
 
         // Prefab instances catch up with their prefab (it may have changed since the scene was saved).
         foreach (var root in created.Where(e => sync && e.PrefabPath is not null).ToList())
@@ -212,28 +210,26 @@ public static partial class SceneSerializer
 
         var data = new JsonObject();
         foreach (var m in Members.Of(c.GetType()))
-            data[m.Name] = m.GetValue(c) is Entity target ? idOf(target)?.ToString("N") : WriteValue(m.GetValue(c));
+            data[m.Name] = MemberValues.Write(m.GetValue(c), m.Type, idOf);
         return new JsonObject { ["type"] = c.GetType().FullName, ["data"] = data };
     }
 
-    static void ReadValues(Component component, JsonObject values, List<(Component, ComponentMember, Guid)> references)
+    static void ReadValues(Component component, JsonObject values, List<(Component, ComponentMember, JsonNode?)> references)
     {
         foreach (var m in Members.Of(component.GetType()))
         {
             if (!values.TryGetPropertyValue(m.Name, out var node)) continue;
-            try
-            {
-                if (m.Type == typeof(Entity))
-                {
-                    if (ParseGuid(node) is { } id) references.Add((component, m, id));
-                    continue;
-                }
-                m.SetValue(component, ReadValue(node, m.Type));
-            }
-            catch (Exception e) when (e is FormatException or InvalidOperationException or ArgumentException or JsonException)
-            {
-                Log.Warn($"Could not read {component.GetType().Name}.{m.Name} on '{component.Entity.Name}': {e.Message}");
-            }
+            if (MemberValues.HoldsReferences(m.Type)) references.Add((component, m, node));
+            else ReadValue(component, m, node, _ => null);
+        }
+    }
+
+    static void ReadValue(Component component, ComponentMember m, JsonNode? node, Func<Guid, Entity?> find)
+    {
+        try { m.SetValue(component, MemberValues.Read(node, m.Type, find)); }
+        catch (Exception e) when (e is FormatException or InvalidOperationException or ArgumentException or JsonException)
+        {
+            Log.Warn($"Could not read {component.GetType().Name}.{m.Name} on '{component.Entity.Name}': {e.Message}");
         }
     }
 
@@ -242,6 +238,7 @@ public static partial class SceneSerializer
         null => null,
         bool b => b,
         int i => i,
+        long l => l,
         float f => f,
         double d => d,
         string s => s,
@@ -263,6 +260,7 @@ public static partial class SceneSerializer
         if (node is null) return type.IsValueType ? Activator.CreateInstance(type) : null;
         if (type == typeof(bool)) return node.GetValue<bool>();
         if (type == typeof(int)) return (int)Math.Round(Number(node));
+        if (type == typeof(long)) return node is JsonValue v && v.TryGetValue<long>(out var l) ? l : (long)Math.Round(Number(node));
         if (type == typeof(float)) return (float)Number(node);
         if (type == typeof(double)) return Number(node);
         if (type == typeof(string)) return node.GetValue<string>();

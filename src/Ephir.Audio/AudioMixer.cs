@@ -201,23 +201,31 @@ public sealed class AudioMixer
         get { lock (_lock) return _voices.Count; }
     }
 
-    /// <summary>Most voices at once; when full, the quietest-sounding oldest one-shot makes room.</summary>
+    /// <summary>Most voices at once; when full, the oldest one-shot makes room (or the oldest loop when there are only loops).</summary>
     public int MaxVoices { get; set; } = 64;
 
-    public AudioVoice Play(AudioClip clip, string bus = "Effects")
+    public AudioVoice Play(AudioClip clip, string bus = "Effects") => Start(new AudioVoice(clip, Bus(bus)));
+
+    /// <summary>Starts a voice that is already set up: from here on the output thread may be playing it.</summary>
+    internal AudioVoice Start(AudioVoice voice)
     {
-        var voice = new AudioVoice(clip, Bus(bus));
         lock (_lock)
         {
-            if (_voices.Count >= MaxVoices)
+            while (_voices.Count > 0 && _voices.Count >= MaxVoices)
             {
-                var victim = _voices.FirstOrDefault(v => !v.Loop) ?? _voices[0];
-                victim._finished = true;
+                int victim = _voices.FindIndex(v => v._finished);
+                if (victim < 0) victim = Math.Max(0, _voices.FindIndex(v => !v.Loop));
+                var dropped = _voices[victim];
+                dropped._finished = true;
+                _voices.RemoveAt(victim);
+                if (dropped.Clip.Samples is null) _dropped.Add(dropped);
             }
             _voices.Add(voice);
         }
         return voice;
     }
+
+    readonly List<AudioVoice> _dropped = []; // streamed voices that made room; Render may still be reading them
 
     public void StopAll(float fade = 0f)
     {
@@ -254,6 +262,12 @@ public sealed class AudioMixer
                 _voices[i]._stream = null;
                 _voices.RemoveAt(i);
             }
+            foreach (var v in _dropped)
+            {
+                v._stream?.Dispose();
+                v._stream = null;
+            }
+            _dropped.Clear();
         }
     }
 

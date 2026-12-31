@@ -139,6 +139,7 @@ public sealed class SceneManager
         _pending = null;
         _additive.Clear();
         FadeAlpha = 0;
+        Saves?.AbandonLoad();
     }
 
     /// <summary>Advances fades and finishes loads. Call once a frame with real (unscaled) seconds, before the scene updates.</summary>
@@ -149,7 +150,11 @@ public sealed class SceneManager
             var load = _additive[i];
             if (!load.Reading.IsCompleted) continue;
             _additive.RemoveAt(i--);
-            if (load.Target != _scene()) continue; // the scene changed meanwhile
+            if (load.Target != _scene())
+            {
+                load.Finish([], SceneLeft);
+                continue;
+            }
             if (load.Reading.Exception is { } e)
             {
                 Log.Error($"Could not load {load.Path}: {e.GetBaseException().Message}");
@@ -171,7 +176,11 @@ public sealed class SceneManager
                 break;
             case Stage.Swapping:
                 if (!p.Reading.IsCompleted) break; // still reading the file: stay dark
-                if (p.Reading.Exception is { } e) Log.Error($"Could not load {p.Path}: {e.GetBaseException().Message}");
+                if (p.Reading.Exception is { } e)
+                {
+                    Log.Error($"Could not load {p.Path}: {e.GetBaseException().Message}");
+                    Saves?.AbandonLoad();
+                }
                 else Swap(p.Path, p.Reading.Result.Name, p.Reading.Result.Entities, p.KeepPersistent, p.Loaded);
                 p.Stage = Stage.FadingIn;
                 break;
@@ -182,13 +191,17 @@ public sealed class SceneManager
         }
     }
 
+    const string SceneLeft = "The scene changed before it was loaded.";
+
     void Swap(string path, string name, JsonArray entities, bool keepPersistent, Action<Scene>? loaded)
     {
         var scene = _scene();
         if (keepPersistent) Saves?.CaptureScene(scene); // a full reload (new game) starts from the files
         foreach (var root in scene.Roots.ToArray())
             if (!keepPersistent || root.GetComponent<Persistent>() is null) scene.Destroy(root);
+        var dropped = _additive.ToArray();
         _additive.Clear();
+        foreach (var load in dropped) load.Finish([], SceneLeft);
         scene.Path = path;
         scene.Name = name;
         // The new scene's entities get fresh copies of the entities they reference; persistent duplicates are skipped.

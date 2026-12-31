@@ -346,9 +346,9 @@ sealed class InputPanel
         _dirty = false;
         try
         {
-            File.WriteAllText(FilePath, Actions.ToJson());
+            SafeFile.WriteAllText(FilePath, Actions.ToJson());
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _toasts.Push("Input", $"Couldn't save {InputActionSet.DefaultFile}: {e.Message}", ToastKind.Error, 8);
         }

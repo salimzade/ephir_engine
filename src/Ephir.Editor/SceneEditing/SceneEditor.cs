@@ -218,27 +218,26 @@ sealed partial class SceneEditor : IDisposable
         Dirty = true;
     }
 
-    public void Save()
+    /// <summary>Saves the scene, or the prefab being edited. False (with a message on screen) when it couldn't be.</summary>
+    public bool Save()
     {
         if (IsPlaying)
         {
             _toasts.Push("Stop the game to save", "Changes made in play mode are temporary.", ToastKind.Warning, 4);
-            return;
+            return false;
         }
-        if (InPrefabMode)
-        {
-            SavePrefab();
-            return;
-        }
+        if (InPrefabMode) return SavePrefab();
         try
         {
             _game.SaveScene();
             Dirty = false;
             _toasts.Push("Scene saved", Scene.Path ?? Scene.Name, ToastKind.Success, 3);
+            return true;
         }
         catch (Exception e)
         {
             _toasts.Push("Could not save the scene", e.Message, ToastKind.Error, 8);
+            return false;
         }
     }
 
@@ -317,9 +316,23 @@ sealed partial class SceneEditor : IDisposable
         _cameraReady = false;
     }
 
-    /// <summary>Runs an action once the scene has no unsaved changes: asks to save them first. "Don't save" runs it too.</summary>
+    /// <summary>The scene, or the prefab being edited, differs from its file. Changes made by a running game don't count.</summary>
+    public bool HasUnsavedChanges => (IsPlaying ? _dirtyBeforePlay : Dirty) || _stash is { Dirty: true };
+
+    /// <summary>Like <see cref="WhenSaved"/>, also for the scene waiting behind an open prefab.</summary>
+    public void WhenAllSaved(Action action)
+    {
+        if (InPrefabMode) LeavePrefabMode(() => WhenSaved(action));
+        else WhenSaved(action);
+    }
+
+    /// <summary>
+    /// Runs an action once the scene has no unsaved changes: asks to save them first. "Don't save" runs it too. A running
+    /// game is stopped for that, since only the scene from before Play can be saved.
+    /// </summary>
     public void WhenSaved(Action action)
     {
+        if (IsPlaying && _dirtyBeforePlay) Stop();
         if (!Dirty || IsPlaying)
         {
             action();
@@ -345,16 +358,27 @@ sealed partial class SceneEditor : IDisposable
             var choice = Dialog.Buttons(["Don't save", "Cancel", "Save"]);
             if (choice >= 0)
             {
-                var action = _afterSavePrompt;
-                _afterSavePrompt = null;
                 ImGui.CloseCurrentPopup();
-                if (choice == 2) Save();
-                if (choice != 1) action?.Invoke();
+                AnswerSavePrompt((SaveAnswer)choice);
             }
             Dialog.End();
         }
         DrawNewSceneDialog();
         DrawNewScriptDialog();
+    }
+
+    /// <summary>The buttons of the "Save changes?" dialog, in order.</summary>
+    internal enum SaveAnswer { DontSave, Cancel, Save }
+
+    internal bool IsAskingToSave => _afterSavePrompt is not null;
+
+    /// <summary>Goes on with what was waiting for the answer, unless it was called off or saving failed.</summary>
+    internal void AnswerSavePrompt(SaveAnswer answer)
+    {
+        var action = _afterSavePrompt;
+        _afterSavePrompt = null;
+        if (answer == SaveAnswer.Cancel || (answer == SaveAnswer.Save && !Save())) return;
+        action?.Invoke();
     }
 
     // ---------------------------------------------------------------- entity operations

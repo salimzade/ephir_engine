@@ -24,6 +24,18 @@ public sealed class ScriptTests : IDisposable
     }
 
     [Fact]
+    public void Reloaded_scripts_see_the_same_symbols_as_the_game()
+    {
+        var build = Compile("""
+            #if !EPHIR_EDITOR || !DEBUG || !NET10_0_OR_GREATER
+            #error a symbol is missing
+            #endif
+            public sealed class Fine { }
+            """);
+        Assert.True(build.Success);
+    }
+
+    [Fact]
     public void A_reloaded_script_replaces_the_built_in_type_and_keeps_saved_values()
     {
         var scene = new Scene();

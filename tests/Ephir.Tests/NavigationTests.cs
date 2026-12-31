@@ -167,6 +167,81 @@ public class NavigationTests
     }
 
     [Fact]
+    public void The_grid_is_only_scanned_again_when_something_changed()
+    {
+        var (scene, grid) = Floor();
+        grid.RebuildInterval = 0.1f;
+        var mover = Box(scene, new Vector3(1, 0, 1), new Vector3(2, 1, 2), "Mover");
+        mover.AddComponent<Rigidbody>().Type = RigidbodyType.Kinematic; // bodies don't block the grid
+        int Builds()
+        {
+            Tick(scene, 0.3f);
+            grid.IsWalkable(new Vector3(5, 0, 5));
+            grid.IsReachable(new Vector3(5, 0, 5), new Vector3(6, 0, 6));
+            return grid.BuildCount;
+        }
+        int before = Builds();
+        mover.Transform.Position += new Vector3(1, 0, 0);
+        Assert.Equal(before, Builds());
+        var wall = Box(scene, new Vector3(4, 0, 4), new Vector3(6, 2, 6));
+        Assert.Equal(before + 1, Builds());
+        Assert.Equal(2f, grid.HeightAt(new Vector3(5, 0, 5)), 3); // on top of the wall
+        wall.Active = false;
+        Assert.Equal(before + 2, Builds());
+        Assert.Equal(0f, grid.HeightAt(new Vector3(5, 0, 5)), 3);
+        grid.AgentRadius = 0.4f;
+        Assert.Equal(before + 3, Builds());
+    }
+
+    [Fact]
+    public void Scanning_only_what_changed_gives_the_same_grid_as_a_full_build()
+    {
+        var (scene, grid) = Floor();
+        grid.RebuildInterval = 0.01f;
+        var fresh = scene.CreateEntity("Fresh").AddComponent<NavGrid>();
+        (fresh.Size, fresh.CellSize, fresh.RebuildInterval) = (grid.Size, grid.CellSize, 0);
+        var random = new Random(5);
+        float R(float min, float max) => min + random.NextSingle() * (max - min);
+        var things = new List<Entity>();
+        grid.Build();
+        for (int step = 0; step < 60; step++)
+        {
+            if (things.Count > 12 || (things.Count > 0 && random.Next(3) == 0))
+            {
+                var old = things[random.Next(things.Count)];
+                if (random.Next(2) == 0)
+                {
+                    things.Remove(old);
+                    scene.Destroy(old);
+                }
+                else old.Transform.Position += new Vector3(R(-2, 2), 0, R(-2, 2));
+            }
+            else
+            {
+                var e = scene.CreateEntity("Thing");
+                e.Transform.Position = new Vector3(R(-1, 11), R(0, 1), R(-1, 11));
+                e.Transform.LocalEulerAngles = new Vector3(R(-60, 60), R(0, 360), R(-60, 60));
+                e.Transform.LocalScale = new Vector3(R(0.5f, 2));
+                switch (random.Next(4))
+                {
+                    case 0: e.AddComponent<BoxCollider>().Size = new Vector3(R(0.1f, 3), R(0.1f, 2), R(0.1f, 3)); break;
+                    case 1: e.AddComponent<SphereCollider>().Radius = R(0.1f, 1); break;
+                    case 2: e.AddComponent<CapsuleCollider>().Height = R(1, 4); break;
+                    default: e.AddComponent<NavArea>().Blocked = random.Next(2) == 0; break;
+                }
+                things.Add(e);
+            }
+            Tick(scene, 0.02f);
+            fresh.Build();
+            grid.IsReachable(default, default);
+            for (int z = 0; z < grid.Depth; z++)
+            for (int x = 0; x < grid.Width; x++)
+                Assert.True(fresh.CostAt(x, z) == grid.CostAt(x, z) && fresh.CellCenter(x, z) == grid.CellCenter(x, z), $"step {step}, cell {x}, {z}");
+        }
+        Assert.True(grid.BuildCount > 30);
+    }
+
+    [Fact]
     public void Random_points_are_reachable_and_within_the_radius()
     {
         var (scene, grid) = Floor();
