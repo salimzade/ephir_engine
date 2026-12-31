@@ -256,6 +256,8 @@ public static class ProjectTemplate
         # Games built with `ephir build` or the editor's Build panel.
         Builds/
         Screenshots/
+        # Imported assets the editor caches; made again when missing. Keep the .meta files next to assets: they hold ids.
+        .ephir/
         .vs/
         .idea/
         *.user

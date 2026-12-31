@@ -44,7 +44,17 @@ sealed partial class SceneEditor : IDisposable
         _settings = settings;
         _toasts = toasts;
         _game.AfterSceneRender += DrawOverlay;
+        AssetDatabase.Moved += OnAssetMoved;
         InitScripts();
+    }
+
+    /// <summary>An asset was renamed or moved: what the open scene uses follows it (the saved file finds it by its id anyway).</summary>
+    void OnAssetMoved(string from, string to)
+    {
+        int changed = AssetReferences.Rename(Scene, from, to);
+        if (_prefabPath is { } prefab && string.Equals(prefab, from, StringComparison.OrdinalIgnoreCase)) _prefabPath = to;
+        if (_stash is { } stash && string.Equals(stash.Path, from, StringComparison.OrdinalIgnoreCase)) _stash = stash with { Path = to };
+        if (changed > 0) Log.Info($"Scene '{Scene.Name}': {changed} reference(s) to {from} now use {to}");
     }
 
     public Scene Scene => _game.Scene;
@@ -708,6 +718,7 @@ sealed partial class SceneEditor : IDisposable
     public void Dispose()
     {
         _game.AfterSceneRender -= DrawOverlay;
+        AssetDatabase.Moved -= OnAssetMoved;
         _game.EditorCamera = null;
         _scripts?.Dispose();
     }

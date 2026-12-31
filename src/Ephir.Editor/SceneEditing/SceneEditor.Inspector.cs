@@ -609,9 +609,38 @@ sealed partial class SceneEditor
             }
             ImGui.EndCombo();
         }
-        if (ImGui.IsItemHovered() && path.Length > 0) W.Tooltip(path);
+        var dragged = DraggedAsset?.Invoke();
+        bool fits = dragged is not null && AssetFits(dragged, asset.Extensions) && IsDraggingAsset();
+        if (fits)
+        {
+            // While an asset that fits is dragged, the fields that take it light up.
+            var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+            bool over = ImGui.IsMouseHoveringRect(min, max);
+            ImGui.GetWindowDrawList().AddRect(min, max, Theme.U32(Theme.Accent), Theme.S(6), ImDrawFlags.None, over ? 2.5f : 1.2f);
+        }
+        if (ImGui.IsItemHovered() && !IsDraggingAsset())
+            W.Tooltip(path.Length > 0 ? $"{path}\nPick another, or drag one here from the Assets panel" : "Pick an asset, or drag one here from the Assets panel");
+        if (fits && ImGui.BeginDragDropTarget())
+        {
+            unsafe
+            {
+                if (ImGui.AcceptDragDropPayload(Ephir.Editor.Panels.AssetBrowser.AssetPayload).NativePtr != null && dragged != path)
+                {
+                    path = dragged!;
+                    changed = true;
+                }
+            }
+            ImGui.EndDragDropTarget();
+        }
         return changed;
     }
+
+    static bool AssetFits(string path, string[] extensions) =>
+        File.Exists(Assets.Path(path)) &&
+        (extensions.Length == 0 || extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase));
+
+    static unsafe bool IsDraggingAsset() =>
+        ImGui.GetDragDropPayload() is { NativePtr: not null } payload && payload.IsDataType(Ephir.Editor.Panels.AssetBrowser.AssetPayload);
 
     /// <summary>Asset-relative paths with the given extensions (cached for a couple of seconds).</summary>
     public string[] AssetFiles(string[] extensions)
@@ -626,7 +655,7 @@ sealed partial class SceneEditor
             files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
                 .Where(f => extensions.Length == 0 || extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
                 .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
-                .Where(f => !f.Split('/').Any(part => part.StartsWith('.')))
+                .Where(f => !f.Split('/').Any(part => part.StartsWith('.')) && !f.EndsWith(AssetDatabase.MetaExtension, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }

@@ -110,10 +110,21 @@ public sealed unsafe class GraphicsDevice : IDisposable
         AdapterName = $"{SilkMarshal.PtrToString((nint)props.Name)} ({props.BackendType})";
     }
 
+    /// <summary>The GPU reads block-compressed (BC1–BC7) textures. True on nearly every desktop GPU.</summary>
+    public bool SupportsBlockCompression { get; private set; }
+
     void RequestDevice()
     {
         var label = SilkMarshal.StringToPtr("Ephir Device");
-        var desc = new DeviceDescriptor { Label = (byte*)label };
+        SupportsBlockCompression = Api.AdapterHasFeature(Adapter, FeatureName.TextureCompressionBC);
+        var features = stackalloc FeatureName[1];
+        features[0] = FeatureName.TextureCompressionBC;
+        var desc = new DeviceDescriptor
+        {
+            Label = (byte*)label,
+            RequiredFeatureCount = SupportsBlockCompression ? 1u : 0u,
+            RequiredFeatures = features,
+        };
         nint result = 0;
         string? error = null;
         var callback = new PfnRequestDeviceCallback((status, device, message, _) =>

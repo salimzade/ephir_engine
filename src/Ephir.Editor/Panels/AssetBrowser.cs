@@ -109,11 +109,12 @@ sealed class AssetBrowser : IDisposable
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             EnableRaisingEvents = true,
         };
-        FileSystemEventHandler changed = (_, _) => _dirty = true;
+        FileSystemEventHandler changed = (_, _) => Touch();
         _watcher.Changed += changed;
         _watcher.Created += changed;
         _watcher.Deleted += changed;
-        _watcher.Renamed += (_, _) => _dirty = true;
+        _watcher.Renamed += (_, _) => Touch();
+        RefreshDatabase();
 
         CreateItems.Add(new CreateItem("Shader", Icon.Shader, TintOf(AssetKind.Shader), "NewShader",
             f => $"A WGSL shader (vs_main / fs_main) in {Relative(f)}.", (folder, name) =>
@@ -208,9 +209,33 @@ sealed class AssetBrowser : IDisposable
     /// <summary>Call once per frame before drawing anything from the browser.</summary>
     public void Update()
     {
+        // Ids for new files, and meta files that follow files moved outside the editor, once the folder is quiet.
+        if (_databaseDirty && DateTime.UtcNow.Ticks - Interlocked.Read(ref _lastChange) > TimeSpan.TicksPerMillisecond * 400)
+            RefreshDatabase();
         Refresh();
         LoadQueuedThumbnails();
     }
+
+    volatile bool _databaseDirty;
+    long _lastChange;
+
+    void Touch()
+    {
+        Interlocked.Exchange(ref _lastChange, DateTime.UtcNow.Ticks);
+        _databaseDirty = true;
+        _dirty = true;
+    }
+
+    void RefreshDatabase()
+    {
+        _databaseDirty = false;
+        if (!Assets.IsSourceFolder && Path.GetFullPath(Assets.Root) != _root) return;
+        try { AssetDatabase.Refresh(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn($"Assets: {e.Message}"); }
+    }
+
+    /// <summary>A full path as a path relative to Assets with '/'.</summary>
+    string AssetPath(string full) => Path.GetRelativePath(_root, full).Replace('\\', '/');
 
     void Refresh()
     {
@@ -236,7 +261,9 @@ sealed class AssetBrowser : IDisposable
     {
         try
         {
-            return list().Where(p => !Path.GetFileName(p).StartsWith('.'))
+            return list().Where(p => !Path.GetFileName(p).StartsWith('.') &&
+                                     !p.EndsWith(AssetDatabase.MetaExtension, StringComparison.OrdinalIgnoreCase) &&
+                                     !p.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase).ToArray();
         }
         catch (IOException) { return []; }
@@ -357,6 +384,7 @@ sealed class AssetBrowser : IDisposable
         ImGui.PushID(folder);
         bool clicked = ImGui.InvisibleButton("##row", size);
         bool hovered = ImGui.IsItemHovered();
+        AcceptDrops(folder);
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
             Navigate(folder);
@@ -411,7 +439,7 @@ sealed class AssetBrowser : IDisposable
         else DrawList();
         // Pad the bottom so there is always empty space to right-click.
         ImGui.Dummy(new Vector2(MathF.Max(1, ImGui.GetContentRegionAvail().X), MathF.Max(Theme.S(30), ImGui.GetContentRegionAvail().Y)));
-        AcceptEntityDrop(_current);
+        AcceptDrops(_current);
         if (ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered())
         {
             if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _selected = null;
@@ -492,6 +520,7 @@ sealed class AssetBrowser : IDisposable
             ImGui.PushID(i);
             if (ImGui.InvisibleButton("##crumb", size)) Navigate(parts[i].Path);
             bool hovered = ImGui.IsItemHovered();
+            AcceptDrops(parts[i].Path);
             ImGui.PopID();
             ImGui.GetWindowDrawList().AddText(pos, Theme.U32(last || hovered ? Theme.Text : Theme.TextMuted), parts[i].Name);
         }
@@ -618,24 +647,59 @@ sealed class AssetBrowser : IDisposable
     /// <summary>Called inside a drop target over a folder, to accept an entity dragged from the hierarchy.</summary>
     public Action<string>? EntityDropHandler { get; set; }
 
-    void AcceptEntityDrop(string folder)
+    /// <summary>Drops on a folder: an entity from the hierarchy becomes a prefab there, an asset moves there.</summary>
+    void AcceptDrops(string folder)
     {
-        if (EntityDropHandler is null || !ImGui.BeginDragDropTarget()) return;
-        EntityDropHandler(folder);
+        if (!ImGui.BeginDragDropTarget()) return;
+        EntityDropHandler?.Invoke(folder);
+        if (Dragged is { } dragged && CanMoveInto(dragged, folder))
+        {
+            unsafe
+            {
+                if (ImGui.AcceptDragDropPayload(AssetPayload).NativePtr != null) MoveInto(dragged, folder);
+            }
+        }
         ImGui.EndDragDropTarget();
+    }
+
+    static bool CanMoveInto(string path, string folder) =>
+        (File.Exists(path) || Directory.Exists(path)) && Directory.Exists(folder) &&
+        !string.Equals(Path.GetDirectoryName(path), folder, StringComparison.Ordinal) &&
+        !(folder + Path.DirectorySeparatorChar).StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    /// <summary>Moves an asset (with its meta file, so scenes still find it) into a folder.</summary>
+    void MoveInto(string path, string folder)
+    {
+        var target = Path.Combine(folder, Path.GetFileName(path));
+        try
+        {
+            if (File.Exists(target) || Directory.Exists(target)) throw new IOException($"{Relative(folder)} already has a {Path.GetFileName(path)}.");
+            AssetDatabase.Move(AssetPath(path), AssetPath(target));
+            if (_selected == path) _selected = target;
+            if (_expanded.Remove(path)) _expanded.Add(target);
+            _toasts.Push("Moved", $"{Path.GetFileName(path)} → {Relative(folder)}", ToastKind.Success, 4);
+            Log.Info($"Assets: moved {Relative(path)} to {Relative(folder)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _toasts.Push("Could not move", e.Message, ToastKind.Error, 6);
+        }
+        _dirty = true;
     }
 
     void HandleItemInput(string path, AssetKind kind, bool clicked)
     {
-        if (kind != AssetKind.Folder && ImGui.BeginDragDropSource())
+        if (ImGui.BeginDragDropSource())
         {
             Dragged = path;
             ImGui.SetDragDropPayload(AssetPayload, IntPtr.Zero, 0);
             W.Text(Path.GetFileName(path), Theme.Text, Theme.Regular);
             if (kind == AssetKind.Prefab) W.Text("Drop in the scene view or the hierarchy to place a copy", Theme.TextMuted, Theme.Small);
+            else if (kind != AssetKind.Folder) W.Text("Drop on a matching field in the Inspector, or on a folder to move it", Theme.TextMuted, Theme.Small);
+            else W.Text("Drop on a folder to move it there", Theme.TextMuted, Theme.Small);
             ImGui.EndDragDropSource();
         }
-        AcceptEntityDrop(kind == AssetKind.Folder ? path : _current);
+        AcceptDrops(kind == AssetKind.Folder ? path : _current);
         if (clicked) _selected = path;
         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
@@ -722,6 +786,20 @@ sealed class AssetBrowser : IDisposable
         }
         if (kind == AssetKind.Image && ThumbnailFor(path) is { Texture: { } t })
             W.Row("Dimensions", $"{t.Width} × {t.Height} pixels", Vector2.Zero, () => { });
+        if (kind != AssetKind.Folder && AssetDatabase.IdOf(AssetPath(path)) is { } id)
+        {
+            var shown = id.ToString("N")[..12] + "…";
+            W.Row("ID", "Scenes find the asset by it, so it can be renamed and moved. Click to copy.", ImGui.CalcTextSize(shown), () =>
+            {
+                ImGui.PushFont(Theme.Small);
+                if (ImGui.Selectable(shown, false, ImGuiSelectableFlags.None, ImGui.CalcTextSize(shown)))
+                {
+                    ImGui.SetClipboardText(id.ToString("N"));
+                    _toasts.Push("ID copied", id.ToString("N"), ToastKind.Success, 3);
+                }
+                ImGui.PopFont();
+            });
+        }
         W.EndRows();
         W.Spacing(8);
 
@@ -739,6 +817,8 @@ sealed class AssetBrowser : IDisposable
         if (W.OutlineButton("##trash", Icon.Trash, OperatingSystem.IsLinux() ? "Move to trash" : "Delete", half)) RequestDelete(path);
         if (kind == AssetKind.Prefab && PlacePrefabHandler is { } place &&
             W.OutlineButton("##place", Icon.Plus, "Add to scene", ImGui.GetContentRegionAvail().X)) place(path);
+
+        if (kind == AssetKind.Image) DrawImportSettings(path);
 
         if (kind == AssetKind.Image && ThumbnailFor(path) is { Texture: { } tex } thumb)
         {
@@ -780,6 +860,112 @@ sealed class AssetBrowser : IDisposable
             ImGui.PopFont();
             ImGui.PopStyleColor();
         }
+    }
+
+    // ================================================================ import settings
+
+    string? _importPath;
+    DateTime _importStamp;
+    TextureImportSettings _importSaved = TextureImportSettings.Default, _import = TextureImportSettings.Default;
+
+    static readonly string[] FilterNames = ["Pixels", "Smooth"];
+    static readonly string[] WrapNames = ["Clamp", "Repeat"];
+
+    /// <summary>The texture's import settings: changes apply with "Apply", and the game reloads the texture.</summary>
+    void DrawImportSettings(string path)
+    {
+        var asset = AssetPath(path);
+        var stamp = AssetDatabase.MetaStamp(asset);
+        if (_importPath != path || _importStamp != stamp && _import == _importSaved)
+        {
+            _importPath = path;
+            _importStamp = stamp;
+            _importSaved = _import = TextureImportSettings.For(asset);
+        }
+
+        W.SectionTitle("Import", "How the game loads this texture. Saved in its .meta file next to it.");
+        W.Spacing(4);
+        var s = _import;
+        var thumb = ThumbnailFor(path)?.Texture;
+        W.BeginRows();
+        W.Row("Filter", "Pixels keeps pixel art crisp; Smooth blends painted art.", new Vector2(W.SegmentedWidth(FilterNames), Theme.S(28)), () =>
+        {
+            int filter = s.Smooth ? 1 : 0;
+            if (W.Segmented("##filter", FilterNames, ref filter, Theme.S(28))) s = s with { Smooth = filter == 1 };
+        });
+        W.Row("Max size", "The longest side is scaled down to this.", new Vector2(Theme.S(120), 0), () =>
+        {
+            ImGui.SetNextItemWidth(Theme.S(120));
+            if (W.BeginCombo("##maxsize", s.MaxSize == 0 ? "Original" : $"{s.MaxSize} px"))
+            {
+                foreach (var size in TextureImportSettings.Sizes)
+                    if (ImGui.Selectable(size == 0 ? "Original" : $"{size} px", size == s.MaxSize)) s = s with { MaxSize = size };
+                ImGui.EndCombo();
+            }
+        });
+        W.Row("Mipmaps", "Smaller copies for zoomed-out views: no shimmer, a third more memory.", new Vector2(Theme.S(40), Theme.S(22)), () =>
+        {
+            bool on = s.Mipmaps;
+            if (W.Switch("##mipmaps", ref on)) s = s with { Mipmaps = on };
+        });
+        bool fits = thumb is null || TextureImporter.CanCompress(thumb.Width, thumb.Height, s);
+        bool gpu = _device.SupportsBlockCompression;
+        W.Row("Compression", !gpu ? "This GPU can't read compressed textures; it gets the full image."
+                : fits ? "BC1/BC3 blocks: 4–8× less memory, slightly blurrier detail."
+                : "Needs a width and height that divide by 4; this size stays uncompressed.",
+            new Vector2(Theme.S(40), Theme.S(22)), () =>
+            {
+                bool on = s.Compress;
+                if (W.Switch("##compress", ref on)) s = s with { Compress = on };
+            });
+        W.Row("Wrap", "Repeat tiles the image outside its edges (scrolling backgrounds, ground).", new Vector2(W.SegmentedWidth(WrapNames), Theme.S(28)), () =>
+        {
+            int wrap = s.Repeat ? 1 : 0;
+            if (W.Segmented("##wrap", WrapNames, ref wrap, Theme.S(28))) s = s with { Repeat = wrap == 1 };
+        });
+        if (thumb is not null) W.Row("In memory", Estimate(thumb.Width, thumb.Height, s, gpu), Vector2.Zero, () => { });
+        W.EndRows();
+        _import = s;
+
+        if (_import == _importSaved) return;
+        W.Spacing(4);
+        float half = (ImGui.GetContentRegionAvail().X - Theme.S(8)) / 2;
+        if (W.OutlineButton("##revertimport", Icon.Close, "Revert", half)) _import = _importSaved;
+        ImGui.SameLine(0, Theme.S(8));
+        if (W.Pill("##applyimport", "Apply", height: Theme.S(32)))
+        {
+            try
+            {
+                _import.Save(asset);
+                _importSaved = _import;
+                _importStamp = AssetDatabase.MetaStamp(asset);
+                _toasts.Push("Import settings saved", $"{Path.GetFileName(path)} is imported again.", ToastKind.Success, 3);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _toasts.Push("Could not save", e.Message, ToastKind.Error, 6);
+            }
+        }
+    }
+
+    /// <summary>"512 × 256 · BC3 · 3 levels · 171 KB" for an image of this size with these settings.</summary>
+    static string Estimate(int width, int height, TextureImportSettings s, bool gpu)
+    {
+        if (s.MaxSize > 0 && Math.Max(width, height) > s.MaxSize)
+        {
+            float scale = (float)s.MaxSize / Math.Max(width, height);
+            (width, height) = (Math.Max(1, (int)MathF.Round(width * scale)), Math.Max(1, (int)MathF.Round(height * scale)));
+        }
+        bool compressed = s.Compress && gpu && width % 4 == 0 && height % 4 == 0;
+        int levels = s.Mipmaps ? (int)Math.Floor(Math.Log2(Math.Max(width, height))) + 1 : 1;
+        double bytes = 0;
+        for (int i = 0; i < levels; i++)
+        {
+            int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
+            bytes += compressed ? (w + 3) / 4 * ((h + 3) / 4) * 16 : w * h * 4; // BC3 at most; BC1 is half
+        }
+        var format = compressed ? "BC1/BC3" : "RGBA";
+        return $"{width} × {height} · {format} · {levels} level{(levels == 1 ? "" : "s")} · up to {FormatBytes((long)bytes)}";
     }
 
     // ================================================================ sounds
@@ -1015,8 +1201,9 @@ sealed class AssetBrowser : IDisposable
                     var path = Path.Combine(Path.GetDirectoryName(_renameTarget)!, ValidName(_nameBuffer));
                     if (path == _renameTarget) return;
                     if (Directory.Exists(path) || File.Exists(path)) throw new IOException("Something with that name already exists.");
-                    if (Directory.Exists(_renameTarget)) Directory.Move(_renameTarget, path);
-                    else File.Move(_renameTarget, path);
+                    // With its meta file, so scenes and prefabs that use it still find it.
+                    AssetDatabase.Move(AssetPath(_renameTarget), AssetPath(path));
+                    if (_expanded.Remove(_renameTarget)) _expanded.Add(path);
                     _toasts.Push("Renamed", $"{Path.GetFileName(_renameTarget)} → {Path.GetFileName(path)}", ToastKind.Success, 4);
                     _selected = path;
                 });
@@ -1104,15 +1291,23 @@ sealed class AssetBrowser : IDisposable
 
     void Delete(string path)
     {
+        // The meta file goes too (to the trash with it, so restoring both brings the asset back with its id).
+        var meta = path + AssetDatabase.MetaExtension;
+        string[] targets = File.Exists(meta) ? [path, meta] : [path];
         if (OperatingSystem.IsLinux())
         {
-            using var p = Process.Start(new ProcessStartInfo("gio", ["trash", path]) { UseShellExecute = false, RedirectStandardError = true })
+            using var p = Process.Start(new ProcessStartInfo("gio", ["trash", .. targets]) { UseShellExecute = false, RedirectStandardError = true })
                           ?? throw new IOException("Could not start 'gio trash'.");
             p.WaitForExit(5000);
             if (p.ExitCode != 0) throw new IOException($"Could not move to trash: {p.StandardError.ReadToEnd().Trim()}");
         }
-        else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-        else File.Delete(path);
+        else
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            else File.Delete(path);
+            if (File.Exists(meta)) File.Delete(meta);
+        }
+        AssetDatabase.Forget(AssetPath(path));
 
         _toasts.Push(OperatingSystem.IsLinux() ? "Moved to trash" : "Deleted", Relative(path), ToastKind.Success, 4);
         Log.Info($"Assets: removed {Relative(path)}");

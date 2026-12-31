@@ -26,4 +26,21 @@ public static class SafeFile
             throw;
         }
     }
+
+    /// <summary>Writes <paramref name="bytes"/> the same way: to a temporary file first, then into place.</summary>
+    public static void WriteAllBytes(string path, byte[] bytes)
+    {
+        var temporary = path + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temporary); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+    }
 }

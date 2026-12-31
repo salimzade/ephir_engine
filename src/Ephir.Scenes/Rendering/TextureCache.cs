@@ -3,13 +3,16 @@ using Ephir.Graphics;
 
 namespace Ephir.Scenes.Rendering;
 
-/// <summary>Loads textures from the Assets folder on first use, shares them, and reloads them when the files change.</summary>
+/// <summary>
+/// Loads textures from the Assets folder on first use with their import settings (see <see cref="TextureImportSettings"/>),
+/// shares them, and loads them again when the image or its settings (the .meta file) change.
+/// </summary>
 public sealed class TextureCache : IDisposable
 {
     sealed class Entry
     {
         public Texture2D? Texture;
-        public DateTime Stamp;
+        public DateTime Stamp, MetaStamp;
         public bool Reported;
     }
 
@@ -30,7 +33,7 @@ public sealed class TextureCache : IDisposable
     public Texture2D? Get(string? assetPath)
     {
         if (string.IsNullOrWhiteSpace(assetPath)) return null;
-        var key = assetPath.Replace('\\', '/');
+        var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
         if (!_entries.TryGetValue(key, out var entry))
         {
             _entries[key] = entry = new Entry();
@@ -71,7 +74,12 @@ public sealed class TextureCache : IDisposable
         try
         {
             entry.Stamp = Assets.Stamp(key);
-            var texture = Texture2D.Load(_device, key);
+            entry.MetaStamp = AssetDatabase.MetaStamp(key);
+            var settings = TextureImportSettings.For(key);
+            var filter = settings.Smooth ? TextureFilter.Linear : TextureFilter.Nearest;
+            var texture = TextureImporter.Load(key, settings, _device.SupportsBlockCompression) is { } imported
+                ? Texture2D.FromImported(_device, imported, filter, settings.Repeat, key)
+                : Texture2D.Load(_device, key, filter, settings.Repeat);
             entry.Texture?.Dispose();
             entry.Texture = texture;
             entry.Reported = false;
@@ -91,7 +99,7 @@ public sealed class TextureCache : IDisposable
         foreach (var (key, entry) in _entries)
         {
             var stamp = Assets.Stamp(key);
-            if (stamp != DateTime.MinValue && (entry.Texture is null || stamp != entry.Stamp))
+            if (stamp != DateTime.MinValue && (entry.Texture is null || stamp != entry.Stamp || AssetDatabase.MetaStamp(key) != entry.MetaStamp))
             {
                 bool hadTexture = entry.Texture is not null;
                 Load(key, entry);

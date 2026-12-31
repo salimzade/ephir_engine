@@ -115,7 +115,74 @@ public sealed unsafe class Texture2D : IDisposable
         }
     }
 
-    static Sampler* CreateSampler(GraphicsDevice device, TextureFilter filter, bool repeat)
+    /// <summary>
+    /// Creates a texture from an imported one (all of its mip levels, RGBA8 or block-compressed). Compressed data needs
+    /// <see cref="GraphicsDevice.SupportsBlockCompression"/>.
+    /// </summary>
+    public static Texture2D FromImported(GraphicsDevice device, ImportedTexture image, TextureFilter filter, bool repeat, string name)
+    {
+        if (image.IsCompressed && !device.SupportsBlockCompression)
+            throw new InvalidOperationException("This GPU can't read block-compressed textures.");
+        var api = device.Api;
+        var tex = new Texture2D(device, image.Width, image.Height, name) { LevelCount = image.Levels.Length, Format = image.Format };
+        var label = SilkMarshal.StringToPtr(name);
+        try
+        {
+            var desc = new TextureDescriptor
+            {
+                Label = (byte*)label,
+                Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+                Dimension = TextureDimension.Dimension2D,
+                Size = new Extent3D((uint)image.Width, (uint)image.Height, 1),
+                Format = image.Format switch
+                {
+                    TexturePixelFormat.Bc1 => TextureFormat.BC1RgbaUnormSrgb,
+                    TexturePixelFormat.Bc3 => TextureFormat.BC3RgbaUnormSrgb,
+                    _ => TextureFormat.Rgba8UnormSrgb,
+                },
+                MipLevelCount = (uint)image.Levels.Length,
+                SampleCount = 1,
+            };
+            tex.Handle = api.DeviceCreateTexture(device.Device, &desc);
+            for (int level = 0; level < image.Levels.Length; level++)
+            {
+                int w = image.LevelWidth(level), h = image.LevelHeight(level);
+                var data = image.Levels[level];
+                Extent3D size;
+                TextureDataLayout layout;
+                if (image.IsCompressed)
+                {
+                    // Whole 4×4 blocks: small levels are padded up to one block.
+                    int bw = (w + 3) / 4, bh = (h + 3) / 4, block = image.Format == TexturePixelFormat.Bc1 ? 8 : 16;
+                    size = new Extent3D((uint)(bw * 4), (uint)(bh * 4), 1);
+                    layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)(bw * block), RowsPerImage = (uint)bh };
+                }
+                else
+                {
+                    size = new Extent3D((uint)w, (uint)h, 1);
+                    layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)(w * 4), RowsPerImage = (uint)h };
+                }
+                var dst = new ImageCopyTexture { Texture = tex.Handle, MipLevel = (uint)level, Aspect = TextureAspect.All };
+                fixed (byte* p = data)
+                    api.QueueWriteTexture(device.Queue, &dst, p, (nuint)data.Length, &layout, &size);
+            }
+            tex.View = api.TextureCreateView(tex.Handle, null);
+            tex.Sampler = CreateSampler(device, filter, repeat, image.Levels.Length > 1);
+            return tex;
+        }
+        finally
+        {
+            SilkMarshal.Free(label);
+        }
+    }
+
+    /// <summary>Mip levels: 1 unless the texture was imported with mipmaps.</summary>
+    public int LevelCount { get; private init; } = 1;
+
+    /// <summary>How the pixels are stored on the GPU.</summary>
+    public TexturePixelFormat Format { get; private init; } = TexturePixelFormat.Rgba8;
+
+    static Sampler* CreateSampler(GraphicsDevice device, TextureFilter filter, bool repeat, bool mipmaps = false)
     {
         {
             var mode = repeat ? AddressMode.Repeat : AddressMode.ClampToEdge;
@@ -127,7 +194,7 @@ public sealed unsafe class Texture2D : IDisposable
                 AddressModeW = mode,
                 MagFilter = f,
                 MinFilter = f,
-                MipmapFilter = MipmapFilterMode.Nearest,
+                MipmapFilter = mipmaps ? MipmapFilterMode.Linear : MipmapFilterMode.Nearest,
                 LodMinClamp = 0,
                 LodMaxClamp = 32,
                 MaxAnisotropy = 1,
