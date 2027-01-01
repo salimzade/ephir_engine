@@ -87,6 +87,8 @@ public sealed partial class PhysicsWorld : IDisposable
         public StaticHandle Handle;
         public TypedIndex Shape;
         public ShapeSpec Spec;
+        /// <summary>From the collider's center to the middle of its shape, in the collider's frame (hulls only).</summary>
+        public Vector3 Offset;
         public Vector3 Position;
         public Quaternion Rotation;
         public int Seen;
@@ -226,7 +228,7 @@ public sealed partial class PhysicsWorld : IDisposable
         _gatheredStatics.Clear();
         foreach (var collider in _scene.ComponentsOf<Collider>())
         {
-            if (!collider.IsActive) continue;
+            if (!collider.IsActive || !collider.HasShape) continue;
             if (collider.AttachedRigidbody is { } rb)
             {
                 if (!_gatheredBodies.TryGetValue(rb, out var list))
@@ -385,7 +387,7 @@ public sealed partial class PhysicsWorld : IDisposable
         var first = _children[0];
         if (_children.Count == 1 && first.Position == Vector3.Zero && first.Rotation == Quaternion.Identity)
         {
-            (st.Shape, inertia) = AddConvex(first.Spec, mass);
+            (st.Shape, inertia, st.Center) = AddShape(first.Spec, mass);
             st.ChildOffsets.Add(Vector3.Zero);
         }
         else
@@ -393,14 +395,24 @@ public sealed partial class PhysicsWorld : IDisposable
             // CompoundBuilder is a struct: keep it in one variable and pass it by reference.
             var builder = new CompoundBuilder(_pool!, sim.Shapes, _children.Count);
             float totalVolume = MathF.Max(1e-9f, _children.Sum(c => c.Spec.Volume));
-            foreach (var (spec, local, localRotation) in _children)
+            var middles = new List<Vector3>();
+            foreach (var (spec, origin, localRotation) in _children)
             {
+                var local = origin;
+                ConvexHull hull = default;
+                if (spec.Type == ShapeType.Hull)
+                {
+                    hull = MakeHull(spec, out var offset);
+                    local += Vector3.Transform(offset, localRotation);
+                }
+                middles.Add(local);
                 var pose = new RigidPose(local, localRotation);
                 float weight = mass * MathF.Max(1e-9f, spec.Volume) / totalVolume;
                 switch (spec.Type)
                 {
                     case ShapeType.Box: AddChild(ref builder, new Box(spec.Size.X, spec.Size.Y, spec.Size.Z), pose, weight, kinematic); break;
                     case ShapeType.Sphere: AddChild(ref builder, new Sphere(spec.Size.X), pose, weight, kinematic); break;
+                    case ShapeType.Hull: AddChild(ref builder, hull, pose, weight, kinematic); break;
                     default: AddChild(ref builder, new Capsule(spec.Size.X, spec.Size.Y), pose, weight, kinematic); break;
                 }
             }
@@ -412,7 +424,7 @@ public sealed partial class PhysicsWorld : IDisposable
             st.Shape = sim.Shapes.Add(new Compound(children));
             st.IsCompound = true;
             st.Center = center;
-            foreach (var c in _children) st.ChildOffsets.Add(c.Position - center);
+            foreach (var middle in middles) st.ChildOffsets.Add(middle - center);
         }
         if (rb.FreezeRotation) inertia.InverseInertiaTensor = default;
 
@@ -441,7 +453,25 @@ public sealed partial class PhysicsWorld : IDisposable
         else builder.Add(shape, pose, weight);
     }
 
-    (TypedIndex, BodyInertia) AddConvex(ShapeSpec spec, float mass)
+    ConvexHull MakeHull(ShapeSpec spec, out Vector3 middle) =>
+        new(spec.Mesh!.HullPoints.Select(p => p * spec.Size).ToArray(), _pool!, out middle);
+
+    Mesh MakeMesh(ShapeSpec spec)
+    {
+        var corners = spec.Mesh!.Triangles;
+        _pool!.Take<Triangle>(corners.Length / 3, out var triangles);
+        // Bepu's fronts are clockwise, ours counter-clockwise; mirroring turns them around once more.
+        bool mirrored = spec.Size.X * spec.Size.Y * spec.Size.Z < 0;
+        for (int i = 0; i < triangles.Length; i++)
+        {
+            Vector3 a = corners[i * 3] * spec.Size, b = corners[i * 3 + 1] * spec.Size, c = corners[i * 3 + 2] * spec.Size;
+            triangles[i] = mirrored ? new Triangle(a, b, c) : new Triangle(a, c, b);
+        }
+        return new Mesh(triangles, Vector3.One, _pool);
+    }
+
+    /// <summary>Adds a shape. Offset: where its middle is, seen from the collider's center (Bepu moves hulls to their center of mass).</summary>
+    (TypedIndex Shape, BodyInertia Inertia, Vector3 Offset) AddShape(ShapeSpec spec, float mass)
     {
         var shapes = _sim!.Shapes;
         switch (spec.Type)
@@ -449,17 +479,23 @@ public sealed partial class PhysicsWorld : IDisposable
             case ShapeType.Box:
             {
                 var box = new Box(spec.Size.X, spec.Size.Y, spec.Size.Z);
-                return (shapes.Add(box), box.ComputeInertia(mass));
+                return (shapes.Add(box), box.ComputeInertia(mass), Vector3.Zero);
             }
             case ShapeType.Sphere:
             {
                 var sphere = new Sphere(spec.Size.X);
-                return (shapes.Add(sphere), sphere.ComputeInertia(mass));
+                return (shapes.Add(sphere), sphere.ComputeInertia(mass), Vector3.Zero);
             }
+            case ShapeType.Hull:
+            {
+                var hull = MakeHull(spec, out var offset);
+                return (shapes.Add(hull), hull.ComputeInertia(mass), offset);
+            }
+            case ShapeType.Mesh: return (shapes.Add(MakeMesh(spec)), default, Vector3.Zero);
             default:
             {
                 var capsule = new Capsule(spec.Size.X, spec.Size.Y);
-                return (shapes.Add(capsule), capsule.ComputeInertia(mass));
+                return (shapes.Add(capsule), capsule.ComputeInertia(mass), Vector3.Zero);
             }
         }
     }
@@ -470,7 +506,7 @@ public sealed partial class PhysicsWorld : IDisposable
         RemoveJointsOf(st);
         _sim!.Bodies.Remove(st.Handle);
         if (st.IsCompound) _sim.Shapes.RecursivelyRemoveAndDispose(st.Shape, _pool!);
-        else _sim.Shapes.Remove(st.Shape);
+        else _sim.Shapes.RemoveAndDispose(st.Shape, _pool!);
         _bodyByHandle[st.Handle.Value] = null;
         if (rb.World == this) rb.World = null;
     }
@@ -481,25 +517,27 @@ public sealed partial class PhysicsWorld : IDisposable
         var spec = collider.WorldShape(Vector3.Abs(collider.Transform.LossyScale));
         var position = collider.WorldCenter;
         var rotation = collider.Transform.Rotation;
+        StaticDescription Describe(StaticState s) => new(position + Vector3.Transform(s.Offset, rotation), rotation, s.Shape);
         if (!_statics.TryGetValue(collider, out var st))
         {
-            st = new StaticState { Collider = collider, Spec = spec, Position = position, Rotation = rotation, Shape = AddConvex(spec, 1).Item1 };
-            st.Handle = sim.Statics.Add(new StaticDescription(position, rotation, st.Shape));
+            st = new StaticState { Collider = collider, Spec = spec, Position = position, Rotation = rotation };
+            (st.Shape, _, st.Offset) = AddShape(spec, 1);
+            st.Handle = sim.Statics.Add(Describe(st));
             Register(ref _staticByHandle, st.Handle.Value, st);
             _statics[collider] = st;
         }
         else if (st.Spec != spec)
         {
-            sim.Shapes.Remove(st.Shape);
-            st.Shape = AddConvex(spec, 1).Item1;
+            sim.Shapes.RemoveAndDispose(st.Shape, _pool!);
+            (st.Shape, _, st.Offset) = AddShape(spec, 1);
             st.Spec = spec;
             (st.Position, st.Rotation) = (position, rotation);
-            sim.Statics.ApplyDescription(st.Handle, new StaticDescription(position, rotation, st.Shape));
+            sim.Statics.ApplyDescription(st.Handle, Describe(st));
         }
         else if (st.Position != position || st.Rotation != rotation)
         {
             (st.Position, st.Rotation) = (position, rotation);
-            sim.Statics.ApplyDescription(st.Handle, new StaticDescription(position, rotation, st.Shape));
+            sim.Statics.ApplyDescription(st.Handle, Describe(st));
         }
         st.Seen = _generation;
     }
@@ -508,7 +546,7 @@ public sealed partial class PhysicsWorld : IDisposable
     {
         if (!_statics.Remove(collider, out var st)) return;
         _sim!.Statics.Remove(st.Handle);
-        _sim.Shapes.Remove(st.Shape);
+        _sim.Shapes.RemoveAndDispose(st.Shape, _pool!);
         _staticByHandle[st.Handle.Value] = null;
     }
 
@@ -569,7 +607,8 @@ public sealed partial class PhysicsWorld : IDisposable
         return (uint)child < (uint)st.Colliders.Count ? st.Colliders[child] : st.Colliders[0];
     }
 
-    bool IsConvex(CollidableReference r) => r.Mobility == CollidableMobility.Static || BodyOf(r.BodyHandle) is { IsCompound: false };
+    /// <summary>All of it belongs to one collider. A static mesh counts: its children are triangles, not colliders.</summary>
+    bool IsSingle(CollidableReference r) => r.Mobility == CollidableMobility.Static || BodyOf(r.BodyHandle) is { IsCompound: false };
 
     bool HasTrigger(CollidableReference r)
     {
@@ -593,7 +632,7 @@ public sealed partial class PhysicsWorld : IDisposable
         // Static and kinematic things don't push each other; they only meet through triggers.
         if (a.Mobility != CollidableMobility.Dynamic && b.Mobility != CollidableMobility.Dynamic && !HasTrigger(a) && !HasTrigger(b))
             return false;
-        if (IsConvex(a) && IsConvex(b))
+        if (IsSingle(a) && IsSingle(b))
         {
             var ca = ColliderOf(a, 0);
             var cb = ColliderOf(b, 0);
@@ -617,7 +656,7 @@ public sealed partial class PhysicsWorld : IDisposable
         float friction = ca is not null && cb is not null ? MathF.Sqrt(ca.Friction * cb.Friction) : 0.6f;
         material = new PairMaterialProperties(friction, 2f, new SpringSettings(30, 1));
         // Pairs involving a body with several colliders are reported per child in ConfigureChild.
-        if (ca is null || cb is null || !IsConvex(pair.A) || !IsConvex(pair.B)) return true;
+        if (ca is null || cb is null || !IsSingle(pair.A) || !IsSingle(pair.B)) return true;
         bool trigger = ca.IsTrigger || cb.IsTrigger;
         if (!trigger) RecordBounce(pair, ca, cb, ref manifold, Vector3.Zero);
         Record(pair, ca, cb, ref manifold, Vector3.Zero, trigger);
@@ -629,6 +668,8 @@ public sealed partial class PhysicsWorld : IDisposable
         var ca = ColliderOf(pair.A, childA);
         var cb = ColliderOf(pair.B, childB);
         if (ca is null || cb is null) return true;
+        // One collider on a mesh: these are its single triangles; Configure reports the pair as a whole.
+        if (IsSingle(pair.A) && IsSingle(pair.B)) return true;
         var offset = Vector3.Zero;
         if (pair.A.Mobility != CollidableMobility.Static && BodyOf(pair.A.BodyHandle) is { } st && (uint)childA < (uint)st.ChildOffsets.Count)
             offset = Vector3.Transform(st.ChildOffsets[childA], PoseOf(pair.A).Orientation);
@@ -785,7 +826,7 @@ public sealed partial class PhysicsWorld : IDisposable
         public Vector3 Origin, Direction;
 
         public bool AllowTest(CollidableReference collidable) =>
-            !world.IsConvex(collidable) || world.Accepts(world.ColliderOf(collidable, 0), layerMask, triggers);
+            !world.IsSingle(collidable) || world.Accepts(world.ColliderOf(collidable, 0), layerMask, triggers);
 
         public bool AllowTest(CollidableReference collidable, int childIndex) =>
             world.Accepts(world.ColliderOf(collidable, childIndex), layerMask, triggers);
@@ -812,7 +853,7 @@ public sealed partial class PhysicsWorld : IDisposable
     struct OverlapHandler(PhysicsWorld world, int layerMask, bool triggers, List<Collider> results) : ISweepHitHandler
     {
         public bool AllowTest(CollidableReference collidable) =>
-            !world.IsConvex(collidable) || world.Accepts(world.ColliderOf(collidable, 0), layerMask, triggers);
+            !world.IsSingle(collidable) || world.Accepts(world.ColliderOf(collidable, 0), layerMask, triggers);
 
         public bool AllowTest(CollidableReference collidable, int child) =>
             world.Accepts(world.ColliderOf(collidable, child), layerMask, triggers);

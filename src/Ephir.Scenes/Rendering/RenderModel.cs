@@ -11,6 +11,8 @@ struct MaterialUniform
     public Vector4 Emissive;
     /// <summary>x: alpha cutoff, y: 1 = cut out below it, z: 1 = unlit, w: 1 = double-sided.</summary>
     public Vector4 Params;
+    /// <summary>Texture coordinate transform: U and V are each (x, y, 1) · row.xyz.</summary>
+    public Vector4 UvU, UvV;
 }
 
 /// <summary>A material on the GPU: its colors in a uniform buffer and its base color texture.</summary>
@@ -29,12 +31,15 @@ public sealed class RenderMaterial : IDisposable
         _texture = texture;
         Source = material;
         _uniform = new UniformBuffer<MaterialUniform>(device);
+        var uv = material.UvTransform;
         _uniform.Write(new MaterialUniform
         {
             BaseColor = material.BaseColor,
             Emissive = new Vector4(material.Emissive, 0),
             Params = new Vector4(material.AlphaCutoff, material.AlphaMode == MaterialAlphaMode.Mask ? 1 : 0,
                 material.Unlit ? 1 : 0, material.DoubleSided ? 1 : 0),
+            UvU = new Vector4(uv.M11, uv.M21, uv.M31, 0),
+            UvV = new Vector4(uv.M12, uv.M22, uv.M32, 0),
         });
     }
 

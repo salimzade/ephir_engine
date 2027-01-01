@@ -128,18 +128,26 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         sources.Clear();
         foreach (var c in Scene.ComponentsOf<Collider>())
         {
-            if (c.IsTrigger || !c.IsActive || c.AttachedRigidbody is not null) continue;
+            if (c.IsTrigger || !c.IsActive || !c.HasShape || c.AttachedRigidbody is not null) continue;
             var shape = c.WorldShape(Vector3.Abs(c.Transform.LossyScale));
             var (center, rotation) = (c.WorldCenter, c.Transform.Rotation);
+            var hash = HashCode.Combine(c.PhysicsId, c.Layer, shape, center, rotation);
+            var box = shape.Size;
+            if (shape.Mesh is not null)
+            {
+                (var offset, box) = shape.MeshBox;
+                center += Vector3.Transform(offset, rotation);
+            }
             var half = shape.Type switch
             {
-                ShapeType.Box => Vector3.Abs(Vector3.Transform(new Vector3(shape.Size.X / 2, 0, 0), rotation)) +
-                                 Vector3.Abs(Vector3.Transform(new Vector3(0, shape.Size.Y / 2, 0), rotation)) +
-                                 Vector3.Abs(Vector3.Transform(new Vector3(0, 0, shape.Size.Z / 2), rotation)),
+                ShapeType.Box or ShapeType.Mesh or ShapeType.Hull =>
+                    Vector3.Abs(Vector3.Transform(new Vector3(box.X / 2, 0, 0), rotation)) +
+                    Vector3.Abs(Vector3.Transform(new Vector3(0, box.Y / 2, 0), rotation)) +
+                    Vector3.Abs(Vector3.Transform(new Vector3(0, 0, box.Z / 2), rotation)),
                 ShapeType.Sphere => new Vector3(shape.Size.X),
                 _ => Vector3.Abs(Vector3.Transform(new Vector3(0, shape.Size.Y / 2, 0), rotation)) + new Vector3(shape.Size.X),
             };
-            sources.Add(new Source(HashCode.Combine(c.PhysicsId, c.Layer, shape, center, rotation),
+            sources.Add(new Source(hash,
                 new Vector2(center.X - half.X, center.Z - half.Z), new Vector2(center.X + half.X, center.Z + half.Z)));
         }
         foreach (var a in Scene.ComponentsOf<NavArea>())

@@ -53,7 +53,7 @@ public abstract class MeshFeatureBase : RenderFeature
         };
         @group(0) @binding(0) var<uniform> g: Globals;
 
-        struct Material { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32> };
+        struct Material { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32> };
         @group(1) @binding(0) var<uniform> mat: Material;
         @group(1) @binding(1) var base_tex: texture_2d<f32>;
         @group(1) @binding(2) var base_smp: sampler;
@@ -93,7 +93,9 @@ public abstract class MeshFeatureBase : RenderFeature
         }
 
         @fragment fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-            let color = mat.base_color * textureSample(base_tex, base_smp, i.uv) * i.color;
+            let uv1 = vec3<f32>(i.uv, 1.0);
+            let uv = vec2<f32>(dot(mat.uv_u.xyz, uv1), dot(mat.uv_v.xyz, uv1));
+            let color = mat.base_color * textureSample(base_tex, base_smp, uv) * i.color;
             if (mat.params.y > 0.5 && color.a < mat.params.x) { discard; }
             if (mat.params.z > 0.5) { return vec4<f32>(color.rgb + mat.emissive.rgb, color.a); }
             var n = normalize(i.normal);

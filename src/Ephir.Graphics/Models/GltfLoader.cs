@@ -43,11 +43,12 @@ public static class GltfLoader
         }
 
         var reader = new Reader(root, bin, readRelative);
+        var materials = Array(root, "materials").Select(m => Material((JsonObject)m!)).ToList();
         var model = new ModelData
         {
             Textures = Array(root, "textures").Select((t, i) => reader.Texture((JsonObject)t!, i)).ToList(),
-            Materials = Array(root, "materials").Select(m => Material((JsonObject)m!)).ToList(),
-            Meshes = Array(root, "meshes").Select((m, i) => reader.Mesh((JsonObject)m!, i)).ToList(),
+            Materials = materials,
+            Meshes = Array(root, "meshes").Select((m, i) => reader.Mesh((JsonObject)m!, i, materials)).ToList(),
             Nodes = Array(root, "nodes").Select((n, i) => Node((JsonObject)n!, i)).ToList(),
         };
         int sceneIndex = root["scene"]?.GetValue<int>() ?? 0;
@@ -89,6 +90,9 @@ public static class GltfLoader
 
     static float F(JsonNode? n, float fallback) => n is null ? fallback : n.GetValue<float>();
 
+    static Vector2 V2(JsonNode? n, Vector2 fallback) =>
+        n is JsonArray { Count: >= 2 } a ? new Vector2(a[0]!.GetValue<float>(), a[1]!.GetValue<float>()) : fallback;
+
     static Vector3 V3(JsonNode? n, Vector3 fallback) =>
         n is JsonArray { Count: >= 3 } a ? new Vector3(a[0]!.GetValue<float>(), a[1]!.GetValue<float>(), a[2]!.GetValue<float>()) : fallback;
 
@@ -123,16 +127,33 @@ public static class GltfLoader
         };
     }
 
+    /// <summary>
+    /// KHR_texture_transform as a matrix: scale, then rotate, then move. The rotation is counter-clockwise as seen on the
+    /// image (V points down), as in the extension's text and examples; its GLSL snippet turns the other way.
+    /// </summary>
+    static Matrix3x2 UvTransform(JsonNode? t)
+    {
+        if (t is null) return Matrix3x2.Identity;
+        var offset = V2(t["offset"], Vector2.Zero);
+        var scale = V2(t["scale"], Vector2.One);
+        var (sin, cos) = MathF.SinCos(F(t["rotation"], 0f));
+        return new Matrix3x2(cos * scale.X, -sin * scale.X, sin * scale.Y, cos * scale.Y, offset.X, offset.Y);
+    }
+
     static ModelMaterial Material(JsonObject m)
     {
         var pbr = m["pbrMetallicRoughness"] as JsonObject;
+        var baseTexture = pbr?["baseColorTexture"];
+        var transform = baseTexture?["extensions"]?["KHR_texture_transform"];
         var ext = m["extensions"] as JsonObject;
         float emissiveStrength = F(ext?["KHR_materials_emissive_strength"]?["emissiveStrength"], 1f);
         return new ModelMaterial
         {
             Name = m["name"]?.GetValue<string>() ?? "",
             BaseColor = V4(pbr?["baseColorFactor"], Vector4.One),
-            BaseColorTexture = pbr?["baseColorTexture"]?["index"]?.GetValue<int>() ?? -1,
+            BaseColorTexture = baseTexture?["index"]?.GetValue<int>() ?? -1,
+            UvTransform = UvTransform(transform),
+            UvSet = (transform?["texCoord"] ?? baseTexture?["texCoord"])?.GetValue<int>() ?? 0,
             Metallic = F(pbr?["metallicFactor"], 1f),
             Roughness = F(pbr?["roughnessFactor"], 1f),
             Emissive = V3(m["emissiveFactor"], Vector3.Zero) * emissiveStrength,
@@ -261,7 +282,7 @@ public static class GltfLoader
             return result;
         }
 
-        public MeshData Mesh(JsonObject m, int meshIndex)
+        public MeshData Mesh(JsonObject m, int meshIndex, List<ModelMaterial> materials)
         {
             var name = m["name"]?.GetValue<string>() ?? "";
             var parts = new List<MeshPart>();
@@ -274,6 +295,7 @@ public static class GltfLoader
                     continue;
                 }
                 var attrs = (JsonObject)p["attributes"]!;
+                int material = p["material"]?.GetValue<int>() ?? -1;
                 if (attrs["POSITION"] is not { } posNode) continue;
                 var pos = Floats(posNode.GetValue<int>(), out _);
                 int count = pos.Length / 3;
@@ -287,7 +309,8 @@ public static class GltfLoader
                     var n = Floats(nNode.GetValue<int>(), out _);
                     for (int i = 0; i < count && i * 3 + 2 < n.Length; i++) vertices[i].Normal = new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
                 }
-                if (attrs["TEXCOORD_0"] is { } uvNode)
+                int uvSet = material >= 0 && material < materials.Count ? materials[material].UvSet : 0;
+                if ((attrs[$"TEXCOORD_{uvSet}"] ?? attrs["TEXCOORD_0"]) is { } uvNode)
                 {
                     var uv = Floats(uvNode.GetValue<int>(), out _);
                     for (int i = 0; i < count && i * 2 + 1 < uv.Length; i++) vertices[i].Uv = new Vector2(uv[i * 2], uv[i * 2 + 1]);
@@ -310,7 +333,7 @@ public static class GltfLoader
                 foreach (var i in indices)
                     if (i >= count) throw new InvalidDataException($"Mesh '{name}' has an index past its vertices.");
                 if (!hasNormals) ComputeNormals(vertices, indices);
-                parts.Add(MeshPart.Create(vertices, indices, p["material"]?.GetValue<int>() ?? -1));
+                parts.Add(MeshPart.Create(vertices, indices, material));
             }
             return new MeshData { Name = name.Length > 0 ? name : $"Mesh {meshIndex}", Parts = parts };
         }

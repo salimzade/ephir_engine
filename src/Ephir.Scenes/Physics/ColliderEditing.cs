@@ -42,6 +42,7 @@ public static class ColliderEditing
                 var s = collider.WorldShape(scale);
                 return s.Type switch
                 {
+                    ShapeType.Mesh or ShapeType.Hull => null, // resized with the entity
                     ShapeType.Box => s.Size / 2,
                     ShapeType.Sphere => new Vector3(s.Size.X),
                     _ => new Vector3(s.Size.X, s.Size.Y / 2 + s.Size.X, s.Size.X),
