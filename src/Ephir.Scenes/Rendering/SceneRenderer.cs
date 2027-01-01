@@ -47,6 +47,7 @@ public sealed class RenderContext
     public GraphicsDevice Graphics => _renderer.Device;
     public TextureCache Textures => _renderer.Textures;
     public FontCache Fonts => _renderer.Fonts;
+    public ModelCache Models => _renderer.Models;
     public Frame Frame { get; internal set; } = null!;
     public Camera Camera { get; internal set; } = null!;
     public Scene Scene { get; internal set; } = null!;
@@ -67,6 +68,17 @@ public sealed class RenderContext
     public void DrawTransparentSprite(Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
         Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null) =>
         Feature<TransparentSpriteFeature>().Batch.Draw(texture, position, size, facing, tint, source, origin, rotation, flipX);
+
+    /// <summary>A mesh at a world transform. Its blended parts are drawn after solid things, far to near.</summary>
+    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null)
+    {
+        var color = tint ?? Color.White;
+        foreach (var part in mesh.Parts)
+        {
+            MeshFeatureBase feature = part.Material.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
+            feature.Add(part, world, color);
+        }
+    }
 
     /// <summary>A line hidden behind solid geometry.</summary>
     public void DrawLine(Vector3 a, Vector3 b, Color color) => Feature<LineFeature>().Add(a, b, color);
@@ -93,12 +105,14 @@ public sealed class SceneRenderer : IDisposable
         Device = device;
         Textures = textures;
         Fonts = new FontCache(device);
+        Models = new ModelCache(device, textures);
         _ctx = new RenderContext(this);
     }
 
     public GraphicsDevice Device { get; }
     public TextureCache Textures { get; }
     public FontCache Fonts { get; }
+    public ModelCache Models { get; }
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
@@ -158,5 +172,6 @@ public sealed class SceneRenderer : IDisposable
         foreach (var f in _features.Values) f.Dispose();
         _features.Clear();
         Fonts.Dispose();
+        Models.Dispose();
     }
 }

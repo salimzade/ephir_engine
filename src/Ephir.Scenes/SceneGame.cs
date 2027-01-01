@@ -156,6 +156,7 @@ public abstract class SceneGame : EphirGame
     protected override void Update(GameTime time)
     {
         Textures.Poll(time.TotalTime);
+        Renderer.Models.Poll(time.TotalTime);
         Scenes.Update(time.UnscaledDeltaTime);
         _scene.Update(time);
         if (time.TotalTime >= _settingsFlushAt)

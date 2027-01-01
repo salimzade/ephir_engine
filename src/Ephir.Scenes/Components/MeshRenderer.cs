@@ -1,0 +1,69 @@
+using System.Numerics;
+using Ephir.Graphics;
+using Ephir.Scenes.Rendering;
+
+namespace Ephir.Scenes.Components;
+
+/// <summary>
+/// Draws a mesh at the entity's transform: one from a model file (glTF/GLB, e.g. exported from Blender),
+/// or a built-in shape (Cube, Sphere, Cylinder, Plane) when no model is set.
+/// </summary>
+[ComponentMenu("Rendering/Mesh Renderer")]
+public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoices
+{
+    [Asset(".glb", ".gltf"), Tooltip("A glTF or GLB model. Empty: a built-in shape.")]
+    public string Model = "";
+
+    [Tooltip("Which mesh of the model to draw, by name (or #index when names repeat). Without a model: Cube, Sphere, Cylinder or Plane.")]
+    public string Mesh = "Cube";
+
+    [Tooltip("Multiplies the material's color.")]
+    public Color Tint = Color.White;
+
+    /// <summary>The model's data (or the built-in shapes), or null when the model file is missing or broken.</summary>
+    ModelData? Data => string.IsNullOrEmpty(Model) ? Models.Primitives : Models.Get(Model);
+
+    public void Render(RenderContext ctx)
+    {
+        var model = string.IsNullOrEmpty(Model) ? ctx.Models.Primitives : ctx.Models.Get(Model);
+        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint);
+        else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
+            ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));
+    }
+
+    public Bounds? GetBounds()
+    {
+        var data = Data;
+        int index = data?.FindMesh(Mesh) ?? -1;
+        if (data is not null && index < 0 && data.Meshes.Count > 0) index = 0;
+        Vector3 min = new(-0.5f), max = new(0.5f); // the magenta cube of a missing model
+        if (data is not null && index >= 0)
+        {
+            min = data.Meshes[index].Min;
+            max = data.Meshes[index].Max;
+        }
+        return Transformed(min, max, Transform.WorldMatrix);
+    }
+
+    /// <summary>The world-space box around a local box.</summary>
+    internal static Bounds Transformed(Vector3 min, Vector3 max, in Matrix4x4 world)
+    {
+        var lo = new Vector3(float.MaxValue);
+        var hi = new Vector3(float.MinValue);
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = new Vector3((i & 1) == 0 ? min.X : max.X, (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z);
+            var p = Vector3.Transform(corner, world);
+            lo = Vector3.Min(lo, p);
+            hi = Vector3.Max(hi, p);
+        }
+        return new Bounds(lo, hi);
+    }
+
+    public IReadOnlyList<string>? Choices(string member)
+    {
+        if (member != nameof(Mesh)) return null;
+        if (Data is not { } data) return null;
+        return Enumerable.Range(0, data.Meshes.Count).Select(data.MeshKey).ToList();
+    }
+}

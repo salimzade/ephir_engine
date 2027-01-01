@@ -96,9 +96,12 @@ sealed partial class SceneEditor
         }
     }
 
-    /// <summary>Places a copy of a prefab (at the scene view's center unless given) and selects it.</summary>
+    /// <summary>
+    /// Places a copy of a prefab, or a model as a tree of entities (at the scene view's center unless given), and selects it.
+    /// </summary>
     public Entity? PlacePrefab(string path, Vector3? position = null, Entity? parent = null)
     {
+        if (Models.IsModel(path)) return PlaceModel(path, position, parent);
         if (_prefabPath is { } edited && Prefabs.Contains(path, edited))
         {
             _toasts.Push("A prefab can't contain itself", $"{path} has {edited} inside.", ToastKind.Warning, 5);
@@ -116,6 +119,25 @@ sealed partial class SceneEditor
         catch (Exception ex)
         {
             _toasts.Push("Could not place the prefab", ex.Message, ToastKind.Error, 6);
+            return null;
+        }
+    }
+
+    Entity? PlaceModel(string path, Vector3? position, Entity? parent)
+    {
+        try
+        {
+            var at = position ?? MathUtil.Snap(LooksAtXY(_viewCamera) ? _viewCamera.Target with { Z = 0 } : _viewCamera.Target with { Y = 0 }, _settings.MoveSnap);
+            if (parent is not null) at = Vector3.Transform(at, Matrix4x4.Invert(parent.Transform.WorldMatrix, out var inv) ? inv : Matrix4x4.Identity);
+            if (Models.Get(path) is null) throw new InvalidDataException("The file can't be read; the log says why.");
+            RecordChange();
+            var e = Models.Instantiate(Scene, path, parent, at);
+            Select(e);
+            return e;
+        }
+        catch (Exception ex)
+        {
+            _toasts.Push("Could not place the model", ex.Message, ToastKind.Error, 6);
             return null;
         }
     }

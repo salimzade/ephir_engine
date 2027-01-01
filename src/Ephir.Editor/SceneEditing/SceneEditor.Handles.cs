@@ -365,16 +365,17 @@ sealed partial class SceneEditor
     /// <summary>The asset being dragged out of the Assets panel, relative to Assets.</summary>
     public Func<string?>? DraggedAsset { get; set; }
 
-    /// <summary>Inside a drop target: the prefab dropped just now, or null.</summary>
+    /// <summary>Inside a drop target: the prefab or model dropped just now, or null.</summary>
     string? AcceptPrefab(bool preview = false)
     {
-        if (DraggedAsset?.Invoke() is not { } path || !path.EndsWith(Prefabs.Extension, StringComparison.OrdinalIgnoreCase)) return null;
+        if (DraggedAsset?.Invoke() is not { } path ||
+            !(path.EndsWith(Prefabs.Extension, StringComparison.OrdinalIgnoreCase) || Models.IsModel(path))) return null;
         if (path == _prefabPath) return null; // a prefab can't contain itself
         var payload = ImGui.AcceptDragDropPayload(AssetBrowser.AssetPayload, preview ? ImGuiDragDropFlags.AcceptBeforeDelivery : ImGuiDragDropFlags.None);
         unsafe { return payload.NativePtr == null ? null : path; }
     }
 
-    /// <summary>Call right after the viewport's item: prefabs dropped on it are placed under the mouse.</summary>
+    /// <summary>Call right after the viewport's item: prefabs and models dropped on it are placed under the mouse.</summary>
     public void HandleViewportDrop(Vector2 origin, Vector2 size)
     {
         if (!ImGui.BeginDragDropTarget()) return;

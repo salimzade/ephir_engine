@@ -1,0 +1,57 @@
+using Ephir.Graphics;
+
+namespace Ephir.Scenes.Rendering;
+
+/// <summary>
+/// Models on the GPU, made on first use from <see cref="Models"/> and shared; made again when the file changes.
+/// </summary>
+public sealed class ModelCache : IDisposable
+{
+    readonly GraphicsDevice _device;
+    readonly TextureCache _textures;
+    readonly Dictionary<ModelData, RenderModel> _models = [];
+    RenderModel? _primitives;
+    double _lastPoll;
+
+    public ModelCache(GraphicsDevice device, TextureCache textures)
+    {
+        _device = device;
+        _textures = textures;
+    }
+
+    /// <summary>The model at an asset-relative path, or null when the path is empty or the file is missing or broken.</summary>
+    public RenderModel? Get(string? assetPath) => Models.Get(assetPath) is { } data ? For(data, assetPath!) : null;
+
+    /// <summary>The built-in shapes: <c>Primitives.Mesh("Cube")</c>.</summary>
+    public RenderModel Primitives => _primitives ??= new RenderModel(_device, Models.Primitives, _textures.White, "primitives");
+
+    RenderModel For(ModelData data, string name)
+    {
+        if (!_models.TryGetValue(data, out var model))
+            _models[data] = model = new RenderModel(_device, data, _textures.White, AssetDatabase.Split(name).Path);
+        return model;
+    }
+
+    /// <summary>Reloads changed files and frees the GPU copies of models that were replaced. Cheap; call once per frame.</summary>
+    public void Poll(double time)
+    {
+        if (Assets.IsPacked || time - _lastPoll < 0.75) return;
+        _lastPoll = time;
+        if (!Models.Refresh()) return;
+        // A reloaded file is a new ModelData: drop GPU models whose data the cache no longer hands out.
+        foreach (var (data, model) in _models.ToList())
+        {
+            if (Models.IsCurrent(data)) continue;
+            model.Dispose();
+            _models.Remove(data);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var m in _models.Values) m.Dispose();
+        _models.Clear();
+        _primitives?.Dispose();
+        _primitives = null;
+    }
+}

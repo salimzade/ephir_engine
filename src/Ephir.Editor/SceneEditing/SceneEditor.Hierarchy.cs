@@ -235,6 +235,12 @@ sealed partial class SceneEditor
         if (MenuRow(Icon.Cube, parent is null ? "Empty entity" : "Empty child")) CreateEntity("empty", parent);
         if (MenuRow(Icon.Image, "Sprite")) CreateEntity("sprite", parent);
         if (MenuRow(Icon.Monitor, "Camera")) CreateEntity("camera", parent);
+        if (ImGui.BeginMenu("3D shape"))
+        {
+            foreach (var shape in Ephir.Graphics.PrimitiveMeshes.Names)
+                if (MenuRow(Icon.Cube, shape)) CreateEntity(shape, parent);
+            ImGui.EndMenu();
+        }
         PlacePrefabMenu(parent);
     }
 
