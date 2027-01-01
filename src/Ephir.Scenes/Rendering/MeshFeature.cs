@@ -40,6 +40,22 @@ struct MeshGlobals
     /// <summary>xyz: the way to an orthographic camera.</summary>
     public Vector4 View;
     public GpuLights Lights;
+    public GpuShadowViews Shadows;
+
+    /// <summary>
+    /// What the context's camera and lights give. A cool sky and a dark ground below, for what no light reaches.
+    /// </summary>
+    public static MeshGlobals For(RenderContext ctx) => new()
+    {
+        ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
+        Sky = new Vector4(0.42f, 0.47f, 0.56f, 0),
+        Ground = new Vector4(0.2f, 0.18f, 0.16f, 0),
+        Camera = new Vector4(ctx.Camera.Position, ctx.Time),
+        Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, 0, 0),
+        View = new Vector4(-ctx.Camera.Forward, 0),
+        Lights = ctx.Lights.Lights,
+        Shadows = ctx.Shadows.Plan.Views,
+    };
 }
 
 /// <summary>
@@ -55,6 +71,7 @@ public abstract class MeshFeatureBase : RenderFeature
         public RenderPipeline Pipeline;
         public MeshInstance Instance;
         public float Distance;
+        public bool CastShadows;
     }
 
     readonly List<Item> _items = [];
@@ -64,6 +81,8 @@ public abstract class MeshFeatureBase : RenderFeature
     UniformBuffer<MeshGlobals> _globals = null!;
     GpuBuffer? _instanceBuffer;
     Vector3 _cameraPosition;
+    bool _sorted;
+    int _shadowVersion;
 
     protected abstract bool Transparent { get; }
 
@@ -76,12 +95,13 @@ public abstract class MeshFeatureBase : RenderFeature
     protected internal override void Begin(RenderContext ctx)
     {
         _items.Clear();
+        _sorted = false;
         _cameraPosition = ctx.Camera.Position;
     }
 
     /// <summary>Adds one copy of a part. <see cref="RenderContext.DrawMesh"/> picks the right feature for each part.</summary>
     /// <param name="material">Drawn with this instead of the part's own material.</param>
-    public void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material = null)
+    public void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material = null, bool castShadows = true)
     {
         material ??= part.Material;
         float det = world.GetDeterminant();
@@ -101,18 +121,48 @@ public abstract class MeshFeatureBase : RenderFeature
                 N2 = new Vector4(normal.M31, normal.M32, normal.M33, 0),
                 Tint = new Vector4(tint.R, tint.G, tint.B, tint.A),
             },
+            CastShadows = castShadows,
             Distance = Transparent ? Vector3.DistanceSquared(Vector3.Transform(part.Center, world), _cameraPosition) : 0,
         });
     }
 
-    protected internal override void Draw(RenderPass pass, RenderContext ctx)
+    ShadowCaster[] _casters = [];
+    bool[] _casts = [];
+
+    /// <summary>Draws the frame's shadow maps with everything that was added.</summary>
+    internal void DrawShadows(RenderContext ctx)
     {
-        if (_items.Count == 0) return;
+        Sort();
+        int count = _items.Count;
+        if (ctx.Lights.AnyShadows)
+        {
+            if (_casters.Length < count) (_casters, _casts) = (new ShadowCaster[count * 2], new bool[count * 2]);
+            for (int i = 0; i < count; i++)
+            {
+                var item = _items[i];
+                (_casters[i], _casts[i]) = (new ShadowCaster(item.Part, item.Material, item.Instance), item.CastShadows);
+            }
+        }
+        else count = 0;
+        ctx.Shadows.Render(ctx, _casters.AsSpan(0, count), _casts.AsSpan(0, count));
+        if (_casters.Length > count) Array.Clear(_casters, count, _casters.Length - count); // don't keep what is gone alive
+    }
+
+    void Sort()
+    {
+        if (_sorted) return;
+        _sorted = true;
         if (Transparent) _items.Sort((a, b) => b.Distance.CompareTo(a.Distance)); // far to near
         else
             _items.Sort((a, b) => a.Pipeline != b.Pipeline ? a.Pipeline.Id.CompareTo(b.Pipeline.Id)
                 : a.Material != b.Material ? a.Material.Id.CompareTo(b.Material.Id)
                 : a.Part.Id.CompareTo(b.Part.Id));
+    }
+
+    protected internal override void Draw(RenderPass pass, RenderContext ctx)
+    {
+        if (_items.Count == 0) return;
+        Sort();
 
         int count = _items.Count;
         if (_instances.Length < count) _instances = new MeshInstance[Math.Max(count, _instances.Length * 2)];
@@ -125,17 +175,12 @@ public abstract class MeshFeatureBase : RenderFeature
         }
         _instanceBuffer.Write<MeshInstance>(_instances.AsSpan(0, count));
 
-        // A cool sky and a dark ground below, for what no light reaches.
-        _globals.Write(new MeshGlobals
+        if (_shadowVersion != ctx.Shadows.Version)
         {
-            ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
-            Sky = new Vector4(0.42f, 0.47f, 0.56f, 0),
-            Ground = new Vector4(0.2f, 0.18f, 0.16f, 0),
-            Camera = new Vector4(_cameraPosition, ctx.Time),
-            Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, 0, 0),
-            View = new Vector4(-ctx.Camera.Forward, 0),
-            Lights = ctx.Lights.Lights,
-        });
+            _shadowVersion = ctx.Shadows.Version;
+            _globalGroups.Clear();
+        }
+        _globals.Write(MeshGlobals.For(ctx));
 
         RenderPipeline? current = null;
         pass.SetVertexBuffer(1, _instanceBuffer);
@@ -148,7 +193,7 @@ public abstract class MeshFeatureBase : RenderFeature
             {
                 current = first.Pipeline;
                 pass.SetPipeline(current);
-                pass.SetBindGroup(0, _globalGroups.For(current, p => BindGroup.ForUniform(_device, p, _globals)));
+                pass.SetBindGroup(0, _globalGroups.For(current, p => ctx.Shadows.Bind(p, _globals)));
             }
             first.Material.Bind(pass, current);
             pass.SetVertexBuffer(0, first.Part.Vertices);

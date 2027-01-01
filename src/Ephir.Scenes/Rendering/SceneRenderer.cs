@@ -58,6 +58,7 @@ public sealed class RenderContext
     public float Time => (float)(_renderer.Time % 3600);
 
     internal LightSet Lights { get; } = new();
+    internal ShadowMaps Shadows => _renderer.Shadows;
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
@@ -91,14 +92,15 @@ public sealed class RenderContext
 
     /// <summary>A mesh at a world transform. Its blended parts are drawn after solid things, far to near.</summary>
     /// <param name="material">Takes the place of the materials of all parts (see <see cref="Material.Texture"/>).</param>
-    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null)
+    /// <param name="castShadows">Blended parts never do.</param>
+    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true)
     {
         var color = tint ?? Color.White;
         foreach (var part in mesh.Parts)
         {
             var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
             MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
-            feature.Add(part, world, color, look);
+            feature.Add(part, world, color, look, castShadows);
         }
     }
 
@@ -129,6 +131,7 @@ public sealed class SceneRenderer : IDisposable
         Fonts = new FontCache(device);
         Materials = new MaterialCache(device, textures);
         Models = new ModelCache(device, textures, Materials);
+        Shadows = new ShadowMaps(device);
         _ctx = new RenderContext(this);
     }
 
@@ -137,6 +140,7 @@ public sealed class SceneRenderer : IDisposable
     public FontCache Fonts { get; }
     public ModelCache Models { get; }
     public MaterialCache Materials { get; }
+    internal ShadowMaps Shadows { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
 
@@ -174,6 +178,9 @@ public sealed class SceneRenderer : IDisposable
         extra?.Invoke(_ctx);
         _ctx.Lights.Collect(scene, camera.Target);
 
+        foreach (var feature in _active)
+            if (feature is MeshFeature solid) solid.DrawShadows(_ctx);
+
         var pass = frame.BeginPass(clear);
         bool readsDepth = false;
         int count = _active.Count;
@@ -201,5 +208,6 @@ public sealed class SceneRenderer : IDisposable
         Fonts.Dispose();
         Models.Dispose();
         Materials.Dispose();
+        Shadows.Dispose();
     }
 }

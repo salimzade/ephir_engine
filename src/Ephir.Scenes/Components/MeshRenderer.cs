@@ -23,13 +23,16 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     [Tooltip("Multiplies the material's color.")]
     public Color Tint = Color.White;
 
+    [Tooltip("Throw shadows from lights that have them. Turn it off for a lamp shade with the light inside.")]
+    public bool CastShadows = true;
+
     /// <summary>The model's data (or the built-in shapes), or null when the model file is missing or broken.</summary>
     ModelData? Data => string.IsNullOrEmpty(Model) ? Models.Primitives : Models.Get(Model);
 
     public void Render(RenderContext ctx)
     {
         var model = string.IsNullOrEmpty(Model) ? ctx.Models.Primitives : ctx.Models.Get(Model);
-        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint, Materials.Pick(_own, Material));
+        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint, Materials.Pick(_own, Material), CastShadows);
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));
     }

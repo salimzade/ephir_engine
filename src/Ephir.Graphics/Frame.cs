@@ -114,6 +114,25 @@ public sealed unsafe class Frame
         return new RenderPass(_device, pass);
     }
 
+    /// <summary>
+    /// Opens a pass that draws only depth into one layer, which is cleared first. Pipelines for it have
+    /// <see cref="RenderPipelineSettings.DepthOnly"/>. Shaders can't read the array in the same pass.
+    /// </summary>
+    public RenderPass BeginDepthPass(DepthTextureArray target, int layer)
+    {
+        var depth = new RenderPassDepthStencilAttachment
+        {
+            View = target.Layer(layer),
+            DepthLoadOp = LoadOp.Clear,
+            DepthStoreOp = StoreOp.Store,
+            DepthClearValue = 1f,
+            StencilLoadOp = LoadOp.Undefined,
+            StencilStoreOp = StoreOp.Undefined,
+        };
+        var desc = new RenderPassDescriptor { DepthStencilAttachment = &depth };
+        return new RenderPass(_device, _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc));
+    }
+
     internal void End()
     {
         var api = _device.Api;

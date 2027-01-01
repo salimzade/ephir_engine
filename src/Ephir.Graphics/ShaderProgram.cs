@@ -11,6 +11,7 @@ public sealed class ShaderProgram : IDisposable
     readonly VertexLayout[] _vertexBuffers;
     readonly GroupBinding[][] _groups;
     readonly Dictionary<(BlendMode, CullMode, bool, bool), RenderPipeline?> _pipelines = [];
+    readonly Dictionary<bool, RenderPipeline?> _depthPipelines = [];
 
     ShaderProgram(GraphicsDevice device, Shader shader, VertexLayout[] vertexBuffers, GroupBinding[][] groups)
     {
@@ -25,13 +26,13 @@ public sealed class ShaderProgram : IDisposable
     /// (also logged), when it doesn't compile or doesn't fit the vertex format and bindings.
     /// </summary>
     public static ShaderProgram? Create(GraphicsDevice device, string wgsl, string name, VertexLayout[] vertexBuffers,
-        GroupBinding[][] groups, out string? error)
+        GroupBinding[][] groups, out string? error, bool discards = false)
     {
         int before = device.ErrorCount;
         error = null;
         if (Shader.FromWgsl(device, wgsl, name) is { } shader)
         {
-            var program = new ShaderProgram(device, shader, vertexBuffers, groups);
+            var program = new ShaderProgram(device, shader, vertexBuffers, groups) { Discards = discards };
             // Mistakes such as a missing binding only show when a pipeline is made: find them now, not in the middle of a frame.
             if (program.Pipeline(BlendMode.Opaque) is not null) return program;
             program.Dispose();
@@ -41,6 +42,9 @@ public sealed class ShaderProgram : IDisposable
     }
 
     public string Name => _shader.Name;
+
+    /// <summary>The fragment shader may leave out pixels by itself, so shadows need it too.</summary>
+    public bool Discards { get; init; }
 
     /// <summary>The pipeline for these settings, made on first use; null when the GPU rejects it (logged once).</summary>
     public RenderPipeline? Pipeline(BlendMode blend, CullMode cull = CullMode.None, bool depthTest = true, bool depthWrite = true)
@@ -60,10 +64,31 @@ public sealed class ShaderProgram : IDisposable
         });
     }
 
+    /// <summary>
+    /// The pipeline that draws only depth, both sides of faces. <paramref name="holes"/>: with the fragment shader, for
+    /// surfaces that leave out pixels. Null when the GPU rejects it (logged once).
+    /// </summary>
+    public RenderPipeline? DepthPipeline(bool holes)
+    {
+        if (_depthPipelines.TryGetValue(holes, out var pipeline)) return pipeline;
+        return _depthPipelines[holes] = RenderPipeline.Create(_device, new RenderPipelineSettings
+        {
+            Shader = _shader,
+            Label = $"{_shader.Name} (depth)",
+            FragmentEntry = holes ? "fs_main" : null,
+            DepthOnly = true,
+            Blend = BlendMode.Opaque,
+            VertexBuffers = _vertexBuffers,
+            Groups = _groups,
+        });
+    }
+
     public void Dispose()
     {
         foreach (var p in _pipelines.Values) p?.Dispose();
         _pipelines.Clear();
+        foreach (var p in _depthPipelines.Values) p?.Dispose();
+        _depthPipelines.Clear();
         _shader.Dispose();
     }
 }

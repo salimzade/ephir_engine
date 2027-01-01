@@ -6,7 +6,7 @@ namespace Ephir.Graphics;
 
 public enum BlendMode { Opaque, Alpha, Additive }
 
-public enum BindingKind { Uniform, Texture, Sampler }
+public enum BindingKind { Uniform, Texture, Sampler, DepthArray, ComparisonSampler }
 
 /// <summary>What a shader finds at <c>@binding(Binding)</c> of a group (see <see cref="RenderPipelineSettings.Groups"/>).</summary>
 public readonly record struct GroupBinding(uint Binding, BindingKind Kind);
@@ -16,7 +16,10 @@ public sealed record RenderPipelineSettings
 {
     public required Shader Shader { get; init; }
     public string VertexEntry { get; init; } = "vs_main";
-    public string FragmentEntry { get; init; } = "fs_main";
+    /// <summary>Null: no fragment shader, for <see cref="DepthOnly"/> pipelines of solid things.</summary>
+    public string? FragmentEntry { get; init; } = "fs_main";
+    /// <summary>Draws only depth, in a pass from <see cref="Frame.BeginDepthPass"/>. Colors that the shader returns are dropped.</summary>
+    public bool DepthOnly { get; init; }
     public BlendMode Blend { get; init; } = BlendMode.Alpha;
     public PrimitiveTopology Topology { get; init; } = PrimitiveTopology.TriangleList;
     public CullMode Cull { get; init; } = CullMode.None;
@@ -62,7 +65,7 @@ public sealed unsafe class RenderPipeline : IDisposable
     {
         var api = device.Api;
         var vsEntry = SilkMarshal.StringToPtr(s.VertexEntry);
-        var fsEntry = SilkMarshal.StringToPtr(s.FragmentEntry);
+        var fsEntry = SilkMarshal.StringToPtr(s.FragmentEntry ?? "");
         var label = SilkMarshal.StringToPtr(s.Label, NativeStringEncoding.UTF8);
         int errorsBefore = device.ErrorCount;
         var layout = s.Groups is null ? null : CreateLayout(device, s.Groups);
@@ -110,12 +113,12 @@ public sealed unsafe class RenderPipeline : IDisposable
             {
                 Module = s.Shader.Handle,
                 EntryPoint = (byte*)fsEntry,
-                TargetCount = 1,
+                TargetCount = s.DepthOnly ? 0u : 1u,
                 Targets = &target,
             };
             var depthStencil = new DepthStencilState
             {
-                Format = GraphicsDevice.DepthFormat,
+                Format = s.DepthOnly ? DepthTextureArray.Format : GraphicsDevice.DepthFormat,
                 DepthWriteEnabled = s.DepthWrite,
                 DepthCompare = s.DepthTest ? CompareFunction.LessEqual : CompareFunction.Always,
                 StencilFront = new StencilFaceState { Compare = CompareFunction.Always, FailOp = StencilOperation.Keep, DepthFailOp = StencilOperation.Keep, PassOp = StencilOperation.Keep },
@@ -140,7 +143,7 @@ public sealed unsafe class RenderPipeline : IDisposable
                     CullMode = s.Cull.ToWgpu(),
                 },
                 Multisample = new MultisampleState { Count = 1, Mask = ~0u },
-                Fragment = &fragment,
+                Fragment = s.FragmentEntry is null ? null : &fragment,
                 DepthStencil = &depthStencil,
             };
 
@@ -179,6 +182,10 @@ public sealed unsafe class RenderPipeline : IDisposable
                     case BindingKind.Texture:
                         entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.Dimension2D };
                         break;
+                    case BindingKind.DepthArray:
+                        entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.Dimension2DArray };
+                        break;
+                    case BindingKind.ComparisonSampler: entry.Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison }; break;
                     default: entry.Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering }; break;
                 }
                 entries[i] = entry;
