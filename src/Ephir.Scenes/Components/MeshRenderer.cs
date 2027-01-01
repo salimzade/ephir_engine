@@ -32,6 +32,9 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     [Tooltip("Multiplies the material's color.")]
     public Color Tint = Color.White;
 
+    [Tooltip("Big meshes get simpler versions that are drawn when they look small, far away. Over 1 keeps full detail farther, under 1 goes simpler sooner; 0: always full detail.")]
+    [Range(0f, 4f)] public float LodBias = 1f;
+
     [Tooltip("Throw shadows from lights that have them. Turn it off for a lamp shade with the light inside.")]
     public bool CastShadows = true;
 
@@ -65,8 +68,8 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
             var slots = _own is null ? SlotMaterials() : null;
             // It never moves: merged with the other static meshes that look the same, for fewer draw calls.
             if (Static && pose.FirstJoint == 0 && baked is null && _own is null &&
-                ctx.StaticBatches.Take(Entity.Id, mesh, world, Tint, Materials.Pick(null, Material), slots, CastShadows)) return;
-            ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose, baked, slots);
+                ctx.StaticBatches.Take(Entity.Id, mesh, world, Tint, Materials.Pick(null, Material), slots, CastShadows, LodBias)) return;
+            ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose, baked, slots, LodBias);
         }
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));

@@ -16,7 +16,7 @@ namespace Ephir.Scenes.Rendering;
 /// </remarks>
 public sealed class StaticBatches : IDisposable
 {
-    readonly record struct Offer(Guid Entity, RenderMesh Mesh, Matrix4x4 World, Color Tint, Material? Material, Material?[]? Slots, bool Shadows);
+    readonly record struct Offer(Guid Entity, RenderMesh Mesh, Matrix4x4 World, Color Tint, Material? Material, Material?[]? Slots, bool Shadows, float LodBias);
 
     /// <summary>Frames the offers must stay the same before merging.</summary>
     internal const int SettleFrames = 20;
@@ -30,7 +30,7 @@ public sealed class StaticBatches : IDisposable
     readonly List<Offer> _offers = [];
     readonly List<RenderMesh> _batches = [];
     /// <summary>Parts drawn one by one even when merged: transparent, custom shaders, big.</summary>
-    readonly List<(RenderPart Part, Matrix4x4 World, Color Tint, RenderMaterial Look, bool Shadows)> _loose = [];
+    readonly List<(RenderPart Part, Matrix4x4 World, Color Tint, RenderMaterial Look, bool Shadows, float LodBias)> _loose = [];
     ulong _built, _last;
     int _settled;
 
@@ -50,10 +50,10 @@ public sealed class StaticBatches : IDisposable
     internal void Begin() => _offers.Clear();
 
     /// <summary>A static renderer hands its mesh over. True: it will be drawn (merged or not) by <see cref="Finish"/>.</summary>
-    internal bool Take(Guid entity, RenderMesh mesh, in Matrix4x4 world, Color tint, Material? material, Material?[]? slots, bool shadows)
+    internal bool Take(Guid entity, RenderMesh mesh, in Matrix4x4 world, Color tint, Material? material, Material?[]? slots, bool shadows, float lodBias = 1f)
     {
         if (!Enabled) return false;
-        _offers.Add(new Offer(entity, mesh, world, tint, material, slots is null ? null : (Material?[])slots.Clone(), shadows));
+        _offers.Add(new Offer(entity, mesh, world, tint, material, slots is null ? null : (Material?[])slots.Clone(), shadows, lodBias));
         return true;
     }
 
@@ -73,7 +73,7 @@ public sealed class StaticBatches : IDisposable
             _last = signature;
             if (_settled < SettleFrames)
             {
-                foreach (var o in _offers) ctx.DrawMesh(o.Mesh, o.World, o.Tint, o.Material, o.Shadows, default, null, o.Slots);
+                foreach (var o in _offers) ctx.DrawMesh(o.Mesh, o.World, o.Tint, o.Material, o.Shadows, default, null, o.Slots, o.LodBias);
                 return;
             }
             Build();
@@ -84,7 +84,7 @@ public sealed class StaticBatches : IDisposable
             var (tint, shadows) = _batchLooks[batch];
             ctx.DrawMesh(batch, Matrix4x4.Identity, tint, null, shadows);
         }
-        foreach (var (part, world, tint, look, shadows) in _loose) ctx.DrawPart(part, world, tint, look, shadows);
+        foreach (var (part, world, tint, look, shadows, bias) in _loose) ctx.DrawPart(part, world, tint, look, shadows, bias);
     }
 
     readonly Dictionary<RenderMesh, (Color Tint, bool Shadows)> _batchLooks = [];
@@ -146,7 +146,7 @@ public sealed class StaticBatches : IDisposable
                              || uses[(part, look.Id)] > 1 && part.Source.Vertices.Length * uses[(part, look.Id)] > BigPart;
                 if (alone)
                 {
-                    _loose.Add((part, o.World, o.Tint, look, o.Shadows));
+                    _loose.Add((part, o.World, o.Tint, look, o.Shadows, o.LodBias));
                     continue;
                 }
                 var key = (o.Tint, o.Shadows, look.LookHash);

@@ -112,14 +112,17 @@ public sealed class RenderContext
         DrawMesh(mesh, world, tint, material, castShadows, default);
 
     /// <param name="slots">For each of the model's materials, one in its place, or null for <paramref name="material"/>.</param>
+    /// <param name="lodBias">Over 1 keeps full detail farther away, under 1 goes simpler sooner; 0: always full detail.</param>
     internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose,
-        RenderPart?[]? baked = null, Material?[]? slots = null)
+        RenderPart?[]? baked = null, Material?[]? slots = null, float lodBias = 1f)
     {
         var color = tint ?? Color.White;
         int light = -1;
         for (int i = 0; i < mesh.Parts.Count; i++)
         {
             var part = baked?[i] ?? mesh.Parts[i];
+            if (part.HasLods && lodBias > 0)
+                part = part.ForScreenSize(ScreenSize(pose.FirstJoint > 0 ? pose.Bounds : part.WorldBounds(world)) * lodBias);
             if (light < 0 && part.LightKind == 0)
                 light = Baked.Add(pose.FirstJoint > 0 ? (pose.Bounds.Min + pose.Bounds.Max) * 0.5f : Vector3.Transform(mesh.Center, world));
             var chosen = slots is not null && (uint)part.Slot < (uint)slots.Length ? slots[part.Slot] ?? material : material;
@@ -129,9 +132,19 @@ public sealed class RenderContext
         }
     }
 
-    /// <summary>One part with a material already on the GPU.</summary>
-    internal void DrawPart(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial look, bool castShadows)
+    /// <summary>How big a box looks: its radius over half the view's height (1 fills the view from the middle to the edge).</summary>
+    internal float ScreenSize(Bounds box)
     {
+        float radius = (box.Max - box.Min).Length() * 0.5f;
+        if (Camera.Projection == CameraProjection.Orthographic) return radius / MathF.Max(Camera.OrthoSize * 0.5f, 1e-4f);
+        float distance = MathF.Max(Vector3.Distance((box.Min + box.Max) * 0.5f, Camera.Position) - radius, 1e-3f);
+        return radius / (distance * MathF.Tan(Camera.FieldOfView * MathF.PI / 360f));
+    }
+
+    /// <summary>One part with a material already on the GPU.</summary>
+    internal void DrawPart(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial look, bool castShadows, float lodBias = 1f)
+    {
+        if (part.HasLods && lodBias > 0) part = part.ForScreenSize(ScreenSize(part.WorldBounds(world)) * lodBias);
         int light = part.LightKind == 0 ? Baked.Add(Vector3.Transform(part.Center, world)) : 0;
         MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
         feature.Add(part, world, tint, look, castShadows, default, Math.Max(light, 0));

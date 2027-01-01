@@ -247,6 +247,12 @@ of a scene without lights has none.
   only those are drawn again. So lamps that hang still are cheap; a lamp that moves, and the sun of a camera that moves, are not.
 - What is out of sight isn't drawn. That goes for parts of a big mesh too, such as a scanned building: it is split into blocks
   when it is loaded. Meshes with a shader that moves vertices (`vs_main`) are always drawn whole.
+- Big meshes (from 1500 triangles in a part, such as scans and sculpts) get simpler versions, made in the background
+  after the model loads, and far away, where they look small, those are drawn: about a half, a quarter and an eighth of
+  the triangles. They share the vertices with the full mesh, so they take little memory; texture seams and open edges
+  keep their place. **LOD Bias** on a Mesh Renderer keeps full detail farther away (over 1), goes simpler sooner (under
+  1) or turns it off (0). 49 statues of 140,000 triangles each: 6.6 million triangles down to 0.9 million, 85 → 238 fps,
+  and the picture looks the same. Small low-poly models don't need it and don't get it.
 - **Static** on a Mesh Renderer says that it never moves. Static meshes that look the same (same material, tint and
   shadows, also from different model files) are merged into a few big ones, so a room of many small props is a handful of
   draw calls. Models whose files each carry a copy of one texture (a palette) share it on the GPU. While static things are

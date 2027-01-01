@@ -233,6 +233,7 @@ public sealed class RenderPart : IDisposable
 
     internal RenderPart(GraphicsDevice device, MeshPart part, RenderMaterial material, string label, (uint[] Indices, MeshBlock[] Blocks)? split = null)
     {
+        _device = device;
         Vertices = GpuBuffer.Create<MeshVertex>(device, BufferKind.Vertex, part.Vertices, label);
         Indices = GpuBuffer.Create<uint>(device, BufferKind.Index, split?.Indices ?? part.Indices, label);
         Blocks = split?.Blocks ?? [];
@@ -254,7 +255,80 @@ public sealed class RenderPart : IDisposable
         Source = own.Source;
     }
 
-    readonly bool _borrows;
+    /// <summary>A simpler version: the same vertices as <paramref name="own"/>, fewer triangles.</summary>
+    RenderPart(RenderPart own, MeshPart simpler, (uint[] Indices, MeshBlock[] Blocks)? split)
+    {
+        _device = own._device;
+        (Vertices, Joints, Material, Slot, Center, HalfSize, Source) = (own.Vertices, own.Joints, own.Material, own.Slot, own.Center, own.HalfSize, simpler);
+        Indices = GpuBuffer.Create<uint>(_device!, BufferKind.Index, split?.Indices ?? simpler.Indices, "level of detail");
+        IndexCount = (uint)simpler.Indices.Length;
+        Blocks = split?.Blocks ?? [];
+        _ownsIndices = true;
+        _borrows = true;
+    }
+
+    readonly GraphicsDevice? _device;
+    readonly bool _borrows, _ownsIndices;
+
+    // ---------------------------------------------------------------- levels of detail
+
+    /// <summary>Parts with fewer triangles don't get simpler versions.</summary>
+    internal const int LodMinTriangles = 1500;
+    /// <summary>For each level: what share of the triangles it aims for, and how far the surface may move (share of the part's size).</summary>
+    static readonly (float Share, float Error)[] LodSteps = [(0.5f, 0.008f), (0.25f, 0.02f), (0.12f, 0.05f)];
+    /// <summary>Screen sizes (the part's radius over half the view's height) below which each level is drawn.</summary>
+    internal static readonly float[] LodScreenSizes = [0.3f, 0.14f, 0.06f];
+
+    RenderPart[] _lods = [];
+    Task<MeshPart[]>? _making;
+    bool _taken, _disposed;
+
+    /// <summary>It has simpler versions, or they are being made.</summary>
+    internal bool HasLods => _making is not null;
+
+    /// <summary>Simpler versions, coarser each, once they are made.</summary>
+    internal IReadOnlyList<RenderPart> Lods => _lods;
+
+    /// <summary>Starts making simpler versions in the background, for a big part.</summary>
+    internal void MakeLods()
+    {
+        if (_making is not null || Source.Indices.Length / 3 < LodMinTriangles || LightKind != 0 || _device is null) return;
+        var source = Source;
+        float size = HalfSize.Length();
+        _making = Task.Run(() => Simplified(source, size));
+    }
+
+    internal static MeshPart[] Simplified(MeshPart source, float size)
+    {
+        var positions = source.Vertices.Select(v => v.Position).ToArray();
+        var levels = new List<MeshPart>();
+        var indices = source.Indices;
+        int full = source.Indices.Length / 3;
+        foreach (var (share, error) in LodSteps)
+        {
+            var fewer = MeshSimplifier.Simplify(positions, indices, (int)(full * share), size * error, out _);
+            if (fewer.Length > indices.Length * 0.8f) break; // hardly simpler: stop here
+            levels.Add(new MeshPart { Vertices = source.Vertices, Indices = fewer, Skin = source.Skin, Material = source.Material, Min = source.Min, Max = source.Max });
+            indices = fewer;
+        }
+        return levels.ToArray();
+    }
+
+    /// <summary>The level for a part this big on screen (see <see cref="LodScreenSizes"/>): this one, or a simpler version.</summary>
+    internal RenderPart ForScreenSize(float size)
+    {
+        if (!_taken && _making is { IsCompleted: true } done)
+        {
+            _taken = true;
+            if (done.IsFaulted) Log.Warn($"Simpler versions of a mesh could not be made: {done.Exception?.InnerException?.Message}");
+            if (done.IsCompletedSuccessfully && !_disposed)
+                _lods = done.Result.Select(m => new RenderPart(this, m, m.Indices.Length >= MeshBlocks.Smallest * 3 ? MeshBlocks.Split(m) : null)).ToArray();
+        }
+        int level = 0;
+        while (level < _lods.Length && size < LodScreenSizes[level]) level++;
+        return level == 0 ? this : _lods[level - 1];
+    }
+
     /// <summary>A number for each vertex about its baked light, or null.</summary>
     internal GpuBuffer? Light { get; init; }
     /// <summary>What the numbers are: <see cref="BakedMaps.InMaps"/> or <see cref="BakedMaps.InVertices"/>; 0 without them.</summary>
@@ -279,7 +353,11 @@ public sealed class RenderPart : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
+        foreach (var lod in _lods) lod.Dispose();
+        _lods = [];
         Light?.Dispose();
+        if (_ownsIndices) Indices.Dispose();
         if (_borrows) return;
         Vertices.Dispose();
         Indices.Dispose();
@@ -390,7 +468,9 @@ public sealed class RenderModel : IDisposable
             {
                 if (part.Indices.Length == 0) continue;
                 var material = part.Material >= 0 && part.Material < data.Materials.Count ? _materials[part.Material] : fallback;
-                parts.Add(new RenderPart(device, part, material, $"{name} › {mesh.Name}", splits.GetValueOrDefault(part)));
+                var gpu = new RenderPart(device, part, material, $"{name} › {mesh.Name}", splits.GetValueOrDefault(part));
+                gpu.MakeLods();
+                parts.Add(gpu);
             }
             _parts.AddRange(parts);
             Meshes.Add(new RenderMesh(mesh, parts));
