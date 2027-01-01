@@ -458,7 +458,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             return;
         }
         if (_focus == TimelineTool && ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.DeleteTimelineKey();
-        if (!sceneKeys || se.GizmoDragging) return;
+        if (!sceneKeys || se.GizmoDragging || se.Flying) return; // WASD/QE fly the camera while the right button is held
         if (!io.KeyShift && !io.KeyAlt && se.SceneView)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.W, false)) se.SetTool(0);
@@ -631,7 +631,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         string hint;
         if (_scene is { } se && !se.GameGetsInput)
             hint = se.SceneView
-                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · C colliders · right-drag pan · wheel zoom"
+                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · C colliders · right-drag look (+WASD fly) · Alt-drag orbit · middle-drag pan · wheel zoom · F frame"
                 : $"{res}  ·  Game view  ·  {(se.IsPlaying ? "switch to Game to play" : "press Play to run")}";
         else hint = gameInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
         if (ImGui.CalcTextSize(hint).X > avail.X - Theme.S(48)) hint = res;

@@ -440,6 +440,7 @@ sealed partial class SceneEditor
     {
         if (GameGetsInput || ViewCamera is not { } cam || size.X < 2 || size.Y < 2) return;
         using var pose = PoseTimeline();
+        if (SceneView) DrawViewAxes(origin, size);
         DrawUiHandles(origin, size);
         if (EditsUi) return;
         DrawLightIcons(cam, origin, size);

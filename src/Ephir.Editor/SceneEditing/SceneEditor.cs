@@ -113,7 +113,7 @@ sealed partial class SceneEditor : IDisposable
         UpdateScripts();
         FinishBake();
         EnsureCamera();
-        _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
+        EaseView(dt);
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
         UpdateTimeline(dt);
         using (PoseTimeline()) PreviewSelection(dt);
@@ -530,7 +530,12 @@ sealed partial class SceneEditor : IDisposable
         var mouse = io.MousePos - origin;
         var ray = cam.ScreenPointToRay(mouse, (int)size.X, (int)size.Y);
 
-        if (hovered && SceneView) Navigate(io, size);
+        if (SceneView)
+        {
+            Navigate(io, origin, size, hovered);
+            if (_nav != NavMode.None) return; // the mouse steers the camera
+            if (UpdateViewAxes(origin, size, hovered)) return;
+        }
 
         // Handles on the selection come first: a press on one never selects what's behind it.
         if (!_pressed && UpdateGizmo(cam, origin, size, hovered, ray)) return;
@@ -597,45 +602,6 @@ sealed partial class SceneEditor : IDisposable
         if (!LooksAtXY(cam)) return ray.IntersectPlaneY(point.Y);
         float facing = Vector3.Dot(ray.Direction, cam.Forward);
         return facing < 1e-4f ? null : ray.Origin + ray.Direction * (Vector3.Dot(point - ray.Origin, cam.Forward) / facing);
-    }
-
-    void Navigate(ImGuiIOPtr io, Vector2 size)
-    {
-        var cam = _viewCamera;
-        if (io.MouseWheel != 0)
-        {
-            float f = MathF.Pow(0.88f, io.MouseWheel);
-            if (cam.Projection == CameraProjection.Orthographic) cam.OrthoSize = Math.Clamp(cam.OrthoSize * f, 1f, 400f);
-            else cam.Distance = Math.Clamp(cam.Distance * f, 1f, 800f);
-        }
-
-        // Right or middle drag pans across the ground, keeping the point under the cursor in place.
-        if (ImGui.IsMouseDragging(ImGuiMouseButton.Right, 0) || ImGui.IsMouseDragging(ImGuiMouseButton.Middle, 0))
-        {
-            float worldPerPixel = cam.Projection == CameraProjection.Orthographic
-                ? cam.OrthoSize / size.Y
-                : 2f * cam.Distance * MathF.Tan(cam.FieldOfView * MathF.PI / 360f) / size.Y;
-            var right = Vector3.Normalize(cam.Right with { Y = 0 });
-            var forward = Vector3.Normalize(cam.Forward with { Y = 0 });
-            float sinPitch = MathF.Max(0.2f, MathF.Sin(cam.Pitch * MathF.PI / 180f));
-            var d = io.MouseDelta * worldPerPixel;
-            cam.Target += -right * d.X + (LooksAtXY(cam) ? Vector3.UnitY * d.Y : forward * (d.Y / sinPitch));
-        }
-
-        // Alt + left drag orbits freely.
-        if (io.KeyAlt && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0))
-        {
-            _targetYaw += io.MouseDelta.X * 0.3f;
-            cam.Yaw = _targetYaw;
-            cam.Pitch = Math.Clamp(cam.Pitch + io.MouseDelta.Y * 0.2f, 5f, 89f);
-        }
-
-        if (!io.WantTextInput)
-        {
-            // Shift+Q / Shift+E: plain E is the rotate tool.
-            if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Q, false)) _targetYaw -= 90f;
-            if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.E, false)) _targetYaw += 90f;
-        }
     }
 
     // ---------------------------------------------------------------- overlay drawing (inside the game image)
