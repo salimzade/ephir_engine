@@ -228,8 +228,20 @@ A **Light** (Add component › Rendering, or **+ › Light** in the Hierarchy) l
 **Intensity** 1 shows a surface that faces the light in its own color. In the Scene view every light has an icon to click; the
 selected one shows its range or cone. A scene without any Light has a fixed sun, which goes away with the first light you add,
 also when that one is switched off. New 3D scenes start with a sun of their own. Up to 64 lights are drawn at once; with more,
-the ones farthest from what the camera looks at are left out. There are no shadows yet, and the soft light from the sky and the
-ground is the same in every scene.
+the ones farthest from what the camera looks at are left out. The soft light from the sky and the ground is the same in every
+scene.
+
+Turn on **Shadows** and what stands in the way of the light throws one. New suns have it on, other lights off; the fixed sun
+of a scene without lights has none.
+
+- **Shadow Strength** is how much of the light a shadow takes away. **Shadow Distance** (directional lights) is how far from
+  the camera there are shadows: less is sharper.
+- The brightest directional light in the scene can have shadows, and a few others: there are 24 shadow maps, a spot takes one
+  and a point light six. Those nearest to what the camera looks at come first, the rest shine without shadows.
+- **Cast Shadows** on a Mesh Renderer turns off the shadow of that mesh, for example a lamp shade with the light inside.
+- Cutout materials and shaders that `discard` have shadows with the same holes, and shaders that move vertices have shadows
+  that move along. Transparent and additive surfaces and sprites throw none.
+- Shadows cost drawing time, point lights the most: everything around them is drawn up to six more times.
 
 ```csharp
 var torch = GetComponent<Light>()!;

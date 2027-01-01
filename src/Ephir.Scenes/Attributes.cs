@@ -29,9 +29,10 @@ public sealed class AssetAttribute(params string[] extensions) : Attribute
 
 /// <summary>
 /// Shows the field in the inspector only while another member of the component has one of these values, e.g.
-/// <c>[VisibleIf(nameof(Type), LightType.Spot)]</c>. It is saved either way.
+/// <c>[VisibleIf(nameof(Type), LightType.Spot)]</c>. Several of them must all
+/// be true. It is saved either way.
 /// </summary>
-[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = true)]
 public sealed class VisibleIfAttribute(string member, params object[] values) : Attribute
 {
     public string Member { get; } = member;

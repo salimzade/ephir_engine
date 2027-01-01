@@ -17,6 +17,8 @@ struct GpuLight
     public Vector4 Color;
     /// <summary>x, y: scale and offset that turn the cosine of the angle from the middle of the cone into 0..1.</summary>
     public Vector4 Cone;
+    /// <summary>x: its first shadow map or -1, y: how many it has, z: how dark the shadows are (see <see cref="ShadowPlan"/>).</summary>
+    public Vector4 Shadow;
 }
 
 [InlineArray(LightSet.Max)]
@@ -31,10 +33,13 @@ sealed class LightSet
     /// <summary>More lights than this in one frame: the ones farthest from what the camera looks at are left out.</summary>
     public const int Max = 64;
 
-    readonly List<(float Distance, int Order, GpuLight Light)> _found = [];
+    readonly List<(float Distance, int Order, GpuLight Light, Light? Source)> _found = [];
 
     public int Count { get; private set; }
     public GpuLights Lights;
+    /// <summary>The component of each light; null for the fixed sun.</summary>
+    public Light?[] Sources { get; } = new Light?[Max];
+    public bool AnyShadows { get; private set; }
 
     /// <summary>Takes the active lights of a scene, or the fixed sun when it has no Light component at all.</summary>
     /// <param name="focus">What the camera looks at.</param>
@@ -47,19 +52,25 @@ sealed class LightSet
             if (!light.IsActive || light.IsRemoved || Convert(light) is not { } gpu) continue;
             float distance = light.Type == LightType.Directional ? float.NegativeInfinity
                 : Vector3.Distance(light.Transform.Position, focus) - light.Range;
-            _found.Add((distance, _found.Count, gpu));
+            _found.Add((distance, _found.Count, gpu, light));
         }
         if (lights.Length == 0)
-            _found.Add((0, 0, Directional(Vector3.Transform(-Vector3.UnitZ, Transform.EulerToQuaternion(Light.SunAngles)), Light.SunColor, 1f)));
+            _found.Add((0, 0, Directional(Vector3.Transform(-Vector3.UnitZ, Transform.EulerToQuaternion(Light.SunAngles)), Light.SunColor, 1f), null));
         if (_found.Count > Max) _found.Sort((a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Order.CompareTo(b.Order));
         Count = Math.Min(_found.Count, Max);
-        for (int i = 0; i < Count; i++) Lights[i] = _found[i].Light;
+        AnyShadows = false;
+        for (int i = 0; i < Count; i++)
+        {
+            (Lights[i], Sources[i]) = (_found[i].Light, _found[i].Source);
+            AnyShadows |= Sources[i] is { Shadows: true };
+        }
     }
 
     static GpuLight Directional(Vector3 direction, Color color, float intensity) => new()
     {
         Direction = new Vector4(direction, (float)LightType.Directional),
         Color = new Vector4(color.R, color.G, color.B, 0) * intensity,
+        Shadow = new Vector4(-1, 0, 0, 0),
     };
 
     /// <summary>Null for a light that doesn't light anything.</summary>

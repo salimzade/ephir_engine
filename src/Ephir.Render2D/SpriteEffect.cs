@@ -104,6 +104,15 @@ public static partial class SpriteShader
         return result;
     }
 
+    /// <summary>The shader has a fragment function of its own that may leave out pixels.</summary>
+    public static bool Discards(string wgsl)
+    {
+        var code = Comments().Replace(wgsl, " ");
+        return FragmentMain().IsMatch(code) && DiscardCall().IsMatch(code);
+    }
+
+    [GeneratedRegex(@"\b(discard|clip_alpha)\b")]
+    private static partial Regex DiscardCall();
     [GeneratedRegex(@"//[^\n]*|/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"\bfn\s+vs_main\b")]

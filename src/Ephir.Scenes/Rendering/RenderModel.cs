@@ -31,6 +31,7 @@ public sealed class RenderMaterial : IDisposable
     readonly ShaderProgram _program;
     readonly MaterialBindings? _bindings;
     readonly BlendMode _blend;
+    bool _cutout;
     readonly MaterialUniform _values;
 
     /// <summary>A model's own material.</summary>
@@ -46,6 +47,7 @@ public sealed class RenderMaterial : IDisposable
         _blend = material.AlphaMode == MaterialAlphaMode.Blend ? BlendMode.Alpha : BlendMode.Opaque;
         Source = material;
         DoubleSided = material.DoubleSided;
+        _cutout = material.AlphaMode == MaterialAlphaMode.Mask;
         var uv = material.UvTransform;
         _values = new MaterialUniform
         {
@@ -109,6 +111,7 @@ public sealed class RenderMaterial : IDisposable
 
     void Write(Material material, Texture2D? texture, bool failed)
     {
+        _cutout = !failed && material.Blend == MaterialBlend.Cutout;
         if (failed)
         {
             _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, (float)MaterialShading.Unlit, DoubleSided ? 1 : 0) });
@@ -131,6 +134,9 @@ public sealed class RenderMaterial : IDisposable
     internal RenderPipeline Pipeline(bool mirrored) =>
         _program.Pipeline(_blend, DoubleSided ? CullMode.None : mirrored ? CullMode.Front : CullMode.Back, depthWrite: !Transparent)
         ?? throw new InvalidOperationException($"The pipeline of '{_program.Name}' failed to build.");
+
+    /// <summary>The pipeline that draws only its depth, for shadows. Null when it throws none, or the GPU rejects it.</summary>
+    internal RenderPipeline? DepthPipeline => Transparent ? null : _program.DepthPipeline(holes: _cutout || _program.Discards);
 
     /// <summary>Binds the material's groups for one of its pipelines.</summary>
     internal void Bind(RenderPass pass, RenderPipeline pipeline)
@@ -161,6 +167,7 @@ public sealed class RenderPart : IDisposable
         IndexCount = (uint)part.Indices.Length;
         Material = material;
         Center = (part.Min + part.Max) * 0.5f;
+        HalfSize = (part.Max - part.Min) * 0.5f;
     }
 
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
@@ -170,6 +177,7 @@ public sealed class RenderPart : IDisposable
     public RenderMaterial Material { get; }
     /// <summary>The middle of the part's box, for sorting transparent parts by distance.</summary>
     public Vector3 Center { get; }
+    internal Vector3 HalfSize { get; }
 
     public void Dispose()
     {

@@ -401,7 +401,7 @@
           "data": {
             "Enabled": true,
             "LocalPosition": [0, 5, 0],
-            "LocalEulerAngles": [-38, 62, 0],
+            "LocalEulerAngles": [-38, -50, 0],
             "LocalScale": [1, 1, 1]
           }
         },
@@ -414,7 +414,10 @@
             "Intensity": 0.75,
             "Range": 8,
             "SpotAngle": 50,
-            "Softness": 0.3
+            "Softness": 0.3,
+            "Shadows": true,
+            "ShadowStrength": 1,
+            "ShadowDistance": 80
           }
         }
       ]
@@ -439,7 +442,8 @@
             "Model": "",
             "Mesh": "Sphere",
             "Material": "Materials/Lantern.mat#852b0cfb88434d80846cb6318e10122b",
-            "Tint": [1, 1, 1, 1]
+            "Tint": [1, 1, 1, 1],
+            "CastShadows": false
           }
         },
         {
@@ -451,7 +455,10 @@
             "Intensity": 3,
             "Range": 5,
             "SpotAngle": 50,
-            "Softness": 0.3
+            "Softness": 0.3,
+            "Shadows": true,
+            "ShadowStrength": 1,
+            "ShadowDistance": 80
           }
         }
       ]

@@ -37,11 +37,20 @@ public sealed class Light : Component
     [VisibleIf(nameof(Type), LightType.Spot), Range(0, 1), Tooltip("How soft the edge of the cone is. 0 = sharp.")]
     public float Softness = 0.3f;
 
+    [Tooltip("Things in the way of the light throw shadows. The brightest directional light can have them, and a limited number of others: 24 maps, of which a spot takes one and a point light six.")]
+    public bool Shadows;
+
+    [VisibleIf(nameof(Shadows), true), Range(0, 1), Tooltip("How much of this light the shadows take away. 1 = all of it.")]
+    public float ShadowStrength = 1f;
+
+    [VisibleIf(nameof(Shadows), true), VisibleIf(nameof(Type), LightType.Directional), Tooltip("How far from the camera there are shadows, in world units. Less is sharper.")]
+    public float ShadowDistance = 80f;
+
     /// <summary>The direction of the built-in sun, and of a new one: from above and the front.</summary>
     internal static readonly Vector3 SunAngles = new(-55f, 36f, 0f);
     internal static readonly Color SunColor = new(0.95f, 0.9f, 0.8f);
 
-    /// <summary>Adds an entity with a directional light that looks like the sun of a scene without lights.</summary>
+    /// <summary>Adds an entity with a directional light like the sun of a scene without lights, and with shadows.</summary>
     public static Light CreateSun(Scene scene)
     {
         var entity = scene.CreateEntity("Sun");
@@ -50,6 +59,7 @@ public sealed class Light : Component
         var light = entity.AddComponent<Light>();
         light.Type = LightType.Directional;
         light.Color = SunColor;
+        light.Shadows = true;
         return light;
     }
 }

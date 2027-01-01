@@ -11,7 +11,8 @@ static class MeshShader
 {
     static readonly string Library = """
 
-        struct EphirLight { position: vec4<f32>, direction: vec4<f32>, color: vec4<f32>, cone: vec4<f32> };
+        struct EphirLight { position: vec4<f32>, direction: vec4<f32>, color: vec4<f32>, cone: vec4<f32>, shadow: vec4<f32> };
+        struct EphirShadowView { view_proj: mat4x4<f32>, texel: vec4<f32> };
         struct EphirGlobals {
             view_proj: mat4x4<f32>,
             sky: vec4<f32>,
@@ -20,8 +21,12 @@ static class MeshShader
             counts: vec4<f32>,
             view: vec4<f32>,
             lights: array<EphirLight, EPHIR_MAX_LIGHTS>,
+            shadows: array<EphirShadowView, EPHIR_MAX_SHADOWS>,
         };
         @group(0) @binding(0) var<uniform> ephir_g: EphirGlobals;
+        @group(0) @binding(1) var ephir_sun_shadows: texture_depth_2d_array;
+        @group(0) @binding(2) var ephir_lamp_shadows: texture_depth_2d_array;
+        @group(0) @binding(3) var ephir_shadow_smp: sampler_comparison;
 
         struct EphirMaterial { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, surface: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32> };
         @group(1) @binding(0) var<uniform> ephir_mat: EphirMaterial;
@@ -79,10 +84,14 @@ static class MeshShader
         fn base_color_at(i: FsIn, uv: vec2<f32>) -> vec4<f32> { return textureSample(ephir_tex, ephir_smp, uv) * i.color; }
         fn base_color(i: FsIn) -> vec4<f32> { return base_color_at(i, i.uv); }
         fn surface_normal(i: FsIn) -> vec3<f32> {
+            let n = ephir_normal(i);
+            if (ephir_mat.surface.w > 0.0) { return ephir_bumped(i, n); }
+            return n;
+        }
+        fn ephir_normal(i: FsIn) -> vec3<f32> {
             var n = normalize(i.normal);
             // Double-sided: light the back of a face as if it were a front. Single-sided faces seen are always fronts.
             if (ephir_mat.params.w > 0.5) { n = n * select(-1.0, 1.0, i.front) * i.mirror; }
-            if (ephir_mat.surface.w > 0.0) { return ephir_bumped(i, n); }
             return n;
         }
         // The normal map's direction. Which way the texture runs across the surface comes from the neighboring pixels.
@@ -117,6 +126,66 @@ static class MeshShader
             }
             return vec4<f32>(l, reach);
         }
+
+        // The lit share (0..1) of a point p in a shadow map: 9 samples, each smooth over 4 texels.
+        fn ephir_lit(sun: bool, layer: i32, p: vec3<f32>, texel: f32) -> f32 {
+            var sum = 0.0;
+            for (var y = -1; y <= 1; y++) {
+                for (var x = -1; x <= 1; x++) {
+                    let uv = p.xy + vec2<f32>(f32(x), f32(y)) * texel;
+                    if (sun) { sum += textureSampleCompareLevel(ephir_sun_shadows, ephir_shadow_smp, uv, layer, p.z); }
+                    else { sum += textureSampleCompareLevel(ephir_lamp_shadows, ephir_shadow_smp, uv, layer, p.z); }
+                }
+            }
+            return sum / 9.0;
+        }
+        // A point in the world as a place in a shadow map (0..1) and its depth there. It is moved off the surface by about
+        // the size of the blur, more where light grazes it, so that a surface doesn't shade itself.
+        fn ephir_in_map(view: EphirShadowView, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, texel: f32) -> vec4<f32> {
+            let nl = clamp(dot(n, l), 0.0, 1.0);
+            let p = world + (n * (2.5 * sqrt(1.0 - nl * nl)) + l) * texel;
+            let c = view.view_proj * vec4<f32>(p, 1.0);
+            return vec4<f32>(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5, c.z / c.w, c.w);
+        }
+        // How much of a light gets past everything in its way. l: the way to the light.
+        fn ephir_shadow(light: EphirLight, i: FsIn, l: vec3<f32>) -> f32 {
+            if (light.shadow.x < 0.0) { return 1.0; }
+            let n = ephir_normal(i);
+            var first = i32(light.shadow.x);
+            var lit = 1.0;
+            if (light.direction.w < 0.5) {
+                // The finest map the point is in, fading into the next one at its edge, and into no shadow after the last.
+                lit = 0.0;
+                var rest = 1.0;
+                for (var k = first; k < first + i32(light.shadow.y); k++) {
+                    let view = ephir_g.shadows[k];
+                    let p = ephir_in_map(view, i.world, n, l, view.texel.x);
+                    let inside = 1.0 - 2.0 * max(abs(p.x - 0.5), abs(p.y - 0.5));
+                    if (inside <= 4.0 * view.texel.y || p.z > 1.0) { continue; }
+                    let share = rest * clamp(inside * 10.0, 0.0, 1.0);
+                    lit += share * ephir_lit(true, k, p.xyz, view.texel.y);
+                    rest -= share;
+                    if (rest <= 0.0) { break; }
+                }
+                lit += rest;
+            } else {
+                let away = i.world - light.position.xyz;
+                var distance = dot(away, light.direction.xyz);
+                if (light.direction.w < 1.5) { // a point light: the side of the cube that the point is on
+                    let a = abs(away);
+                    distance = max(a.x, max(a.y, a.z));
+                    if (a.x >= distance) { first += select(1, 0, away.x > 0.0); }
+                    else if (a.y >= distance) { first += select(3, 2, away.y > 0.0); }
+                    else { first += select(5, 4, away.z > 0.0); }
+                }
+                let view = ephir_g.shadows[first];
+                let p = ephir_in_map(view, i.world, n, l, view.texel.x * max(distance, 0.0));
+                if (p.w > 0.0 && p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) {
+                    lit = ephir_lit(false, first - EPHIR_CASCADES, p.xyz, view.texel.y);
+                }
+            }
+            return mix(1.0, lit, light.shadow.z);
+        }
         fn ephir_ambient(up: f32) -> vec3<f32> { return mix(ephir_g.ground.rgb, ephir_g.sky.rgb, up * 0.5 + 0.5); }
 
         fn ephir_pbr(i: FsIn, color: vec3<f32>) -> vec3<f32> {
@@ -147,7 +216,7 @@ static class MeshShader
                 let d = nh * nh * (a * a - 1.0) + 1.0;
                 // GGX highlights. Lights have no 1/pi: a white surface facing a light of 1 is white.
                 let highlight = f * (a * a / (d * d) * 0.5 / mix(2.0 * nl * nv, nl + nv, a));
-                lit += (diffuse * (1.0 - f) + highlight) * light.color.rgb * (reach.w * nl);
+                lit += (diffuse * (1.0 - f) + highlight) * light.color.rgb * (reach.w * nl * ephir_shadow(light, i, reach.xyz));
             }
             return lit;
         }
@@ -162,7 +231,9 @@ static class MeshShader
             for (var k = 0u; k < u32(ephir_g.counts.x); k++) {
                 let light = ephir_g.lights[k];
                 let reach = ephir_reach(light, i.world);
-                let level = max(dot(n, reach.xyz), 0.0) * reach.w * steps;
+                var level = max(dot(n, reach.xyz), 0.0) * reach.w * steps;
+                if (level <= 0.47) { continue; }
+                level *= ephir_shadow(light, i, reach.xyz); // the edge of a shadow is a step too
                 let step = (floor(level) + smoothstep(0.47, 0.53, fract(level))) / steps;
                 if (step <= 0.0) { continue; }
                 let nh = max(dot(n, normalize(reach.xyz + v)), 0.0);
@@ -186,11 +257,12 @@ static class MeshShader
             return vec4<f32>(lit + ephir_mat.emissive.rgb, color.a);
         }
 
-        """.Replace("EPHIR_MAX_LIGHTS", LightSet.Max.ToString());
+        """.Replace("EPHIR_MAX_LIGHTS", LightSet.Max.ToString())
+        .Replace("EPHIR_MAX_SHADOWS", ShadowPlan.MaxViews.ToString()).Replace("EPHIR_CASCADES", ShadowPlan.MaxCascades.ToString());
 
     static readonly GroupBinding[][] Groups =
     [
-        [new(0, BindingKind.Uniform)],
+        [new(0, BindingKind.Uniform), new(1, BindingKind.DepthArray), new(2, BindingKind.DepthArray), new(3, BindingKind.ComparisonSampler)],
         [new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler),
             new(3, BindingKind.Texture), new(4, BindingKind.Texture)],
     ];
@@ -198,5 +270,5 @@ static class MeshShader
     /// <summary>Compiles a shader for meshes; what <paramref name="wgsl"/> leaves out is filled in.</summary>
     public static ShaderProgram? Compile(GraphicsDevice device, string wgsl, string name, GroupBinding[] parameters, out string? error) =>
         ShaderProgram.Create(device, SpriteShader.Complete(wgsl, Library), name, [MeshVertex.Layout, MeshInstance.Layout],
-            parameters.Length == 0 ? Groups : [.. Groups, parameters], out error);
+            parameters.Length == 0 ? Groups : [.. Groups, parameters], out error, SpriteShader.Discards(wgsl));
 }
