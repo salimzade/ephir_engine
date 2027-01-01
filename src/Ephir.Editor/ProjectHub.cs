@@ -42,6 +42,10 @@ public sealed class ProjectHub : IGameOverlay
     CancellationTokenSource? _cancel;
     string _openingName = "", _openError = "", _openErrorName = "";
 
+    // The system's folder dialog while it is open, and what to do with the folder chosen in it.
+    Task<string?>? _picking;
+    Action<string>? _picked;
+
     /// <summary>A game's folder or .csproj to open in the editor as soon as the Hub is up.</summary>
     public string? OpenAtStart { get; init; }
 
@@ -76,6 +80,7 @@ public sealed class ProjectHub : IGameOverlay
             _nextRefresh = time.TotalTime + 3;
         }
         if (_opening is { IsCompleted: true } done) Finished(done);
+        if (_picking is { IsCompleted: true } picked) Picked(picked);
     }
 
     public bool ShouldUpdateGame() => true;
@@ -141,6 +146,7 @@ public sealed class ProjectHub : IGameOverlay
 
         if (W.NavItem("##navprojects", Icon.List, "Projects", _page == Page.Projects)) _page = Page.Projects;
         if (W.NavItem("##navnew", Icon.Plus, "New project", _page == Page.New)) OpenForm();
+        if (W.NavItem("##navopen", Icon.Folder, "Open project", false)) BrowseForProject();
 
         ImGui.SetCursorPosY(height - Theme.S(62));
         W.Text($"Ephir {Engine.Version}", Theme.TextSecondary, Theme.Small);
@@ -167,11 +173,15 @@ public sealed class ProjectHub : IGameOverlay
 
     void DrawProjects()
     {
-        W.PageHeader("Projects", "Click a game to open it in the editor. Drop a project's folder on this window to add it.");
+        W.PageHeader("Projects", "Click a game to open it in the editor. Open a project's folder, or drop it on this window, to add it.");
         W.Spacing(10);
-        float pill = W.PillWidth("New project", icon: true);
-        W.SearchField("##search", "Search projects", ref _search, ImGui.GetContentRegionAvail().X - pill - Theme.S(10));
+        float pills = W.PillWidth("Open project", icon: true) + W.PillWidth("New project", icon: true) + Theme.S(8);
+        W.SearchField("##search", "Search projects", ref _search, ImGui.GetContentRegionAvail().X - pills - Theme.S(10));
         ImGui.SameLine(0, Theme.S(10));
+        ImGui.BeginDisabled(_picking is not null || _opening is not null);
+        if (W.Pill("##open", "Open project", Icon.Folder, primary: false, height: ImGui.GetFrameHeight())) BrowseForProject();
+        ImGui.EndDisabled();
+        ImGui.SameLine(0, Theme.S(8));
         if (W.Pill("##new", "New project", Icon.Plus, height: ImGui.GetFrameHeight())) OpenForm();
         W.Spacing(10);
 
@@ -183,9 +193,11 @@ public sealed class ProjectHub : IGameOverlay
 
         W.SectionTitle("Add a project", "A folder with a game's .csproj, such as one made with `ephir new` or the engine's samples.");
         W.Spacing(4);
-        float open = W.PillWidth("Open");
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - open - Theme.S(10));
+        float open = W.PillWidth("Open"), browse = W.PillWidth("Browse…");
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - open - browse - Theme.S(18));
         bool enter = ImGui.InputTextWithHint("##openpath", "Folder or .csproj", ref _openPath, 1024, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SameLine(0, Theme.S(8));
+        BrowseButton("##browseopen", _openPath, folder => _openPath = folder);
         ImGui.SameLine(0, Theme.S(10));
         ImGui.BeginDisabled(_openPath.Trim().Length == 0);
         if ((W.Pill("##openbutton", "Open", primary: false, height: ImGui.GetFrameHeight()) || enter) && _openPath.Trim().Length > 0) Open(_openPath.Trim());
@@ -282,8 +294,10 @@ public sealed class ProjectHub : IGameOverlay
         });
         W.Row("Location", "The project gets a folder of its own in here.", field, () =>
         {
-            ImGui.SetNextItemWidth(field.X);
+            ImGui.SetNextItemWidth(field.X - W.PillWidth("Browse…") - Theme.S(8));
             ImGui.InputText("##location", ref _location, 1024);
+            ImGui.SameLine(0, Theme.S(8));
+            BrowseButton("##browselocation", _location, folder => _location = folder);
         });
         W.EndRows();
         var name = _name.Trim();
@@ -312,8 +326,10 @@ public sealed class ProjectHub : IGameOverlay
         if (_engineKind == 0)
             W.Row("Engine folder", "The folder with src/Ephir.Game.targets.", field, () =>
             {
-                ImGui.SetNextItemWidth(field.X);
+                ImGui.SetNextItemWidth(field.X - W.PillWidth("Browse…") - Theme.S(8));
                 ImGui.InputText("##enginepath", ref _enginePath, 1024);
+                ImGui.SameLine(0, Theme.S(8));
+                BrowseButton("##browseengine", _enginePath, folder => _enginePath = folder);
             });
         else
             W.Row("Version", Engine.FeedHas(_version.Trim())
@@ -366,6 +382,49 @@ public sealed class ProjectHub : IGameOverlay
         {
             _formError = e.Message;
         }
+    }
+
+    // ---------------------------------------------------------------- folder dialog
+
+    /// <summary>"Open project": the system's folder dialog, and the folder chosen in it opens in the editor.</summary>
+    void BrowseForProject()
+    {
+        var last = _list.Entries.FirstOrDefault(e => e.Exists)?.Folder;
+        var start = last is null ? Engine.DefaultProjectsFolder : Path.GetDirectoryName(last);
+        Browse("Open a project", start, Open);
+    }
+
+    /// <summary>A "Browse…" button beside a path field: starts in the field's folder and fills the field in.</summary>
+    void BrowseButton(string id, string current, Action<string> picked)
+    {
+        ImGui.BeginDisabled(_picking is not null);
+        if (W.Pill(id, "Browse…", primary: false, height: ImGui.GetFrameHeight()))
+        {
+            var start = Expand(current.Trim());
+            if (File.Exists(start)) start = Path.GetDirectoryName(start);
+            Browse("Choose a folder", start, picked);
+        }
+        ImGui.EndDisabled();
+    }
+
+    void Browse(string title, string? start, Action<string> picked)
+    {
+        if (_picking is not null) return;
+        while (start is { Length: > 0 } && !Directory.Exists(start)) start = Path.GetDirectoryName(start);
+        _picked = picked;
+        _picking = FolderPicker.Pick(title, start);
+    }
+
+    void Picked(Task<string?> done)
+    {
+        var picked = _picked;
+        (_picking, _picked) = (null, null);
+        if (done.Exception?.GetBaseException() is { } error)
+        {
+            _toasts.Push("Couldn't show the folder dialog", error.Message, ToastKind.Error, 8);
+            return;
+        }
+        if (done.Result is { Length: > 0 } folder) picked?.Invoke(folder);
     }
 
     // ---------------------------------------------------------------- opening
