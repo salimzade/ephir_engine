@@ -126,7 +126,7 @@ public sealed unsafe class WindowSurface : IDisposable
             StencilStoreOp = StoreOp.Undefined,
         };
         var passDesc = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &color, DepthStencilAttachment = &depth };
-        using (var pass = new RenderPass(_device, api.CommandEncoderBeginRenderPass(encoder, &passDesc))) draw(pass);
+        using (var pass = new RenderPass(_device, api.CommandEncoderBeginRenderPass(encoder, &passDesc), _device.SurfaceFormat)) draw(pass);
 
         var bufferDesc = new CommandBufferDescriptor();
         var commands = api.CommandEncoderFinish(encoder, &bufferDesc);

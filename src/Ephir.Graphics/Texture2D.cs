@@ -88,11 +88,14 @@ public sealed unsafe class Texture2D : IDisposable
             _device.Api.QueueWriteTexture(_device.Queue, &dst, p, (nuint)rgba.Length, &layout, &size);
     }
 
-    /// <summary>A texture that can be rendered into and sampled (used by <see cref="RenderTarget"/>).</summary>
-    internal static Texture2D CreateRenderable(GraphicsDevice device, int width, int height, TextureFormat format, string name)
+    /// <summary>The format on the GPU, which pipelines that draw into the texture must have.</summary>
+    internal TextureFormat GpuFormat { get; private init; } = TextureFormat.Rgba8UnormSrgb;
+
+    /// <summary>A texture that can be rendered into, with <see cref="Frame.BeginImagePass"/>, and sampled smoothly.</summary>
+    public static Texture2D CreateRenderable(GraphicsDevice device, int width, int height, TextureFormat format, string name)
     {
         var api = device.Api;
-        var tex = new Texture2D(device, width, height, name);
+        var tex = new Texture2D(device, width, height, name) { GpuFormat = format };
         var label = SilkMarshal.StringToPtr(name);
         try
         {

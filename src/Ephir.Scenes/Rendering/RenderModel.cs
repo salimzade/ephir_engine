@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Scenes.Rendering;
 
@@ -131,8 +132,8 @@ public sealed class RenderMaterial : IDisposable
     }
 
     /// <summary>The pipeline to draw with; <paramref name="mirrored"/> when the transform turns the faces around.</summary>
-    internal RenderPipeline Pipeline(bool mirrored) =>
-        _program.Pipeline(_blend, DoubleSided ? CullMode.None : mirrored ? CullMode.Front : CullMode.Back, depthWrite: !Transparent)
+    internal RenderPipeline Pipeline(bool mirrored, TextureFormat format) =>
+        _program.Pipeline(_blend, DoubleSided ? CullMode.None : mirrored ? CullMode.Front : CullMode.Back, depthWrite: !Transparent, format: format)
         ?? throw new InvalidOperationException($"The pipeline of '{_program.Name}' failed to build.");
 
     /// <summary>The pipeline that draws only its depth, for shadows. Null when it throws none, or the GPU rejects it.</summary>

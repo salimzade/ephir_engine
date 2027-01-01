@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
 using Ephir.Render2D;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Scenes.Rendering;
 
@@ -58,9 +59,8 @@ public abstract class LineFeatureBase : RenderFeature
     readonly List<LineVertex> _vertices = [];
     GraphicsDevice _device = null!;
     Shader _shader = null!;
-    RenderPipeline _pipeline = null!;
+    readonly Dictionary<TextureFormat, (RenderPipeline Pipeline, BindGroup Globals)> _pipelines = [];
     UniformBuffer<Matrix4x4> _globals = null!;
-    BindGroup _bindGroup = null!;
     GpuBuffer? _buffer;
 
     protected abstract bool DepthTest { get; }
@@ -69,7 +69,13 @@ public abstract class LineFeatureBase : RenderFeature
     {
         _device = device;
         _shader = Shader.FromWgsl(device, Wgsl, "lines") ?? throw new InvalidOperationException("Line shader failed to compile.");
-        _pipeline = RenderPipeline.Create(device, new RenderPipelineSettings
+        _globals = new UniformBuffer<Matrix4x4>(device);
+    }
+
+    (RenderPipeline Pipeline, BindGroup Globals) PipelineFor(TextureFormat format)
+    {
+        if (_pipelines.TryGetValue(format, out var found)) return found;
+        var pipeline = RenderPipeline.Create(_device, new RenderPipelineSettings
         {
             Shader = _shader,
             Label = DepthTest ? "lines" : "overlay lines",
@@ -78,9 +84,9 @@ public abstract class LineFeatureBase : RenderFeature
             VertexBuffers = [LineVertex.Layout],
             DepthTest = DepthTest,
             DepthWrite = false,
+            TargetFormat = format,
         }) ?? throw new InvalidOperationException("Line pipeline failed to build.");
-        _globals = new UniformBuffer<Matrix4x4>(device);
-        _bindGroup = BindGroup.ForUniform(device, _pipeline, _globals);
+        return _pipelines[format] = (pipeline, BindGroup.ForUniform(_device, pipeline, _globals));
     }
 
     protected internal override void Begin(RenderContext ctx) => _vertices.Clear();
@@ -119,8 +125,9 @@ public abstract class LineFeatureBase : RenderFeature
         }
         _buffer.Write<LineVertex>(CollectionsMarshal.AsSpan(_vertices));
         _globals.Write(ctx.Camera.ViewProjection(ctx.AspectRatio));
-        pass.SetPipeline(_pipeline);
-        pass.SetBindGroup(0, _bindGroup);
+        var (pipeline, globals) = PipelineFor(pass.ColorFormat);
+        pass.SetPipeline(pipeline);
+        pass.SetBindGroup(0, globals);
         pass.SetVertexBuffer(0, _buffer);
         pass.Draw((uint)_vertices.Count);
     }
@@ -128,9 +135,12 @@ public abstract class LineFeatureBase : RenderFeature
     public override void Dispose()
     {
         _buffer?.Dispose();
-        _bindGroup?.Dispose();
+        foreach (var (pipeline, globals) in _pipelines.Values)
+        {
+            globals.Dispose();
+            pipeline.Dispose();
+        }
         _globals?.Dispose();
-        _pipeline?.Dispose();
         _shader?.Dispose();
     }
 }

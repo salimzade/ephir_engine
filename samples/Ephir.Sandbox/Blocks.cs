@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Ephir.Graphics;
 using Ephir.Scenes;
 using Ephir.Scenes.Rendering;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Sandbox;
 
@@ -83,6 +84,7 @@ public sealed class BlockFeature : RenderFeature
     Shader? _shader;
     RenderPipeline? _pipeline;
     BindGroup? _bindGroup;
+    TextureFormat _format; // not the window's when the scene has post-processing
 
     public override int Order => 50; // opaque, before sprites
 
@@ -94,7 +96,6 @@ public sealed class BlockFeature : RenderFeature
         _cubeIndices = GpuBuffer.Create<ushort>(device, BufferKind.Index, indices, "cube indices");
         _indexCount = (uint)indices.Length;
         _globals = new UniformBuffer<MeshGlobals>(device);
-        if (!TryBuildPipeline()) Log.Error("Block shader failed to load; blocks will not be drawn until it is fixed.");
         _watcher = new FileWatcher(Assets.Path(ShaderPath));
     }
 
@@ -109,6 +110,7 @@ public sealed class BlockFeature : RenderFeature
             Blend = BlendMode.Opaque,
             Cull = CullMode.Back,
             VertexBuffers = [CubeVertex.Layout, BlockInstance.Layout],
+            TargetFormat = _format,
         });
         if (pipeline is null) { shader.Dispose(); return false; }
 
@@ -123,7 +125,14 @@ public sealed class BlockFeature : RenderFeature
     protected override void Begin(RenderContext ctx)
     {
         _instances.Clear();
-        if (_watcher.PollChanged())
+        if (ctx.Frame.ColorFormat != _format)
+        {
+            _format = ctx.Frame.ColorFormat;
+            _pipeline?.Dispose();
+            _pipeline = null;
+            if (!TryBuildPipeline()) Log.Error("Block shader failed to load; blocks will not be drawn until it is fixed.");
+        }
+        else if (_watcher.PollChanged())
             Log.Info(TryBuildPipeline() ? "Block shader reloaded." : "Block shader reload failed; keeping the previous version.");
     }
 

@@ -262,9 +262,9 @@ public sealed class SpriteBatch : IDisposable
     /// <summary>Sets the pipeline, camera and parameters of an effect, or of the batch itself.</summary>
     RenderPipeline Use(RenderPass pass, SpriteEffect? effect)
     {
-        var pipeline = effect?.Program?.Pipeline(effect.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite);
+        var pipeline = effect?.Program?.Pipeline(effect.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite, format: pass.ColorFormat);
         bool custom = pipeline is not null;
-        pipeline ??= _program.Pipeline(effect?.Blend ?? _settings.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite)
+        pipeline ??= _program.Pipeline(effect?.Blend ?? _settings.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite, format: pass.ColorFormat)
                      ?? throw new InvalidOperationException("SpriteBatch pipeline could not be created.");
         pass.SetPipeline(pipeline);
         var slot = SlotFor(effect?.AlphaCutoff ?? _settings.AlphaCutoff, (effect?.Blend ?? _settings.Blend) == BlendMode.Additive);

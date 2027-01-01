@@ -432,6 +432,51 @@
       ]
     },
     {
+      "id": "b1e480d1f3e74e37bd469858a1a965e5",
+      "name": "Post-Processing",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.PostProcessing",
+          "data": {
+            "Enabled": true,
+            "ToneMapping": "Neutral",
+            "Exposure": 0,
+            "Bloom": true,
+            "BloomIntensity": 0.8,
+            "BloomThreshold": 1,
+            "BloomSpread": 0.7,
+            "Temperature": 0,
+            "Tint": 0,
+            "Filter": [1, 1, 1, 1],
+            "Contrast": 1.05,
+            "Saturation": 1.1,
+            "Vignette": true,
+            "VignetteIntensity": 0.35,
+            "VignetteSoftness": 0.7,
+            "VignetteColor": [0, 0, 0, 1],
+            "Fxaa": true
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ScreenEffect",
+          "data": {
+            "Enabled": true,
+            "Material": "Materials/Ink.mat#08bf0199b1694b8e9a91657310966ed0",
+            "Stage": "BeforeBloom"
+          }
+        }
+      ]
+    },
+    {
       "id": "3467dd6d00b44236984575e39eec2639",
       "name": "Sun",
       "components": [

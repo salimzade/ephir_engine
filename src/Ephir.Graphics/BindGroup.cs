@@ -23,6 +23,10 @@ public readonly unsafe struct BindingEntry
     public static BindingEntry Depth(uint binding, Frame frame) =>
         new(new BindGroupEntry { Binding = binding, TextureView = frame.DepthView });
 
+    /// <summary>A target's depth buffer as a <c>texture_depth_2d</c>, for passes that don't draw into that target.</summary>
+    public static BindingEntry Depth(uint binding, RenderTarget target) =>
+        new(new BindGroupEntry { Binding = binding, TextureView = target.DepthView });
+
     /// <summary>All layers, as a <c>texture_depth_2d_array</c>.</summary>
     public static BindingEntry DepthArray(uint binding, DepthTextureArray array) =>
         new(new BindGroupEntry { Binding = binding, TextureView = array.View });

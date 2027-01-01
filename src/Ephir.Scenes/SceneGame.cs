@@ -107,13 +107,14 @@ public abstract class SceneGame : EphirGame
     /// <summary>Your setup that runs before the first scene loads (e.g. generating assets).</summary>
     protected virtual void OnInit() { }
 
-    /// <summary>Fills a brand-new start scene. The default adds a camera for the game's style (Assets/Game.json), and a sun and a sky in 3D.</summary>
+    /// <summary>Fills a brand-new start scene. The default adds a camera for the game's style (Assets/Game.json), and a sun, a sky and post-processing in 3D.</summary>
     protected virtual void BuildDefaultScene(Scene scene)
     {
         scene.CreateEntity("Main Camera").AddComponent<SceneCamera>().ApplyStyle(GameSettings.Current.Style);
         if (GameSettings.Current.Style != GameStyle.ThreeD) return;
         Light.CreateSun(scene);
         SceneEnvironment.Create(scene);
+        PostProcessing.Create(scene);
     }
 
     void LoadStartScene()

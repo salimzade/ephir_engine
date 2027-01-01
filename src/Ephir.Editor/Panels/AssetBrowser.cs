@@ -126,6 +126,17 @@ sealed partial class AssetBrowser : IDisposable
                 File.WriteAllText(path, ShaderTemplate(Path.GetFileNameWithoutExtension(path)));
                 return path;
             }));
+        CreateItems.Add(new CreateItem("Screen Effect", Icon.Effects, TintOf(AssetKind.Shader), "NewEffect",
+            f => $"A WGSL shader for the whole picture and a material with it in {Relative(f)}. Pick the material in a Screen Effect component.",
+            (folder, name) =>
+            {
+                var shader = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + ".wgsl");
+                var material = Path.ChangeExtension(shader, Material.Extension);
+                if (File.Exists(shader) || File.Exists(material)) throw new IOException("A file with that name already exists.");
+                File.WriteAllText(shader, ScreenEffectTemplate(Path.GetFileNameWithoutExtension(shader)));
+                Materials.Save(new Material { Shader = AssetPath(shader) }, AssetPath(material));
+                return material;
+            }));
         CreateItems.Add(new CreateItem("Sprite Animation", Icon.Play, TintOf(AssetKind.Image), "NewAnimation",
             f => _selected is { } sel && KindOf(sel) == AssetKind.Image
                 ? $"Clips and transitions for {Path.GetFileName(sel)} (a .anim file) in {Relative(f)}. Play it with a Sprite Animator."
@@ -167,6 +178,32 @@ sealed partial class AssetBrowser : IDisposable
             clip_alpha(color.a);
             let pulse = 0.5 + 0.5 * sin(time() * params.speed);
             return shade(i, vec4<f32>(mix(color.rgb, params.glow.rgb, pulse * 0.6), color.a));
+        }
+
+        """;
+
+    internal static string ScreenEffectTemplate(string name) => $$"""
+        // {{name}}.wgsl: draws the whole picture. Pick a material with it in a Screen Effect component.
+        //
+        // In i: uv (0..1, from the top left), position (in pixels).
+        // Functions: screen_color(uv), screen_depth(uv) (distance from the camera in world units), screen_size() in pixels,
+        // base_color(i) (the picture × the material's color), time() in seconds, camera_position().
+
+        // What the material can set. Notes after a field: @color, @toggle, @range(min, max), @default(value), then a tooltip.
+        struct Params {
+            strength: f32,  // @range(0, 1) @default(0.3) How far the colors drift apart at the edges
+        };
+        @group(2) @binding(0) var<uniform> params: Params;
+
+        // Textures go here too:
+        // @group(2) @binding(1) var noise: texture_2d<f32>;
+        // @group(2) @binding(2) var noise_sampler: sampler;
+
+        @fragment
+        fn fs_main(i: FsIn) -> @location(0) vec4<f32> {
+            let away = (i.uv - 0.5) * params.strength * 0.03;
+            let color = vec3<f32>(screen_color(i.uv + away).r, screen_color(i.uv).g, screen_color(i.uv - away).b);
+            return vec4<f32>(color, 1.0);
         }
 
         """;

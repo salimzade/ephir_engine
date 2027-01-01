@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
 using Ephir.Render2D.Text;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Render2D;
 
@@ -107,7 +108,7 @@ public sealed class QuadBatch : IDisposable
 
     readonly GraphicsDevice _device;
     readonly Shader _shader;
-    readonly Dictionary<bool, (RenderPipeline Pipeline, BindGroup Globals, Dictionary<Texture2D, BindGroup> Textures)> _pipelines = [];
+    readonly Dictionary<(bool DepthTest, TextureFormat Format), (RenderPipeline Pipeline, BindGroup Globals, Dictionary<Texture2D, BindGroup> Textures)> _pipelines = [];
     readonly UniformBuffer<Matrix4x4> _globals;
     readonly List<Item> _items = [];
     readonly List<PixelRect> _clips = [];
@@ -280,7 +281,7 @@ public sealed class QuadBatch : IDisposable
             _indexBuffer = CreateIndices(Math.Max(count, _indexCapacity * 2));
         }
 
-        var state = GetPipeline(_depthTest);
+        var state = GetPipeline(_depthTest, pass.ColorFormat);
         pass.SetPipeline(state.Pipeline);
         pass.SetBindGroup(0, state.Globals);
         pass.SetVertexBuffer(0, _vertexBuffer, 0, bytes);
@@ -310,9 +311,9 @@ public sealed class QuadBatch : IDisposable
         _items.Clear();
     }
 
-    (RenderPipeline Pipeline, BindGroup Globals, Dictionary<Texture2D, BindGroup> Textures) GetPipeline(bool depthTest)
+    (RenderPipeline Pipeline, BindGroup Globals, Dictionary<Texture2D, BindGroup> Textures) GetPipeline(bool depthTest, TextureFormat format)
     {
-        if (_pipelines.TryGetValue(depthTest, out var state)) return state;
+        if (_pipelines.TryGetValue((depthTest, format), out var state)) return state;
         var pipeline = RenderPipeline.Create(_device, new RenderPipelineSettings
         {
             Shader = _shader,
@@ -321,8 +322,9 @@ public sealed class QuadBatch : IDisposable
             VertexBuffers = [QuadVertex.Layout],
             DepthTest = depthTest,
             DepthWrite = false,
+            TargetFormat = format,
         }) ?? throw new InvalidOperationException("QuadBatch pipeline could not be created.");
-        return _pipelines[depthTest] = (pipeline, BindGroup.ForUniform(_device, pipeline, _globals), []);
+        return _pipelines[(depthTest, format)] = (pipeline, BindGroup.ForUniform(_device, pipeline, _globals), []);
     }
 
     public void Dispose()

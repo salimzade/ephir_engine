@@ -10,8 +10,15 @@ public readonly unsafe struct RenderPass : IDisposable
     readonly GraphicsDevice _device;
     readonly RenderPassEncoder* _encoder;
 
-    internal RenderPass(GraphicsDevice device, RenderPassEncoder* encoder)
+    /// <summary>
+    /// The format of the image drawn into: give it to the pipeline as <see cref="RenderPipelineSettings.TargetFormat"/>.
+    /// It isn't always the window's: a scene with post-processing is drawn in <see cref="GraphicsDevice.HdrFormat"/>.
+    /// </summary>
+    public TextureFormat ColorFormat { get; }
+
+    internal RenderPass(GraphicsDevice device, RenderPassEncoder* encoder, TextureFormat colorFormat)
     {
+        ColorFormat = colorFormat;
         _device = device;
         _encoder = encoder;
     }

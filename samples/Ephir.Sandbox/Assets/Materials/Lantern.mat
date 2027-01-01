@@ -1,5 +1,6 @@
 {
   "ephirMaterial": 1,
   "shading": "Unlit",
-  "color": [1, 0.75, 0.4, 1]
+  "color": [1, 0.75, 0.4, 1],
+  "emissive": [7, 3.5, 1.2, 1]
 }

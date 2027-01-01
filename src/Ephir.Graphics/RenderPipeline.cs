@@ -6,7 +6,7 @@ namespace Ephir.Graphics;
 
 public enum BlendMode { Opaque, Alpha, Additive }
 
-public enum BindingKind { Uniform, Texture, Sampler, DepthArray, ComparisonSampler, ReadOnlyStorage }
+public enum BindingKind { Uniform, Texture, Sampler, Depth, DepthArray, ComparisonSampler, ReadOnlyStorage }
 
 /// <summary>What a shader finds at <c>@binding(Binding)</c> of a group (see <see cref="RenderPipelineSettings.Groups"/>).</summary>
 public readonly record struct GroupBinding(uint Binding, BindingKind Kind);
@@ -29,7 +29,11 @@ public sealed record RenderPipelineSettings
     public bool DepthTest { get; init; } = true;
     /// <summary>Record this draw's depth so later draws can be hidden behind it.</summary>
     public bool DepthWrite { get; init; } = true;
-    /// <summary>Target format; defaults to the window's back buffer format.</summary>
+    /// <summary>Off for passes without a depth buffer (<see cref="Frame.BeginImagePass"/>).</summary>
+    public bool DepthBuffer { get; init; } = true;
+    /// <summary>Off: the alpha that the shader returns is dropped and the image keeps its own.</summary>
+    public bool WriteAlpha { get; init; } = true;
+    /// <summary>Format of the image drawn into (<see cref="RenderPass.ColorFormat"/>); defaults to the window's.</summary>
     public TextureFormat? TargetFormat { get; init; }
     public string Label { get; init; } = "pipeline";
     /// <summary>
@@ -107,7 +111,7 @@ public sealed unsafe class RenderPipeline : IDisposable
             {
                 Format = s.TargetFormat ?? device.SurfaceFormat,
                 Blend = s.Blend == BlendMode.Opaque ? null : &blend,
-                WriteMask = ColorWriteMask.All,
+                WriteMask = s.WriteAlpha ? ColorWriteMask.All : ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue,
             };
             var fragment = new FragmentState
             {
@@ -144,7 +148,7 @@ public sealed unsafe class RenderPipeline : IDisposable
                 },
                 Multisample = new MultisampleState { Count = 1, Mask = ~0u },
                 Fragment = s.FragmentEntry is null ? null : &fragment,
-                DepthStencil = &depthStencil,
+                DepthStencil = s.DepthBuffer ? &depthStencil : null,
             };
 
             var handle = api.DeviceCreateRenderPipeline(device.Device, &desc);
@@ -182,6 +186,9 @@ public sealed unsafe class RenderPipeline : IDisposable
                     case BindingKind.ReadOnlyStorage: entry.Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage }; break;
                     case BindingKind.Texture:
                         entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.Dimension2D };
+                        break;
+                    case BindingKind.Depth:
+                        entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.Dimension2D };
                         break;
                     case BindingKind.DepthArray:
                         entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.Dimension2DArray };

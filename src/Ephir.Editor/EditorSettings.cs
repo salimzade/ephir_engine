@@ -16,6 +16,8 @@ public sealed class EditorSettings
     public bool ShowInputOutline { get; set; } = true;
     public bool ShowGrid { get; set; } = true;
     public bool ShowColliders { get; set; } = true;
+    /// <summary>Post-processing and screen effects in the scene view; the game view always has them.</summary>
+    public bool ShowEffects { get; set; } = true;
     /// <summary>Viewport transform tool: 0 = move, 1 = rotate, 2 = scale, 3 = resize colliders.</summary>
     public int GizmoTool { get; set; }
     /// <summary>Move and rotate along the entity's own axes instead of the world's.</summary>

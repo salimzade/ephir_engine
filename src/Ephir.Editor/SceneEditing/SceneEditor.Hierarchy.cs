@@ -52,10 +52,20 @@ sealed partial class SceneEditor
         string[] views = ["Scene", "Game"];
         float x = start.X + avail - W.SegmentedWidth(views);
         float toolsWidth = Theme.S(28) * 6 + Theme.S(2) * 4 + Theme.S(8);
-        if (avail > Theme.S(520) && SceneView)
+        if (avail > Theme.S(552) && SceneView)
         {
-            ImGui.SetCursorPos(new Vector2(x - Theme.S(68) - Theme.S(18) - toolsWidth, start.Y));
+            ImGui.SetCursorPos(new Vector2(x - Theme.S(100) - Theme.S(18) - toolsWidth, start.Y));
             DrawToolButtons();
+        }
+        _game.Renderer.EffectsInEditorView = _settings.ShowEffects;
+        if (SceneView)
+        {
+            ImGui.SetCursorPos(new Vector2(x - Theme.S(100), start.Y));
+            if (W.IconButton("##effects", Icon.Effects, _settings.ShowEffects ? "Hide post-processing here" : "Show post-processing here", active: _settings.ShowEffects))
+            {
+                _settings.ShowEffects = !_settings.ShowEffects;
+                _settings.Save();
+            }
         }
         ImGui.SetCursorPos(new Vector2(x - Theme.S(68), start.Y));
         if (W.IconButton("##colliders", Icon.Collider, _settings.ShowColliders ? "Hide colliders" : "Show colliders", active: _settings.ShowColliders))
@@ -199,6 +209,7 @@ sealed partial class SceneEditor
             : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
             : e.GetComponent<Light>() is not null ? Icon.Light
             : e.GetComponent<SceneEnvironment>() is not null ? Icon.Globe
+            : e.GetComponent<PostProcessing>() is not null || e.GetComponent<ScreenEffect>() is not null ? Icon.Effects
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
             : hasChildren ? Icon.Folder : Icon.Cube;
@@ -244,6 +255,7 @@ sealed partial class SceneEditor
             ImGui.EndMenu();
         }
         if (MenuRow(Icon.Globe, "Environment")) CreateEnvironment(parent);
+        if (MenuRow(Icon.Effects, "Post-processing")) CreatePostProcessing(parent);
         if (ImGui.BeginMenu("3D shape"))
         {
             foreach (var shape in Ephir.Graphics.PrimitiveMeshes.Names)
