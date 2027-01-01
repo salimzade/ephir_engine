@@ -24,8 +24,9 @@ public sealed class SpriteBatch : IDisposable
         public Matrix4x4 ViewProjection;
         /// <summary>xyz: camera position, w: time.</summary>
         public Vector4 Camera;
-        /// <summary>x: alpha cutoff.</summary>
+        /// <summary>x: alpha cutoff, y: 1 = additive.</summary>
         public Vector4 Params;
+        public Vector4 FogColor, Fog;
     }
 
     struct Item
@@ -40,7 +41,7 @@ public sealed class SpriteBatch : IDisposable
     }
 
     /// <summary>
-    /// A camera uniform slot. Each Begin in a frame, and each alpha cutoff in it, needs its own, since uploads land
+    /// A camera uniform slot. Each Begin in a frame, and each alpha cutoff and way of blending in it, needs its own, since uploads land
     /// before the frame runs.
     /// </summary>
     sealed class UniformSlot(UniformBuffer<Globals> buffer) : IDisposable
@@ -58,7 +59,7 @@ public sealed class SpriteBatch : IDisposable
     readonly ShaderProgram _program;
     readonly Dictionary<Texture2D, BindGroupCache> _textureGroups = [];
     readonly List<UniformSlot> _uniformSlots = [];
-    readonly Dictionary<float, UniformSlot> _slotsByCutoff = [];
+    readonly Dictionary<(float Cutoff, bool Additive), UniformSlot> _slots = [];
     Globals _globals;
     readonly List<Item> _items = [];
     SpriteVertex[] _vertices = new SpriteVertex[4 * 1024];
@@ -121,6 +122,8 @@ public sealed class SpriteBatch : IDisposable
         {
             ViewProjection = camera.ViewProjection(frame.AspectRatio),
             Camera = new Vector4(_cameraPosition, _settings.Time),
+            FogColor = _settings.Fog.Color,
+            Fog = _settings.Fog.Params,
         };
     }
 
@@ -237,7 +240,7 @@ public sealed class SpriteBatch : IDisposable
         pass.SetIndexBuffer(_indexBuffer, IndexFormat.Uint32);
 
         // One draw call per run of sprites sharing an effect and a texture.
-        _slotsByCutoff.Clear();
+        _slots.Clear();
         RenderPipeline pipeline = null!;
         int start = 0;
         for (int i = 1; i <= count; i++)
@@ -264,21 +267,21 @@ public sealed class SpriteBatch : IDisposable
         pipeline ??= _program.Pipeline(effect?.Blend ?? _settings.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite)
                      ?? throw new InvalidOperationException("SpriteBatch pipeline could not be created.");
         pass.SetPipeline(pipeline);
-        var slot = SlotFor(effect?.AlphaCutoff ?? _settings.AlphaCutoff);
+        var slot = SlotFor(effect?.AlphaCutoff ?? _settings.AlphaCutoff, (effect?.Blend ?? _settings.Blend) == BlendMode.Additive);
         pass.SetBindGroup(0, slot.Groups.For(pipeline, p => BindGroup.ForUniform(_device, p, slot.Buffer)));
         if (custom && effect!.Parameters?.Invoke(pipeline) is { } parameters) pass.SetBindGroup(2, parameters);
         return pipeline;
     }
 
-    UniformSlot SlotFor(float cutoff)
+    UniformSlot SlotFor(float cutoff, bool additive)
     {
-        if (_slotsByCutoff.TryGetValue(cutoff, out var slot)) return slot;
+        if (_slots.TryGetValue((cutoff, additive), out var slot)) return slot;
         if (_slotIndex == _uniformSlots.Count)
             _uniformSlots.Add(new UniformSlot(new UniformBuffer<Globals>(_device)));
         slot = _uniformSlots[_slotIndex++];
-        _globals.Params = new Vector4(cutoff, 0, 0, 0);
+        _globals.Params = new Vector4(cutoff, additive ? 1 : 0, 0, 0);
         slot.Buffer.Write(_globals);
-        return _slotsByCutoff[cutoff] = slot;
+        return _slots[(cutoff, additive)] = slot;
     }
 
     public void Dispose()

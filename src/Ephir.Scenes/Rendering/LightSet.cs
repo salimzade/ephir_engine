@@ -41,6 +41,24 @@ sealed class LightSet
     public Light?[] Sources { get; } = new Light?[Max];
     public bool AnyShadows { get; private set; }
 
+    /// <summary>The way the brightest directional light shines, and its color; null without one.</summary>
+    public (Vector4 Direction, Vector4 Color)? Sun
+    {
+        get
+        {
+            (Vector4, Vector4)? sun = null;
+            float best = 0;
+            for (int i = 0; i < Count; i++)
+            {
+                var light = Lights[i];
+                float bright = light.Color.X + light.Color.Y + light.Color.Z;
+                if (light.Direction.W != (float)LightType.Directional || bright <= best) continue;
+                (best, sun) = (bright, (light.Direction, light.Color));
+            }
+            return sun;
+        }
+    }
+
     /// <summary>Takes the active lights of a scene, or the fixed sun when it has no Light component at all.</summary>
     /// <param name="focus">What the camera looks at.</param>
     public void Collect(Scene scene, Vector3 focus)

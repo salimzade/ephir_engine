@@ -64,6 +64,23 @@ public sealed class ShadowTests
     }
 
     [Fact]
+    public void Shadows_reach_to_the_horizon_from_below_the_tallest_thing()
+    {
+        // The upper edge of the view looks over the horizon, the lower one at the ground.
+        var scene = new Scene("s");
+        Light.CreateSun(scene);
+        foreach (float pitch in (float[])[2, 14, 28])
+        {
+            var camera = Camera3D(pitch);
+            var tower = new Bounds(new Vector3(-1, 0, -1), new Vector3(1, camera.Position.Y + 0.3f, 1)); // just above the camera
+            var (plan, _) = Plan(scene, camera, Ground, tower);
+            var ahead = Vector3.Normalize(new Vector3(camera.Forward.X, 0, camera.Forward.Z));
+            foreach (float distance in (float[])[0, 10, 30, 50])
+                Assert.Contains(Enumerable.Range(0, plan.Cascades), v => Inside(In(plan, v, ahead * distance)));
+        }
+    }
+
+    [Fact]
     public void Near_shadows_are_finer_and_a_big_ground_does_not_blur_an_isometric_view()
     {
         var scene = new Scene("s");

@@ -39,6 +39,7 @@ public sealed record SpriteBatchSettings
     public bool DepthWrite { get; init; } = true;
     /// <summary>What <c>time()</c> returns in shaders of <see cref="SpriteEffect"/>s, in seconds.</summary>
     public float Time { get; init; }
+    public FogSettings Fog { get; init; }
 
     public static readonly SpriteBatchSettings Default = new();
     /// <summary>Soft-edged transparent sprites (smoke, UI glows): sorted, no depth writes.</summary>

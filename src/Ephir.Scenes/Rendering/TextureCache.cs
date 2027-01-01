@@ -14,6 +14,7 @@ public sealed class TextureCache : IDisposable
         public Texture2D? Texture;
         public DateTime Stamp, MetaStamp;
         public bool Reported;
+        public (Vector3 Sky, Vector3 Ground)? Light;
     }
 
     readonly GraphicsDevice _device;
@@ -40,6 +41,24 @@ public sealed class TextureCache : IDisposable
             Load(key, entry);
         }
         return entry.Texture;
+    }
+
+    /// <summary>The light that a panorama (see <see cref="Components.SceneEnvironment"/>) gives off: from above and from below.</summary>
+    internal (Vector3 Sky, Vector3 Ground) PanoramaLight(string assetPath)
+    {
+        if (Get(assetPath) is null) return default;
+        var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
+        var entry = _entries[key];
+        if (entry.Light is { } known) return known;
+        var light = (Vector3.Zero, Vector3.Zero);
+        try
+        {
+            var small = TextureImporter.Import(Assets.ReadBytes(key), new TextureImportSettings { MaxSize = 64 }, canCompress: false);
+            light = EnvironmentState.LightOf(small.Levels[0], small.Width, small.Height);
+        }
+        catch (Exception e) { Log.Warn($"The light of {key} could not be found: {e.Message}"); }
+        entry.Light = light;
+        return light;
     }
 
     readonly Dictionary<string, Texture2D> _shapes = [];
@@ -82,6 +101,7 @@ public sealed class TextureCache : IDisposable
                 : Texture2D.Load(_device, key, filter, settings.Repeat);
             entry.Texture?.Dispose();
             entry.Texture = texture;
+            entry.Light = null;
             entry.Reported = false;
         }
         catch (Exception e)

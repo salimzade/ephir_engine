@@ -228,8 +228,7 @@ A **Light** (Add component › Rendering, or **+ › Light** in the Hierarchy) l
 **Intensity** 1 shows a surface that faces the light in its own color. In the Scene view every light has an icon to click; the
 selected one shows its range or cone. A scene without any Light has a fixed sun, which goes away with the first light you add,
 also when that one is switched off. New 3D scenes start with a sun of their own. Up to 64 lights are drawn at once; with more,
-the ones farthest from what the camera looks at are left out. The soft light from the sky and the ground is the same in every
-scene.
+the ones farthest from what the camera looks at are left out.
 
 Turn on **Shadows** and what stands in the way of the light throws one. New suns have it on, other lights off; the fixed sun
 of a scene without lights has none.
@@ -246,6 +245,27 @@ of a scene without lights has none.
 ```csharp
 var torch = GetComponent<Light>()!;
 torch.Intensity = 3 + 0.5f * MathF.Sin((float)time.TotalTime * 12);   // flicker
+```
+
+### Sky, fog and soft light
+
+An **Environment** (**+ › Environment** in the Hierarchy) says what surrounds a scene. New 3D scenes have one; the first active
+one counts. Without any there is the camera's **Background** and a fixed soft light.
+
+- **Sky**: **Gradient** goes from the sky's color over the horizon to the ground, with a sun where the brightest directional
+  light comes from: turn the light and the sun moves. **Panorama** shows an equirectangular image, twice as wide as high (PNG,
+  JPG, BMP or TGA; no HDR files yet). **Background** keeps the camera's color.
+- **Ambient** is the soft light that reaches meshes also in the shade: from the colors of the **Sky**, or **Colors** of your own.
+- **Fog** hides what is far away: **Linear** between two distances, **Exponential** thicker and thicker. It covers meshes,
+  sprites and particles, and the sky near the horizon (**Fog On Sky**); world text stays readable. Give it a color close to the
+  horizon's. A shader of your own has it through `shade()`, or `apply_fog(i, color)` without the light.
+
+Sky and fog need a perspective camera; orthographic and isometric ones only get the soft light. Scripts can change everything
+while the game runs:
+
+```csharp
+var surroundings = GetComponent<SceneEnvironment>()!;
+surroundings.FogDensity = 0.01f + 0.01f * MathF.Sin((float)time.TotalTime * 0.2f);   // mist that comes and goes
 ```
 
 ### Materials and shaders

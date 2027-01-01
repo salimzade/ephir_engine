@@ -13,7 +13,7 @@ public class SpriteFeature : RenderFeature
     protected virtual SpriteBatchSettings Settings => SpriteBatchSettings.Default with { SortMode = SpriteSortMode.Texture };
 
     protected internal override void Initialize(GraphicsDevice device) => Batch = new SpriteBatch(device);
-    protected internal override void Begin(RenderContext ctx) => Batch.Begin(ctx.Frame, ctx.Camera, Settings with { Time = ctx.Time });
+    protected internal override void Begin(RenderContext ctx) => Batch.Begin(ctx.Frame, ctx.Camera, Settings with { Time = ctx.Time, Fog = ctx.Environment.Fog });
     protected internal override void Draw(RenderPass pass, RenderContext ctx) => Batch.End(pass);
     public override void Dispose() => Batch?.Dispose();
 }

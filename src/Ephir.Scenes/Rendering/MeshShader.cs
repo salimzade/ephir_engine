@@ -9,7 +9,7 @@ namespace Ephir.Scenes.Rendering;
 /// </summary>
 static class MeshShader
 {
-    static readonly string Library = """
+    static readonly string Library = (FogSettings.Wgsl + """
 
         struct EphirLight { position: vec4<f32>, direction: vec4<f32>, color: vec4<f32>, cone: vec4<f32>, shadow: vec4<f32> };
         struct EphirShadowView { view_proj: mat4x4<f32>, texel: vec4<f32> };
@@ -20,6 +20,8 @@ static class MeshShader
             camera: vec4<f32>,
             counts: vec4<f32>,
             view: vec4<f32>,
+            fog_color: vec4<f32>,
+            fog: vec4<f32>,
             lights: array<EphirLight, EPHIR_MAX_LIGHTS>,
             shadows: array<EphirShadowView, EPHIR_MAX_SHADOWS>,
         };
@@ -254,10 +256,14 @@ static class MeshShader
             var lit = color.rgb;
             if (shading < 0.5) { lit = ephir_pbr(i, color.rgb); }
             else if (shading < 1.5) { lit = ephir_toon(i, color.rgb); }
-            return vec4<f32>(lit + ephir_mat.emissive.rgb, color.a);
+            return apply_fog(i, vec4<f32>(lit + ephir_mat.emissive.rgb, color.a));
+        }
+        // The color as it looks through the fog between the surface and the camera.
+        fn apply_fog(i: FsIn, color: vec4<f32>) -> vec4<f32> {
+            return vec4<f32>(ephir_fogged(color.rgb, distance(i.world, ephir_g.camera.xyz), ephir_g.fog_color, ephir_g.fog, ephir_mat.uv_u.w), color.a);
         }
 
-        """.Replace("EPHIR_MAX_LIGHTS", LightSet.Max.ToString())
+        """).Replace("EPHIR_MAX_LIGHTS", LightSet.Max.ToString())
         .Replace("EPHIR_MAX_SHADOWS", ShadowPlan.MaxViews.ToString()).Replace("EPHIR_CASCADES", ShadowPlan.MaxCascades.ToString());
 
     static readonly GroupBinding[][] Groups =

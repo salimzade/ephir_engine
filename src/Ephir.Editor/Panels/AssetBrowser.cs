@@ -148,7 +148,7 @@ sealed partial class AssetBrowser : IDisposable
         //
         // In i: uv, color, normal, world (position in the world), position (in pixels), front.
         // Functions: base_color(i), base_color_at(i, uv), shade(i, color), surface_normal(i), clip_alpha(alpha),
-        // time() in seconds, camera_position().
+        // apply_fog(i, color) (shade does it too), time() in seconds, camera_position().
 
         // What the material can set. Notes after a field: @color, @toggle, @range(min, max), @default(value), then a tooltip.
         struct Params {

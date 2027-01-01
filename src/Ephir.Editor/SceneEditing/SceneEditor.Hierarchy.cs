@@ -198,6 +198,7 @@ sealed partial class SceneEditor
         var icon = Prefabs.PathOf(e) is not null ? Icon.Prefab
             : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
             : e.GetComponent<Light>() is not null ? Icon.Light
+            : e.GetComponent<SceneEnvironment>() is not null ? Icon.Globe
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
             : hasChildren ? Icon.Folder : Icon.Cube;
@@ -242,6 +243,7 @@ sealed partial class SceneEditor
                 if (MenuRow(Icon.Light, type.ToString())) CreateLight(type, parent);
             ImGui.EndMenu();
         }
+        if (MenuRow(Icon.Globe, "Environment")) CreateEnvironment(parent);
         if (ImGui.BeginMenu("3D shape"))
         {
             foreach (var shape in Ephir.Graphics.PrimitiveMeshes.Names)

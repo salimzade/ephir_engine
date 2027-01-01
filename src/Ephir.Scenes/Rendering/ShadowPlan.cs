@@ -167,19 +167,20 @@ sealed class ShadowPlan
 
     /// <summary>
     /// Between which distances along the view direction the camera sees points of these heights. Found at the corners of
-    /// the view: every other ray lies between them.
+    /// the view: every other ray lies between them, unless some look up and others down. Then there is no end.
     /// </summary>
     internal static (float Near, float Far) DepthsBetween(Camera camera, float aspect, float bottom, float top)
     {
         Vector3 eye = camera.Position, forward = camera.Forward, right = camera.Right, up = camera.Up;
         bool perspective = camera.Projection == CameraProjection.Perspective;
         float height = perspective ? MathF.Tan(camera.FieldOfView * MathF.PI / 360f) : camera.OrthoSize * 0.5f, width = height * aspect;
-        float near = float.MaxValue, far = float.MinValue;
+        float near = float.MaxValue, far = float.MinValue, side = 0;
         for (int i = 0; i < 4; i++)
         {
             var corner = right * ((i & 1) == 0 ? -width : width) + up * ((i & 2) == 0 ? -height : height);
             float start = eye.Y + (perspective ? 0 : corner.Y), slope = forward.Y + (perspective ? corner.Y : 0);
-            if (MathF.Abs(slope) < 1e-4f) return (0, float.MaxValue); // along the ground: no end
+            if (MathF.Abs(slope) < 1e-4f || slope * side < 0) return (0, float.MaxValue); // along the ground
+            side = slope;
             float a = (bottom - start) / slope, b = (top - start) / slope;
             if (MathF.Max(a, b) < 0) return (0, float.MaxValue);
             near = MathF.Min(near, MathF.Min(a, b));

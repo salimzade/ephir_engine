@@ -11,7 +11,7 @@ namespace Ephir.Scenes.Rendering;
 struct ParticleInstance : IVertex
 {
     public Vector4 PositionRotation; // xyz world position, w rotation (radians)
-    public Vector4 SizeFacing;       // xy size, z facing (SpriteFacing as a number), w softness
+    public Vector4 SizeFacing;       // xy size, z facing (SpriteFacing as a number, +4 when additive), w softness
     public Vector4 Color;
     public Vector4 Uv;               // min u, min v, max u, max v
 
@@ -32,6 +32,8 @@ struct ParticleGlobals
     public Vector4 CameraUp;
     public Vector4 UprightRight;
     public Vector4 Depth; // near, far, 1 = orthographic
+    public Vector4 CameraPosition;
+    public Vector4 FogColor, Fog;
 }
 
 /// <summary>
@@ -41,13 +43,16 @@ struct ParticleGlobals
 /// </summary>
 public sealed class ParticleFeature : RenderFeature
 {
-    const string Wgsl = """
+    const string Wgsl = FogSettings.Wgsl + """
         struct Globals {
             view_proj: mat4x4<f32>,
             cam_right: vec4<f32>,
             cam_up: vec4<f32>,
             upright_right: vec4<f32>,
             depth: vec4<f32>,
+            camera: vec4<f32>,
+            fog_color: vec4<f32>,
+            fog: vec4<f32>,
         };
         @group(0) @binding(0) var<uniform> g: Globals;
         @group(1) @binding(0) var tex: texture_2d<f32>;
@@ -64,6 +69,8 @@ public sealed class ParticleFeature : RenderFeature
             @location(0) uv: vec2<f32>,
             @location(1) color: vec4<f32>,
             @location(2) @interpolate(flat) softness: f32,
+            @location(3) distance: f32,
+            @location(4) @interpolate(flat) added: f32,
         };
 
         @vertex
@@ -74,7 +81,8 @@ public sealed class ParticleFeature : RenderFeature
             let c = corners[vi];
 
             // Same orientations as SpriteBatch: 0 flat, 1 ground, 2 billboard, 3 upright billboard.
-            let facing = i32(i.size_facing.z + 0.5);
+            let kind = i32(i.size_facing.z + 0.5);
+            let facing = kind & 3;
             var right = vec3<f32>(1.0, 0.0, 0.0);
             var up = vec3<f32>(0.0, 1.0, 0.0);
             if (facing == 1) { up = vec3<f32>(0.0, 0.0, -1.0); }
@@ -92,6 +100,8 @@ public sealed class ParticleFeature : RenderFeature
             o.uv = vec2<f32>(mix(i.uv.x, i.uv.z, c.x + 0.5), mix(i.uv.y, i.uv.w, 0.5 - c.y));
             o.color = i.color;
             o.softness = i.size_facing.w;
+            o.distance = distance(world, g.camera.xyz);
+            o.added = f32(kind >> 2u);
             return o;
         }
 
@@ -99,7 +109,7 @@ public sealed class ParticleFeature : RenderFeature
         fn fs_main(v: VsOut) -> @location(0) vec4<f32> {
             let c = textureSample(tex, samp, v.uv) * v.color;
             if (c.a < 0.003) { discard; }
-            return c;
+            return vec4<f32>(ephir_fogged(c.rgb, v.distance, g.fog_color, g.fog, v.added), c.a);
         }
         """;
 
@@ -124,7 +134,7 @@ public sealed class ParticleFeature : RenderFeature
                 c.a *= clamp(behind / v.softness, 0.0, 1.0);
             }
             if (c.a < 0.003) { discard; }
-            return c;
+            return vec4<f32>(ephir_fogged(c.rgb, v.distance, g.fog_color, g.fog, v.added), c.a);
         }
         """;
 
@@ -256,7 +266,7 @@ public sealed class ParticleFeature : RenderFeature
             Data = new ParticleInstance
             {
                 PositionRotation = new Vector4(position, rotation),
-                SizeFacing = new Vector4(size, (float)facing, softness),
+                SizeFacing = new Vector4(size, (float)facing + (blend == ParticleBlend.Additive ? 4 : 0), softness),
                 Color = new Vector4(color.R, color.G, color.B, color.A),
                 Uv = uv,
             },
@@ -303,6 +313,9 @@ public sealed class ParticleFeature : RenderFeature
             CameraUp = new Vector4(cam.Up, 0),
             UprightRight = new Vector4(upright, 0),
             Depth = new Vector4(cam.Near, cam.Far, cam.Projection == CameraProjection.Orthographic ? 1 : 0, 0),
+            CameraPosition = new Vector4(cam.Position, 0),
+            FogColor = ctx.Environment.Fog.Color,
+            Fog = ctx.Environment.Fog.Params,
         });
         if (_anySoft) PrepareSoft(ctx.Frame);
         pass.SetVertexBuffer(0, _buffer);

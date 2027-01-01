@@ -13,7 +13,7 @@ struct MaterialUniform
     public Vector4 Params;
     /// <summary>x: metallic, y: roughness, z: toon steps, w: strength of the normal map (0 = none).</summary>
     public Vector4 Surface;
-    /// <summary>Texture coordinate transform: U and V are each (x, y, 1) · row.xyz.</summary>
+    /// <summary>Texture coordinate transform: U and V are each (x, y, 1) · row.xyz. U.w: 1 = additive.</summary>
     public Vector4 UvU, UvV;
 }
 
@@ -125,7 +125,7 @@ public sealed class RenderMaterial : IDisposable
             Emissive = look.Emissive + new Vector4(e.R, e.G, e.B, 0),
             Params = new Vector4(material.AlphaCutoff, material.Blend == MaterialBlend.Cutout ? 1 : 0, (float)material.Shading, DoubleSided ? 1 : 0),
             Surface = new Vector4(Math.Clamp(material.Metallic, 0, 1), Math.Clamp(material.Roughness, 0, 1), Math.Max(material.ToonSteps, 1), look.Surface.W),
-            UvU = look.UvU * material.Tiling.X + new Vector4(0, 0, material.Offset.X, 0),
+            UvU = look.UvU * material.Tiling.X + new Vector4(0, 0, material.Offset.X, _blend == BlendMode.Additive ? 1 : 0),
             UvV = look.UvV * material.Tiling.Y + new Vector4(0, 0, material.Offset.Y, 0),
         });
     }
