@@ -1,8 +1,10 @@
+using Silk.NET.WebGPU;
+
 namespace Ephir.Graphics;
 
 /// <summary>
-/// A shader with the vertex format and bindings it is drawn with, and a pipeline for every combination of blending,
-/// culling and depth it has been used with so far.
+/// A shader with the vertex format and bindings it is drawn with, and a pipeline for every combination of target format,
+/// blending, culling and depth it has been used with so far.
 /// </summary>
 public sealed class ShaderProgram : IDisposable
 {
@@ -10,7 +12,8 @@ public sealed class ShaderProgram : IDisposable
     readonly Shader _shader;
     readonly VertexLayout[] _vertexBuffers;
     readonly GroupBinding[][] _groups;
-    readonly Dictionary<(BlendMode, CullMode, bool, bool), RenderPipeline?> _pipelines = [];
+    readonly Dictionary<(TextureFormat, BlendMode, CullMode, bool, bool), RenderPipeline?> _pipelines = [];
+    readonly Dictionary<TextureFormat, RenderPipeline?> _imagePipelines = [];
     readonly Dictionary<bool, RenderPipeline?> _depthPipelines = [];
 
     ShaderProgram(GraphicsDevice device, Shader shader, VertexLayout[] vertexBuffers, GroupBinding[][] groups)
@@ -47,9 +50,12 @@ public sealed class ShaderProgram : IDisposable
     public bool Discards { get; init; }
 
     /// <summary>The pipeline for these settings, made on first use; null when the GPU rejects it (logged once).</summary>
-    public RenderPipeline? Pipeline(BlendMode blend, CullMode cull = CullMode.None, bool depthTest = true, bool depthWrite = true)
+    /// <param name="format">Of the image drawn into (<see cref="RenderPass.ColorFormat"/>); null: the window's.</param>
+    public RenderPipeline? Pipeline(BlendMode blend, CullMode cull = CullMode.None, bool depthTest = true, bool depthWrite = true,
+        TextureFormat? format = null)
     {
-        var key = (blend, cull, depthTest, depthWrite);
+        var target = format ?? _device.SurfaceFormat;
+        var key = (target, blend, cull, depthTest, depthWrite);
         if (_pipelines.TryGetValue(key, out var pipeline)) return pipeline;
         return _pipelines[key] = RenderPipeline.Create(_device, new RenderPipelineSettings
         {
@@ -61,6 +67,24 @@ public sealed class ShaderProgram : IDisposable
             DepthWrite = depthWrite,
             VertexBuffers = _vertexBuffers,
             Groups = _groups,
+            TargetFormat = target,
+        });
+    }
+
+    /// <summary>The pipeline for passes from <see cref="Frame.BeginImagePass"/>; null when the GPU rejects it (logged once).</summary>
+    public RenderPipeline? ImagePipeline(TextureFormat format)
+    {
+        if (_imagePipelines.TryGetValue(format, out var pipeline)) return pipeline;
+        return _imagePipelines[format] = RenderPipeline.Create(_device, new RenderPipelineSettings
+        {
+            Shader = _shader,
+            Label = $"{_shader.Name} (image)",
+            Blend = BlendMode.Opaque,
+            DepthBuffer = false,
+            WriteAlpha = false,
+            VertexBuffers = _vertexBuffers,
+            Groups = _groups,
+            TargetFormat = format,
         });
     }
 
@@ -89,6 +113,8 @@ public sealed class ShaderProgram : IDisposable
         _pipelines.Clear();
         foreach (var p in _depthPipelines.Values) p?.Dispose();
         _depthPipelines.Clear();
+        foreach (var p in _imagePipelines.Values) p?.Dispose();
+        _imagePipelines.Clear();
         _shader.Dispose();
     }
 }

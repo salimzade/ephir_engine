@@ -16,7 +16,11 @@ public interface IRenderer
 /// </summary>
 public abstract class RenderFeature : IDisposable
 {
-    /// <summary>Lower draws first. Opaque geometry ~0–99, alpha-tested sprites 100, transparent 200, overlays 300+.</summary>
+    /// <summary>
+    /// Lower draws first. Opaque geometry ~0–99, alpha-tested sprites 100, transparent 200, overlays 300+. Overlays come after
+    /// the post-processing: they keep their colors and find an empty depth buffer. Everything before them may be drawn in
+    /// another format than the window's (<see cref="RenderPass.ColorFormat"/>).
+    /// </summary>
     public virtual int Order => 0;
 
     /// <summary>
@@ -24,6 +28,9 @@ public abstract class RenderFeature : IDisposable
     /// where <see cref="BindingEntry.Depth"/> may be used and depth can't be written.
     /// </summary>
     protected internal virtual bool ReadsDepth => false;
+
+    /// <summary>The <see cref="Order"/> where overlays begin.</summary>
+    internal const int Overlays = 300;
 
     /// <summary>Called once, the first time the feature is used.</summary>
     protected internal virtual void Initialize(GraphicsDevice device) { }
@@ -59,6 +66,7 @@ public sealed class RenderContext
 
     internal LightSet Lights { get; } = new();
     internal EnvironmentState Environment { get; } = new();
+    internal PostState Post { get; } = new();
     internal ShadowMaps Shadows => _renderer.Shadows;
     internal JointBuffer Joints => _renderer.Joints;
 
@@ -128,6 +136,7 @@ public sealed class SceneRenderer : IDisposable
     readonly Dictionary<Type, RenderFeature> _features = [];
     readonly List<RenderFeature> _active = [];
     readonly RenderContext _ctx;
+    readonly PostProcessor _post;
 
     public SceneRenderer(GraphicsDevice device, TextureCache textures)
     {
@@ -138,6 +147,7 @@ public sealed class SceneRenderer : IDisposable
         Models = new ModelCache(device, textures, Materials);
         Joints = new JointBuffer(device);
         Shadows = new ShadowMaps(device, Joints);
+        _post = new PostProcessor(device, Materials, textures.White);
         _ctx = new RenderContext(this);
     }
 
@@ -150,6 +160,8 @@ public sealed class SceneRenderer : IDisposable
     internal JointBuffer Joints { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
+    /// <summary>Whether the editor's scene view shows <see cref="Components.PostProcessing"/> and screen effects.</summary>
+    public bool EffectsInEditorView { get; set; } = true;
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
@@ -169,6 +181,22 @@ public sealed class SceneRenderer : IDisposable
 
     /// <param name="extra">Called after the scene's renderers, e.g. for editor grids and outlines.</param>
     public void Render(Frame frame, Scene scene, Camera camera, Color clear, bool editorView = false, Action<RenderContext>? extra = null)
+    {
+        _ctx.Post.Collect(scene, !editorView || EffectsInEditorView);
+        if (!_ctx.Post.IsActive)
+        {
+            _post.Release();
+            Draw(frame, scene, camera, clear, editorView, extra, null);
+            return;
+        }
+        // The scene is drawn into an image of its own, and the last step of the post-processing into the real target.
+        var target = frame.Target;
+        frame.SetTarget(_post.Begin(frame.Width, frame.Height));
+        try { Draw(frame, scene, camera, clear, editorView, extra, () => frame.SetTarget(target)); }
+        finally { frame.SetTarget(target); }
+    }
+
+    void Draw(Frame frame, Scene scene, Camera camera, Color clear, bool editorView, Action<RenderContext>? extra, Action? backToTarget)
     {
         _active.Clear();
         Joints.Begin();
@@ -201,6 +229,13 @@ public sealed class SceneRenderer : IDisposable
         for (int i = 0; i < count; i++)
         {
             var feature = _active[i];
+            if (backToTarget is not null && feature.Order >= RenderFeature.Overlays)
+            {
+                pass.Dispose();
+                Finish();
+                pass = frame.BeginPass();
+                readsDepth = false;
+            }
             if (feature.ReadsDepth != readsDepth)
             {
                 readsDepth = feature.ReadsDepth;
@@ -210,6 +245,14 @@ public sealed class SceneRenderer : IDisposable
             feature.Draw(pass, _ctx);
         }
         pass.Dispose();
+        if (backToTarget is not null) Finish();
+
+        void Finish()
+        {
+            backToTarget();
+            backToTarget = null;
+            _post.Run(_ctx, _ctx.Post);
+        }
     }
 
     public void Dispose()
@@ -220,6 +263,7 @@ public sealed class SceneRenderer : IDisposable
         Models.Dispose();
         Materials.Dispose();
         Shadows.Dispose();
+        _post.Dispose();
         Joints.Dispose();
     }
 }

@@ -319,6 +319,7 @@ sealed partial class SceneEditor : IDisposable
             {
                 Light.CreateSun(scene);
                 SceneEnvironment.Create(scene);
+                PostProcessing.Create(scene);
             }
             Replace(scene);
             Scene.Name = name;
@@ -446,15 +447,20 @@ sealed partial class SceneEditor : IDisposable
     }
 
     /// <summary>Selects the scene's environment, and adds one first if there is none: only one counts.</summary>
-    public void CreateEnvironment(Entity? parent)
+    public void CreateEnvironment(Entity? parent) => CreateOnly<SceneEnvironment>(parent, SceneEnvironment.Create);
+
+    /// <summary>Selects the scene's post-processing, and adds it first if there is none.</summary>
+    public void CreatePostProcessing(Entity? parent) => CreateOnly<PostProcessing>(parent, PostProcessing.Create);
+
+    void CreateOnly<T>(Entity? parent, Func<Scene, T> create) where T : Component
     {
-        if (Scene.All().FirstOrDefault(e => e.GetComponent<SceneEnvironment>() is not null) is { } existing)
+        if (Scene.All().FirstOrDefault(e => e.GetComponent<T>() is not null) is { } existing)
         {
             Select(existing);
             return;
         }
         RecordChange();
-        var created = SceneEnvironment.Create(Scene).Entity;
+        var created = create(Scene).Entity;
         if (parent is not null) created.SetParent(parent, keepWorldPosition: false);
         Select(created);
     }

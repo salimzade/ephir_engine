@@ -25,6 +25,9 @@ public sealed unsafe class Frame
     public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
     public int Height => _target?.Height ?? _device.Height;
 
+    /// <summary>The format of the current target's image. See <see cref="RenderPass.ColorFormat"/>.</summary>
+    public TextureFormat ColorFormat => _target?.Color.GpuFormat ?? _device.SurfaceFormat;
+
     internal TextureView* DepthView => _target is null ? _device.DepthView : _target.DepthView;
 
     /// <summary>Identifies the current depth buffer: bind groups made with <see cref="BindingEntry.Depth"/> last until it changes.</summary>
@@ -111,7 +114,26 @@ public sealed unsafe class Frame
             DepthStencilAttachment = &depth,
         };
         var pass = _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc);
-        return new RenderPass(_device, pass);
+        return new RenderPass(_device, pass, ColorFormat);
+    }
+
+    /// <summary>
+    /// Opens a pass without a depth buffer that replaces a whole image, starting from black: <paramref name="image"/>, or
+    /// the current target (null). Pipelines for it have <see cref="RenderPipelineSettings.DepthBuffer"/> off.
+    /// With <paramref name="keep"/> what is already there stays.
+    /// </summary>
+    public RenderPass BeginImagePass(Texture2D? image = null, bool keep = false)
+    {
+        var attachment = new RenderPassColorAttachment
+        {
+            View = image is not null ? image.View : _target is null ? _view : _target.Color.View,
+            DepthSlice = uint.MaxValue,
+            LoadOp = keep ? LoadOp.Load : LoadOp.Clear,
+            StoreOp = StoreOp.Store,
+            ClearValue = new WgpuColor(0, 0, 0, 1),
+        };
+        var desc = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
+        return new RenderPass(_device, _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc), image?.GpuFormat ?? ColorFormat);
     }
 
     /// <summary>
@@ -130,7 +152,7 @@ public sealed unsafe class Frame
             StencilStoreOp = StoreOp.Undefined,
         };
         var desc = new RenderPassDescriptor { DepthStencilAttachment = &depth };
-        return new RenderPass(_device, _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc));
+        return new RenderPass(_device, _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc), TextureFormat.Undefined);
     }
 
     internal void End()

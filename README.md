@@ -268,6 +268,44 @@ var surroundings = GetComponent<SceneEnvironment>()!;
 surroundings.FogDensity = 0.01f + 0.01f * MathF.Sin((float)time.TotalTime * 0.2f);   // mist that comes and goes
 ```
 
+### Post-processing
+
+**Post-Processing** (**+ › Post-processing** in the Hierarchy) works on the finished picture of a scene. New 3D scenes have one;
+the first active one counts. It also works for 2D and isometric games.
+
+- **Tone Mapping** fits light brighter than white onto the screen. **Neutral** keeps all other colors as they are, **Filmic**
+  has more contrast and lets bright colors fade to white, **None** cuts them off.
+- **Bloom** is a glow around what is brighter than **Bloom Threshold**: lamps, highlights, materials with an **Emissive** color
+  above 1. **Bloom Spread** is how far it reaches.
+- Colors: **Exposure** (+1 is twice as bright), **Temperature**, **Tint**, **Filter**, **Contrast**, **Saturation**.
+- **Vignette** shades the corners. **FXAA** smooths jagged edges; turn it off for crisp pixel art.
+
+UI, **Always On Top** text and scene fades are drawn afterwards and keep their colors. The star button above the Scene view
+shows the scene there without post-processing.
+
+A **Screen Effect** (Add component › Rendering) adds a shader of your own to the chain. **Assets › New › Screen Effect** makes
+the shader, with its parameters in the Inspector as for other materials, and a material to pick in the component:
+
+```wgsl
+@fragment
+fn fs_main(i: FsIn) -> @location(0) vec4<f32> {
+    let color = screen_color(i.uv);
+    let far = clamp(screen_depth(i.uv) / 50.0, 0.0, 1.0);   // distance from the camera in world units
+    return mix(color, vec4<f32>(vec3<f32>(dot(color.rgb, vec3<f32>(0.3, 0.6, 0.1))), 1.0), far);
+}
+```
+
+**Before Bloom** runs on the light of the scene, and what it makes brighter than white glows; **After Colors** runs on the
+finished colors. Several effects run in the order of the Hierarchy. Scripts change settings while the game runs:
+
+```csharp
+GetComponent<PostProcessing>()!.Saturation = health / maxHealth;
+GetComponent<ScreenEffect>()!.OwnMaterial().Set("strength", 0.8f);
+```
+
+With post-processing a scene is drawn in another format than the window's. A `RenderFeature` of your own needs a pipeline for
+it: `TargetFormat = pass.ColorFormat`. `Scenes/Village.scene` in the sandbox has a glowing lantern and ink lines.
+
 ### Materials and shaders
 
 A material (`.mat`, **Assets › New › Material**) says how a surface looks: color, texture, tiling, blending (Opaque, Cutout,
@@ -667,7 +705,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio; scene changes and saves; building the game for players~~
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
-6. ~~Materials with custom WGSL shaders~~, post-processing
+6. ~~Materials with custom WGSL shaders, post-processing~~
 7. ~~ImGui editor: viewport, assets, console, stats, scene editing~~
 
 ## Credits

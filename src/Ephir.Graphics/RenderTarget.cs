@@ -5,7 +5,7 @@ namespace Ephir.Graphics;
 
 /// <summary>
 /// An offscreen image to render into (with its own depth buffer), which can then be sampled like a texture:
-/// editor viewports, minimaps, post-processing. Uses the window's format, so every pipeline works with it.
+/// editor viewports, minimaps, post-processing. It has the window's format, so every pipeline works with it, unless another one is asked for.
 /// </summary>
 public sealed unsafe class RenderTarget : IDisposable
 {
@@ -17,12 +17,13 @@ public sealed unsafe class RenderTarget : IDisposable
     public int Width { get; }
     public int Height { get; }
 
-    public RenderTarget(GraphicsDevice device, int width, int height, string name = "render target")
+    public RenderTarget(GraphicsDevice device, int width, int height, string name = "render target",
+        TextureFormat? format = null)
     {
         _device = device;
         Width = Math.Max(1, width);
         Height = Math.Max(1, height);
-        Color = Texture2D.CreateRenderable(device, Width, Height, device.SurfaceFormat, name);
+        Color = Texture2D.CreateRenderable(device, Width, Height, format ?? device.SurfaceFormat, name);
 
         var desc = new TextureDescriptor
         {

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Ephir.Graphics;
 using Ephir.Render2D;
 using Ephir.Scenes.Components;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Scenes.Rendering;
 
@@ -152,8 +153,12 @@ public sealed class ParticleFeature : RenderFeature
         public readonly RenderPipeline Pipeline = pipeline;
         public readonly BindGroup Globals = globals;
         public readonly Dictionary<Texture2D, BindGroup> Textures = [];
+        /// <summary>For soft particles: the depth buffer they read, and which one it is.</summary>
+        public BindGroup? Depth;
+        public nint DepthId;
         public void Dispose()
         {
+            Depth?.Dispose();
             foreach (var g in Textures.Values) g.Dispose();
             Globals.Dispose();
             Pipeline.Dispose();
@@ -165,11 +170,8 @@ public sealed class ParticleFeature : RenderFeature
     GraphicsDevice _device = null!;
     Shader _shader = null!;
     UniformBuffer<ParticleGlobals> _globals = null!;
-    PipelineState _alpha = null!, _additive = null!;
-    PipelineState? _softAlpha, _softAdditive;
+    readonly Dictionary<(TextureFormat Format, BlendMode Blend, bool Soft), PipelineState> _pipelines = [];
     Shader? _softShader;
-    BindGroup? _depthForAlpha, _depthForAdditive;
-    nint _depthId;
     bool _anySoft;
     GpuBuffer? _buffer;
     Vector3 _cameraPosition, _cameraForward;
@@ -190,29 +192,23 @@ public sealed class ParticleFeature : RenderFeature
         _device = device;
         _shader = Shader.FromWgsl(device, Wgsl, "particles") ?? throw new InvalidOperationException("Particle shader failed to compile.");
         _globals = new UniformBuffer<ParticleGlobals>(device);
-        _alpha = CreatePipeline(BlendMode.Alpha, _shader, "fs_main");
-        _additive = CreatePipeline(BlendMode.Additive, _shader, "fs_main");
         DefaultTexture = CreateSoftDot(device);
     }
 
-    /// <summary>Soft particles' pipelines, made when a scene first uses them, and the depth buffer they read.</summary>
-    void PrepareSoft(Frame frame)
+    /// <summary>A pipeline, made when it is first used. A soft one has the frame's depth buffer to read.</summary>
+    PipelineState PipelineFor(Frame frame, TextureFormat format, BlendMode blend, bool soft)
     {
-        if (_softShader is null)
-        {
-            _softShader = Shader.FromWgsl(_device, Wgsl + SoftWgsl, "soft particles") ?? throw new InvalidOperationException("Soft particle shader failed to compile.");
-            _softAlpha = CreatePipeline(BlendMode.Alpha, _softShader, "fs_soft");
-            _softAdditive = CreatePipeline(BlendMode.Additive, _softShader, "fs_soft");
-        }
-        if (_depthForAlpha is not null && _depthId == frame.DepthBufferId) return;
-        _depthForAlpha?.Dispose();
-        _depthForAdditive?.Dispose();
-        _depthId = frame.DepthBufferId;
-        _depthForAlpha = BindGroup.Create(_device, _softAlpha!.Pipeline, 2, BindingEntry.Depth(0, frame));
-        _depthForAdditive = BindGroup.Create(_device, _softAdditive!.Pipeline, 2, BindingEntry.Depth(0, frame));
+        if (soft) _softShader ??= Shader.FromWgsl(_device, Wgsl + SoftWgsl, "soft particles") ?? throw new InvalidOperationException("Soft particle shader failed to compile.");
+        if (!_pipelines.TryGetValue((format, blend, soft), out var state))
+            _pipelines[(format, blend, soft)] = state = soft ? CreatePipeline(format, blend, _softShader!, "fs_soft") : CreatePipeline(format, blend, _shader, "fs_main");
+        if (!soft || state.Depth is not null && state.DepthId == frame.DepthBufferId) return state;
+        state.Depth?.Dispose();
+        state.DepthId = frame.DepthBufferId;
+        state.Depth = BindGroup.Create(_device, state.Pipeline, 2, BindingEntry.Depth(0, frame));
+        return state;
     }
 
-    PipelineState CreatePipeline(BlendMode blend, Shader shader, string fragment)
+    PipelineState CreatePipeline(TextureFormat format, BlendMode blend, Shader shader, string fragment)
     {
         var pipeline = RenderPipeline.Create(_device, new RenderPipelineSettings
         {
@@ -223,6 +219,7 @@ public sealed class ParticleFeature : RenderFeature
             VertexBuffers = [ParticleInstance.Layout],
             DepthTest = true,
             DepthWrite = false,
+            TargetFormat = format,
         }) ?? throw new InvalidOperationException("Particle pipeline failed to build.");
         return new PipelineState(pipeline, BindGroup.ForUniform(_device, pipeline, _globals));
     }
@@ -317,7 +314,6 @@ public sealed class ParticleFeature : RenderFeature
             FogColor = ctx.Environment.Fog.Color,
             Fog = ctx.Environment.Fog.Params,
         });
-        if (_anySoft) PrepareSoft(ctx.Frame);
         pass.SetVertexBuffer(0, _buffer);
 
         // One instanced draw per run of particles sharing blend mode and texture.
@@ -327,12 +323,12 @@ public sealed class ParticleFeature : RenderFeature
         {
             if (i < count && span[i].Blend == span[start].Blend && ReferenceEquals(span[i].Texture, span[start].Texture)) continue;
             bool additive = span[start].Blend == ParticleBlend.Additive;
-            var state = _anySoft ? (additive ? _softAdditive! : _softAlpha!) : additive ? _additive : _alpha;
+            var state = PipelineFor(ctx.Frame, pass.ColorFormat, additive ? BlendMode.Additive : BlendMode.Alpha, _anySoft);
             if (state != bound)
             {
                 pass.SetPipeline(state.Pipeline);
                 pass.SetBindGroup(0, state.Globals);
-                if (_anySoft) pass.SetBindGroup(2, additive ? _depthForAdditive! : _depthForAlpha!);
+                if (_anySoft) pass.SetBindGroup(2, state.Depth!);
                 bound = state;
             }
             var texture = span[start].Texture;
@@ -347,13 +343,8 @@ public sealed class ParticleFeature : RenderFeature
     public override void Dispose()
     {
         _buffer?.Dispose();
-        _depthForAlpha?.Dispose();
-        _depthForAdditive?.Dispose();
-        _softAlpha?.Dispose();
-        _softAdditive?.Dispose();
+        foreach (var p in _pipelines.Values) p.Dispose();
         _softShader?.Dispose();
-        _alpha?.Dispose();
-        _additive?.Dispose();
         DefaultTexture?.Dispose();
         _globals?.Dispose();
         _shader?.Dispose();

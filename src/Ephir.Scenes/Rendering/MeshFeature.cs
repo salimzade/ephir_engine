@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Scenes.Rendering;
 
@@ -91,6 +92,7 @@ public abstract class MeshFeatureBase : RenderFeature
     UniformBuffer<MeshGlobals> _globals = null!;
     GpuBuffer? _instanceBuffer;
     Vector3 _cameraPosition;
+    TextureFormat _format;
     bool _sorted;
     int _shadowVersion;
 
@@ -107,6 +109,7 @@ public abstract class MeshFeatureBase : RenderFeature
         _items.Clear();
         _sorted = false;
         _cameraPosition = ctx.Camera.Position;
+        _format = ctx.Frame.ColorFormat;
     }
 
     /// <summary>Adds one copy of a part. <see cref="RenderContext.DrawMesh"/> picks the right feature for each part.</summary>
@@ -128,7 +131,7 @@ public abstract class MeshFeatureBase : RenderFeature
         {
             Part = part,
             Material = material,
-            Pipeline = material.Pipeline(mirrored: det < 0),
+            Pipeline = material.Pipeline(mirrored: det < 0, _format),
             Instance = new MeshInstance
             {
                 World = world,

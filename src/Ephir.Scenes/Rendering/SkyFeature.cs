@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
 using Ephir.Render2D;
+using TextureFormat = Silk.NET.WebGPU.TextureFormat;
 
 namespace Ephir.Scenes.Rendering;
 
@@ -84,10 +85,9 @@ sealed class SkyFeature : RenderFeature
 
     GraphicsDevice _device = null!;
     Shader _shader = null!;
-    RenderPipeline _pipeline = null!;
+    readonly Dictionary<TextureFormat, RenderPipeline> _pipelines = [];
     UniformBuffer<SkyGlobals> _globals = null!;
-    BindGroup _globalGroup = null!;
-    BindGroup? _imageGroup;
+    readonly BindGroupCache _globalGroups = new(), _imageGroups = new();
     Texture2D? _image;
 
     /// <summary>After solid things, which hide most of it, and before blended ones.</summary>
@@ -97,15 +97,20 @@ sealed class SkyFeature : RenderFeature
     {
         _device = device;
         _shader = Shader.FromWgsl(device, Wgsl, "sky") ?? throw new InvalidOperationException("Sky shader failed to compile.");
-        _pipeline = RenderPipeline.Create(device, new RenderPipelineSettings
+        _globals = new UniformBuffer<SkyGlobals>(device);
+    }
+
+    RenderPipeline PipelineFor(TextureFormat format)
+    {
+        if (_pipelines.TryGetValue(format, out var found)) return found;
+        return _pipelines[format] = RenderPipeline.Create(_device, new RenderPipelineSettings
         {
             Shader = _shader,
             Label = "sky",
             Blend = BlendMode.Opaque,
             DepthWrite = false,
+            TargetFormat = format,
         }) ?? throw new InvalidOperationException("Sky pipeline failed to build.");
-        _globals = new UniformBuffer<SkyGlobals>(device);
-        _globalGroup = BindGroup.ForUniform(device, _pipeline, _globals);
     }
 
     protected internal override void Draw(RenderPass pass, RenderContext ctx)
@@ -133,22 +138,22 @@ sealed class SkyFeature : RenderFeature
         });
         if (_image != image)
         {
-            _imageGroup?.Dispose();
-            _imageGroup = BindGroup.Create(_device, _pipeline, 1, BindingEntry.Texture(0, image), BindingEntry.SmoothSampler(1, image));
+            _imageGroups.Clear();
             _image = image;
         }
-        pass.SetPipeline(_pipeline);
-        pass.SetBindGroup(0, _globalGroup);
-        pass.SetBindGroup(1, _imageGroup!);
+        var pipeline = PipelineFor(pass.ColorFormat);
+        pass.SetPipeline(pipeline);
+        pass.SetBindGroup(0, _globalGroups.For(pipeline, p => BindGroup.ForUniform(_device, p, _globals)));
+        pass.SetBindGroup(1, _imageGroups.For(pipeline, p => BindGroup.Create(_device, p, 1, BindingEntry.Texture(0, image), BindingEntry.SmoothSampler(1, image))));
         pass.Draw(3);
     }
 
     public override void Dispose()
     {
-        _imageGroup?.Dispose();
-        _globalGroup?.Dispose();
+        _imageGroups.Dispose();
+        _globalGroups.Dispose();
         _globals?.Dispose();
-        _pipeline?.Dispose();
+        foreach (var p in _pipelines.Values) p.Dispose();
         _shader?.Dispose();
     }
 }

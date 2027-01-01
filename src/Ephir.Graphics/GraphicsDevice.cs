@@ -26,6 +26,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
     public string AdapterName { get; private set; } = "unknown";
 
+    /// <summary>For images with light brighter than white (1), such as a scene before its post-processing.</summary>
+    public const TextureFormat HdrFormat = TextureFormat.Rgba16float;
+
     /// <summary>Format of the depth buffer every screen pass uses.</summary>
     public const TextureFormat DepthFormat = TextureFormat.Depth24Plus;
     internal TextureView* DepthView { get; private set; }
