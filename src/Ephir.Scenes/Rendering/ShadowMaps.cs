@@ -5,12 +5,14 @@ using Ephir.Graphics;
 namespace Ephir.Scenes.Rendering;
 
 /// <summary>Something solid that may throw a shadow.</summary>
-readonly record struct ShadowCaster(RenderPart Part, RenderMaterial Material, MeshInstance Instance);
+readonly record struct ShadowCaster(RenderPart Part, RenderMaterial Material, MeshInstance Instance, Bounds Bounds);
 
 /// <summary>Draws the shadow maps of a frame (see <see cref="ShadowPlan"/>) before the scene itself.</summary>
 sealed class ShadowMaps : IDisposable
 {
     readonly GraphicsDevice _device;
+    readonly JointBuffer _joints;
+    int _jointsVersion;
     /// <summary>Bound while there are no maps, and while the maps themselves are drawn.</summary>
     readonly DepthTextureArray _none;
     DepthTextureArray? _sun, _local;
@@ -21,23 +23,26 @@ sealed class ShadowMaps : IDisposable
     MeshInstance[] _instances = [];
     GpuBuffer? _instanceBuffer;
 
-    public ShadowMaps(GraphicsDevice device)
+    public ShadowMaps(GraphicsDevice device, JointBuffer joints)
     {
         _device = device;
+        _joints = joints;
         _none = new DepthTextureArray(device, 1, 1);
     }
 
     public ShadowPlan Plan { get; } = new();
 
-    /// <summary>Goes up when the textures are replaced: bind groups with them must be made again.</summary>
-    public int Version { get; private set; }
+    /// <summary>Goes up when the textures or the joint buffer are replaced: bind groups with them must be made again.</summary>
+    public int Version => _texturesVersion + _joints.Version;
+
+    int _texturesVersion;
 
     /// <summary><c>@group(0)</c> of the mesh shaders.</summary>
     public BindGroup Bind(RenderPipeline pipeline, UniformBuffer<MeshGlobals> globals) => Bind(pipeline, globals, _sun ?? _none, _local ?? _none);
 
     BindGroup Bind(RenderPipeline pipeline, UniformBuffer<MeshGlobals> globals, DepthTextureArray sun, DepthTextureArray local) =>
         BindGroup.Create(_device, pipeline, 0, BindingEntry.Uniform(0, globals), BindingEntry.DepthArray(1, sun),
-            BindingEntry.DepthArray(2, local), BindingEntry.ComparisonSampler(3, _none));
+            BindingEntry.DepthArray(2, local), BindingEntry.ComparisonSampler(3, _none), BindingEntry.Buffer(4, _joints.Buffer));
 
     /// <param name="objects">Everything solid, sorted so that equal parts and materials are next to each other.</param>
     /// <param name="casts">Which of them throw shadows.</param>
@@ -49,7 +54,7 @@ sealed class ShadowMaps : IDisposable
             return;
         }
         if (_bounds.Length < objects.Length) _bounds = new Bounds[Math.Max(objects.Length, _bounds.Length * 2)];
-        for (int i = 0; i < objects.Length; i++) _bounds[i] = WorldBounds(objects[i].Part, objects[i].Instance.World);
+        for (int i = 0; i < objects.Length; i++) _bounds[i] = objects[i].Bounds;
         Plan.Build(ctx.Lights, ctx.Camera, ctx.AspectRatio, _bounds.AsSpan(0, objects.Length));
         if (Plan.Cascades + Plan.Local == 0) return;
         Grow(ref _sun, ShadowPlan.SunSize, Plan.Cascades, ShadowPlan.MaxCascades);
@@ -85,6 +90,11 @@ sealed class ShadowMaps : IDisposable
         }
         if (count > 0) _instanceBuffer.Write<MeshInstance>(_instances.AsSpan(0, count));
 
+        if (_jointsVersion != _joints.Version)
+        {
+            _jointsVersion = _joints.Version;
+            foreach (var view in _views) view.Groups.Clear();
+        }
         var globals = MeshGlobals.For(ctx);
         globals.Counts.X = 0; // no light is worked out here
         for (int p = 0; p < _passes.Count; p++)
@@ -109,8 +119,7 @@ sealed class ShadowMaps : IDisposable
                 }
                 objects[caster].Material.Bind(pass, pipeline);
                 var part = objects[caster].Part;
-                pass.SetVertexBuffer(0, part.Vertices);
-                pass.SetIndexBuffer(part.Indices, IndexFormat.Uint32);
+                part.Bind(pass);
                 pass.DrawIndexed(part.IndexCount, (uint)n, 0, 0, (uint)first);
             }
         }
@@ -124,16 +133,7 @@ sealed class ShadowMaps : IDisposable
         int room = 1;
         while (room < layers) room *= 2;
         array = new DepthTextureArray(_device, size, Math.Min(room, max));
-        Version++;
-    }
-
-    static Bounds WorldBounds(RenderPart part, in Matrix4x4 world)
-    {
-        var half = part.HalfSize;
-        var size = Vector3.Abs(new Vector3(world.M11, world.M12, world.M13)) * half.X + Vector3.Abs(new Vector3(world.M21, world.M22, world.M23)) * half.Y +
-            Vector3.Abs(new Vector3(world.M31, world.M32, world.M33)) * half.Z;
-        var center = Vector3.Transform(part.Center, world);
-        return new Bounds(center - size, center + size);
+        _texturesVersion++;
     }
 
     public void Dispose()

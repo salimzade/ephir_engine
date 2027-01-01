@@ -7,8 +7,8 @@ namespace Ephir.Graphics;
 
 /// <summary>
 /// Reads glTF 2.0 models: <c>.glb</c> (one binary file, what Blender exports by default) and <c>.gltf</c>
-/// (JSON with embedded or separate buffers and images). Meshes, materials, textures and the node tree are read;
-/// skins and animations come later. Compressed meshes (Draco, meshopt) are refused with a clear message.
+/// (JSON with embedded or separate buffers and images). Meshes, materials, textures, the node tree, skins and
+/// animations of nodes are read; shape keys (morph targets) are not. Compressed meshes (Draco, meshopt) are refused with a clear message.
 /// </summary>
 public static class GltfLoader
 {
@@ -50,7 +50,10 @@ public static class GltfLoader
             Materials = materials,
             Meshes = Array(root, "meshes").Select((m, i) => reader.Mesh((JsonObject)m!, i, materials)).ToList(),
             Nodes = Array(root, "nodes").Select((n, i) => Node((JsonObject)n!, i)).ToList(),
+            Skins = Array(root, "skins").Select((s, i) => reader.Skin((JsonObject)s!, i)).ToList(),
+            Clips = Array(root, "animations").Select((a, i) => reader.Clip((JsonObject)a!, i)).ToList(),
         };
+        CheckSkins(model);
         int sceneIndex = root["scene"]?.GetValue<int>() ?? 0;
         var scenes = Array(root, "scenes");
         int[] roots;
@@ -62,7 +65,24 @@ public static class GltfLoader
             var children = model.Nodes.SelectMany(n => n.Children).ToHashSet();
             roots = Enumerable.Range(0, model.Nodes.Count).Where(i => !children.Contains(i)).ToArray();
         }
-        return new ModelData { Nodes = model.Nodes, Roots = roots, Meshes = model.Meshes, Materials = model.Materials, Textures = model.Textures };
+        return new ModelData { Nodes = model.Nodes, Roots = roots, Meshes = model.Meshes, Materials = model.Materials, Textures = model.Textures, Skins = model.Skins, Clips = model.Clips };
+    }
+
+    /// <summary>Joints that don't exist would be read past the end of arrays later.</summary>
+    static void CheckSkins(ModelData model)
+    {
+        foreach (var skin in model.Skins)
+            if (skin.Joints.Any(j => j < 0 || j >= model.Nodes.Count)) throw new InvalidDataException($"Skin '{skin.Name}' has a joint that isn't a node of the model.");
+        foreach (var node in model.Nodes)
+        {
+            if (node.Skin < 0 || node.Mesh < 0 || node.Mesh >= model.Meshes.Count) continue;
+            if (node.Skin >= model.Skins.Count) throw new InvalidDataException($"Node '{node.Name}' has a skin that isn't in the file.");
+            int joints = model.Skins[node.Skin].Joints.Length;
+            foreach (var part in model.Meshes[node.Mesh].Parts)
+            foreach (var v in part.Skin ?? [])
+                if (v.Joint0 >= joints || v.Joint1 >= joints || v.Joint2 >= joints || v.Joint3 >= joints)
+                    throw new InvalidDataException($"Mesh '{model.Meshes[node.Mesh].Name}' uses a joint that its skin doesn't have.");
+        }
     }
 
     static (JsonObject Json, byte[]? Bin) ReadGlb(byte[] file)
@@ -104,7 +124,7 @@ public static class GltfLoader
     static ModelNode Node(JsonObject n, int index)
     {
         var name = n["name"]?.GetValue<string>() ?? $"Node {index}";
-        int mesh = n["mesh"]?.GetValue<int>() ?? -1;
+        int mesh = n["mesh"]?.GetValue<int>() ?? -1, skin = n["skin"]?.GetValue<int>() ?? -1;
         int[] children = Array(n, "children").Select(c => c!.GetValue<int>()).ToArray();
         if (n["matrix"] is JsonArray { Count: 16 } m)
         {
@@ -112,14 +132,15 @@ public static class GltfLoader
             var v = m.Select(x => x!.GetValue<float>()).ToArray();
             var matrix = new Matrix4x4(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
             if (Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var translation))
-                return new ModelNode { Name = name, Mesh = mesh, Children = children, Translation = translation, Rotation = rotation, Scale = scale };
-            return new ModelNode { Name = name, Mesh = mesh, Children = children, Translation = matrix.Translation };
+                return new ModelNode { Name = name, Mesh = mesh, Skin = skin, Children = children, Translation = translation, Rotation = rotation, Scale = scale };
+            return new ModelNode { Name = name, Mesh = mesh, Skin = skin, Children = children, Translation = matrix.Translation };
         }
         var r = V4(n["rotation"], new Vector4(0, 0, 0, 1));
         return new ModelNode
         {
             Name = name,
             Mesh = mesh,
+            Skin = skin,
             Children = children,
             Translation = V3(n["translation"], Vector3.Zero),
             Rotation = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)),
@@ -347,9 +368,98 @@ public static class GltfLoader
                 foreach (var i in indices)
                     if (i >= count) throw new InvalidDataException($"Mesh '{name}' has an index past its vertices.");
                 if (!hasNormals) ComputeNormals(vertices, indices);
-                parts.Add(MeshPart.Create(vertices, indices, material));
+                parts.Add(MeshPart.Create(vertices, indices, material, Influences(attrs, count)));
             }
             return new MeshData { Name = name.Length > 0 ? name : $"Mesh {meshIndex}", Parts = parts };
+        }
+
+        /// <summary>Joints and weights, four per set; a file with more sets keeps the strongest four of each vertex.</summary>
+        SkinVertex[]? Influences(JsonObject attrs, int count)
+        {
+            var sets = new List<(float[] Joints, float[] Weights)>();
+            while (attrs[$"JOINTS_{sets.Count}"] is { } j && attrs[$"WEIGHTS_{sets.Count}"] is { } w)
+            {
+                var set = (Joints: Floats(j.GetValue<int>(), out int jc), Weights: Floats(w.GetValue<int>(), out int wc));
+                if (jc != 4 || wc != 4 || set.Joints.Length < count * 4 || set.Weights.Length < count * 4)
+                    throw new InvalidDataException("A mesh has fewer joints or weights than vertices.");
+                sets.Add(set);
+            }
+            if (sets.Count == 0) return null;
+            var result = new SkinVertex[count];
+            var joints = new int[sets.Count * 4];
+            var weights = new float[sets.Count * 4];
+            for (int v = 0; v < count; v++)
+            {
+                for (int i = 0; i < joints.Length; i++)
+                    (joints[i], weights[i]) = ((int)sets[i / 4].Joints[v * 4 + i % 4], sets[i / 4].Weights[v * 4 + i % 4]);
+                result[v] = SkinVertex.Create(joints, weights);
+            }
+            return result;
+        }
+
+        public ModelSkin Skin(JsonObject s, int index)
+        {
+            var joints = Array(s, "joints").Select(j => j!.GetValue<int>()).ToArray();
+            var inverse = new Matrix4x4[joints.Length];
+            System.Array.Fill(inverse, Matrix4x4.Identity);
+            if (s["inverseBindMatrices"] is { } node)
+            {
+                var f = Floats(node.GetValue<int>(), out int components);
+                if (components != 16 || f.Length < joints.Length * 16) throw new InvalidDataException($"Skin {index} has fewer matrices than joints.");
+                // Column-major in the file: its columns are our rows, as for nodes.
+                f.AsSpan(0, joints.Length * 16).CopyTo(System.Runtime.InteropServices.MemoryMarshal.Cast<Matrix4x4, float>(inverse.AsSpan()));
+            }
+            return new ModelSkin { Name = s["name"]?.GetValue<string>() ?? $"Skin {index}", Joints = joints, InverseBinds = inverse };
+        }
+
+        /// <summary>An animation. It starts at its first key, wherever that is on the timeline it was made on.</summary>
+        public ModelClip Clip(JsonObject a, int index)
+        {
+            var name = a["name"]?.GetValue<string>() is { Length: > 0 } given ? given : $"Animation {index}";
+            var samplers = Array(a, "samplers");
+            var tracks = new List<ModelTrack>();
+            bool shapeKeys = false;
+            foreach (var c in Array(a, "channels").Cast<JsonObject>())
+            {
+                // A channel without a node is for extensions.
+                if (c["target"]?["node"]?.GetValue<int>() is not { } node || node < 0 || node >= Array(root, "nodes").Count) continue;
+                var target = c["target"]!["path"]?.GetValue<string>() switch
+                {
+                    "translation" => NodeParts.Translation,
+                    "rotation" => NodeParts.Rotation,
+                    "scale" => NodeParts.Scale,
+                    _ => NodeParts.None,
+                };
+                if (target == NodeParts.None)
+                {
+                    shapeKeys = true;
+                    continue;
+                }
+                var sampler = (JsonObject)samplers[c["sampler"]!.GetValue<int>()]!;
+                var interpolation = sampler["interpolation"]?.GetValue<string>() switch
+                {
+                    "STEP" => TrackInterpolation.Step,
+                    "CUBICSPLINE" => TrackInterpolation.CubicSpline,
+                    _ => TrackInterpolation.Linear,
+                };
+                var times = Floats(sampler["input"]!.GetValue<int>(), out _);
+                var f = Floats(sampler["output"]!.GetValue<int>(), out int components);
+                int values = times.Length * (interpolation == TrackInterpolation.CubicSpline ? 3 : 1);
+                if (times.Length == 0 || components != (target == NodeParts.Rotation ? 4 : 3) || f.Length < values * components)
+                {
+                    Log.Warn($"Animation '{name}': a track without the right number of values is left out.");
+                    continue;
+                }
+                var v = new Vector4[values];
+                for (int i = 0; i < values; i++)
+                    v[i] = new Vector4(f[i * components], f[i * components + 1], f[i * components + 2], components == 4 ? f[i * components + 3] : 0);
+                tracks.Add(new ModelTrack { Node = node, Target = target, Interpolation = interpolation, Times = times, Values = v });
+            }
+            if (shapeKeys) Log.Warn($"Animation '{name}': shape keys are left out, only movement, rotation and scale are played.");
+            float start = tracks.Count == 0 ? 0 : tracks.Min(t => t.Times[0]), end = tracks.Count == 0 ? 0 : tracks.Max(t => t.Times[^1]);
+            foreach (var t in tracks)
+                for (int i = 0; i < t.Times.Length; i++) t.Times[i] -= start;
+            return new ModelClip { Name = name, Length = end - start, Tracks = tracks };
         }
 
         public ModelTexture Texture(JsonObject t, int index)
@@ -421,6 +531,8 @@ public static class GltfLoader
         var sb = new StringBuilder(N(model.Meshes.Count, "mesh", "meshes"));
         sb.Append(" · ").Append(N(model.Materials.Count, "material", "materials"));
         if (model.Textures.Count > 0) sb.Append(" · ").Append(N(model.Textures.Count, "texture", "textures"));
+        if (model.Skins.Count > 0) sb.Append(" · ").Append(N(model.Skins.Max(s => s.Joints.Length), "bone", "bones"));
+        if (model.Clips.Count > 0) sb.Append(" · ").Append(N(model.Clips.Count, "animation", "animations"));
         return sb.ToString();
     }
 }

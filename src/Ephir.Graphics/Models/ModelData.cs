@@ -37,13 +37,15 @@ public sealed class MeshPart
     public required MeshVertex[] Vertices { get; init; }
     /// <summary>Three per triangle, counter-clockwise when seen from the front.</summary>
     public required uint[] Indices { get; init; }
+    /// <summary>The joints that move each vertex, or null for a mesh without bones.</summary>
+    public SkinVertex[]? Skin { get; init; }
     /// <summary>Index into <see cref="ModelData.Materials"/>, or -1 for the default material.</summary>
     public int Material { get; init; } = -1;
     public Vector3 Min { get; init; }
     public Vector3 Max { get; init; }
 
     /// <summary>A part whose box is measured from its vertices.</summary>
-    public static MeshPart Create(MeshVertex[] vertices, uint[] indices, int material = -1)
+    public static MeshPart Create(MeshVertex[] vertices, uint[] indices, int material = -1, SkinVertex[]? skin = null)
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -53,7 +55,7 @@ public sealed class MeshPart
             max = Vector3.Max(max, v.Position);
         }
         if (vertices.Length == 0) min = max = Vector3.Zero;
-        return new MeshPart { Vertices = vertices, Indices = indices, Material = material, Min = min, Max = max };
+        return new MeshPart { Vertices = vertices, Indices = indices, Material = material, Skin = skin, Min = min, Max = max };
     }
 }
 
@@ -122,10 +124,15 @@ public sealed class ModelNode
     public Vector3 Scale { get; init; } = Vector3.One;
     /// <summary>Index into <see cref="ModelData.Meshes"/>, or -1.</summary>
     public int Mesh { get; init; } = -1;
+    /// <summary>Index into <see cref="ModelData.Skins"/> of the bones that move the mesh, or -1.</summary>
+    public int Skin { get; init; } = -1;
     public int[] Children { get; init; } = [];
+
+    /// <summary>Where the node is when nothing animates it.</summary>
+    public NodePose Rest => new(Translation, Rotation, Scale);
 }
 
-/// <summary>A model read from a glTF or GLB file: its node tree, meshes, materials and textures, on the CPU.</summary>
+/// <summary>A model read from a glTF or GLB file: its node tree, meshes, materials, textures, bones and animations, on the CPU.</summary>
 public sealed class ModelData
 {
     public List<ModelNode> Nodes { get; init; } = [];
@@ -134,25 +141,45 @@ public sealed class ModelData
     public List<MeshData> Meshes { get; init; } = [];
     public List<ModelMaterial> Materials { get; init; } = [];
     public List<ModelTexture> Textures { get; init; } = [];
+    public List<ModelSkin> Skins { get; init; } = [];
+    public List<ModelClip> Clips { get; init; } = [];
 
     /// <summary>
     /// The name a mesh is referred to by: its own name when no other mesh shares it, else <c>#index</c>.
     /// Names survive re-exporting a model with more objects, indices don't.
     /// </summary>
-    public string MeshKey(int index)
+    public string MeshKey(int index) => Key(Meshes, m => m.Name, index);
+
+    /// <summary>The mesh with this key (see <see cref="MeshKey"/>), or -1.</summary>
+    public int FindMesh(string? key) => Find(Meshes, m => m.Name, key);
+
+    /// <summary>The name a clip is played by, made like <see cref="MeshKey"/>.</summary>
+    public string ClipKey(int index) => Key(Clips, c => c.Name, index);
+
+    /// <summary>The clip with this key (see <see cref="ClipKey"/>), or -1.</summary>
+    public int FindClip(string? key) => Find(Clips, c => c.Name, key);
+
+    /// <summary>The bones that move a mesh, or null.</summary>
+    public ModelSkin? SkinOf(int mesh)
     {
-        var name = Meshes[index].Name;
+        foreach (var n in Nodes)
+            if (n.Mesh == mesh && n.Skin >= 0 && n.Skin < Skins.Count) return Skins[n.Skin];
+        return null;
+    }
+
+    static string Key<T>(List<T> items, Func<T, string> nameOf, int index)
+    {
+        var name = nameOf(items[index]);
         if (name.Length == 0 || name.StartsWith('#')) return $"#{index}";
-        for (int i = 0; i < Meshes.Count; i++)
-            if (i != index && Meshes[i].Name == name) return $"#{index}";
+        for (int i = 0; i < items.Count; i++)
+            if (i != index && nameOf(items[i]) == name) return $"#{index}";
         return name;
     }
 
-    /// <summary>The mesh with this key (see <see cref="MeshKey"/>), or -1.</summary>
-    public int FindMesh(string? key)
+    static int Find<T>(List<T> items, Func<T, string> nameOf, string? key)
     {
         if (string.IsNullOrEmpty(key)) return -1;
-        if (key[0] == '#') return int.TryParse(key.AsSpan(1), out int i) && i >= 0 && i < Meshes.Count ? i : -1;
-        return Meshes.FindIndex(m => m.Name == key);
+        if (key[0] == '#') return int.TryParse(key.AsSpan(1), out int i) && i >= 0 && i < items.Count ? i : -1;
+        return items.FindIndex(x => nameOf(x) == key);
     }
 }

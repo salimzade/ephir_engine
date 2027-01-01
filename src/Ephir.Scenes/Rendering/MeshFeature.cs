@@ -8,7 +8,8 @@ namespace Ephir.Scenes.Rendering;
 struct MeshInstance
 {
     public Matrix4x4 World;
-    /// <summary>Rows of the normal matrix (inverse transpose of the world matrix); N0.W is −1 when the transform mirrors.</summary>
+    /// <summary>Rows of the normal matrix (inverse transpose of the world matrix); N0.W is −1 when the transform mirrors, N1.W is where
+    /// the joints start (see <see cref="JointBuffer.Add"/>).</summary>
     public Vector4 N0, N1, N2;
     public Vector4 Tint;
 
@@ -26,6 +27,12 @@ struct MeshInstance
         new(11, VertexFormat.Float32x4, 112),
     ], VertexStepMode.Instance);
 }
+
+/// <summary>How the bones of a skinned mesh stand in this frame.</summary>
+/// <param name="FirstJoint">From <see cref="JointBuffer.Add"/>; 0 for a mesh without bones.</param>
+/// <param name="Mirrored">The bones turn the mesh inside out.</param>
+/// <param name="Bounds">In the world.</param>
+readonly record struct SkinnedPose(int FirstJoint, bool Mirrored, Bounds Bounds);
 
 [StructLayout(LayoutKind.Sequential)]
 struct MeshGlobals
@@ -74,6 +81,7 @@ public abstract class MeshFeatureBase : RenderFeature
         public MeshInstance Instance;
         public float Distance;
         public bool CastShadows;
+        public Bounds Bounds;
     }
 
     readonly List<Item> _items = [];
@@ -103,10 +111,16 @@ public abstract class MeshFeatureBase : RenderFeature
 
     /// <summary>Adds one copy of a part. <see cref="RenderContext.DrawMesh"/> picks the right feature for each part.</summary>
     /// <param name="material">Drawn with this instead of the part's own material.</param>
-    public void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material = null, bool castShadows = true)
+    public void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material = null, bool castShadows = true) =>
+        Add(part, world, tint, material, castShadows, default);
+
+    internal void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material, bool castShadows, in SkinnedPose pose)
     {
         material ??= part.Material;
+        bool skinned = pose.FirstJoint > 0 && part.Joints is not null;
+        var bounds = skinned ? pose.Bounds : part.WorldBounds(world);
         float det = world.GetDeterminant();
+        if (skinned && pose.Mirrored) det = -det;
         Matrix4x4.Invert(world, out var inverse);
         var normal = Matrix4x4.Transpose(inverse);
         float mirror = det < 0 ? -1 : 1;
@@ -119,12 +133,13 @@ public abstract class MeshFeatureBase : RenderFeature
             {
                 World = world,
                 N0 = new Vector4(normal.M11, normal.M12, normal.M13, mirror),
-                N1 = new Vector4(normal.M21, normal.M22, normal.M23, 0),
+                N1 = new Vector4(normal.M21, normal.M22, normal.M23, skinned ? pose.FirstJoint : 0),
                 N2 = new Vector4(normal.M31, normal.M32, normal.M33, 0),
                 Tint = new Vector4(tint.R, tint.G, tint.B, tint.A),
             },
             CastShadows = castShadows,
-            Distance = Transparent ? Vector3.DistanceSquared(Vector3.Transform(part.Center, world), _cameraPosition) : 0,
+            Bounds = bounds,
+            Distance = Transparent ? Vector3.DistanceSquared((bounds.Min + bounds.Max) * 0.5f, _cameraPosition) : 0,
         });
     }
 
@@ -142,7 +157,7 @@ public abstract class MeshFeatureBase : RenderFeature
             for (int i = 0; i < count; i++)
             {
                 var item = _items[i];
-                (_casters[i], _casts[i]) = (new ShadowCaster(item.Part, item.Material, item.Instance), item.CastShadows);
+                (_casters[i], _casts[i]) = (new ShadowCaster(item.Part, item.Material, item.Instance, item.Bounds), item.CastShadows);
             }
         }
         else count = 0;
@@ -198,8 +213,7 @@ public abstract class MeshFeatureBase : RenderFeature
                 pass.SetBindGroup(0, _globalGroups.For(current, p => ctx.Shadows.Bind(p, _globals)));
             }
             first.Material.Bind(pass, current);
-            pass.SetVertexBuffer(0, first.Part.Vertices);
-            pass.SetIndexBuffer(first.Part.Indices, IndexFormat.Uint32);
+            first.Part.Bind(pass);
             pass.DrawIndexed(first.Part.IndexCount, (uint)(end - start), 0, 0, (uint)start);
             start = end;
         }

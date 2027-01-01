@@ -312,6 +312,30 @@ GetComponent<SpriteRenderer>()!.OwnMaterial().Set("amount", 0.5f);
 
 `Scenes/Village.scene` in the sandbox has water, leaves in the wind, and a shader that dissolves a sphere and a sprite.
 
+### Animated models
+
+A model placed from a `.glb` with animations gets a **Model Animator**. It plays the file's animations (in Blender: actions)
+on the model's nodes, and meshes with an armature bend with their bones. **Clip** is played from the start, and in the Scene
+view while the model is selected; the scene itself isn't changed by that. Scripts choose what plays:
+
+```csharp
+var anim = GetComponent<ModelAnimator>()!;
+anim.Play("Idle");                                    // fades over in Fade Time, or Play("Idle", fade: 0.5f)
+anim.Blend("Walk", "Run", speed / maxSpeed);          // both in step; call it every frame with the amount
+anim.Play("Wave", loop: false);                       // stays in the last pose, see IsClipFinished
+anim.ClipFinished += clip => anim.Play("Idle");
+anim.Posed += () => head.LocalRotation *= lookAround; // after the bones were moved, before they are drawn
+```
+
+- Bones are entities: put a sword under the hand and it moves along. They are found by name, so they may get other parents
+  but shouldn't be renamed.
+- **Model** may be another file than the meshes: one file with animations fits all characters with the same bone names.
+- A clip starts at its first key. Animate walking on the spot and let a script move the entity; movement from the clip isn't
+  passed on. Shape keys aren't read yet.
+- Shadows, materials and shaders of your own work as for other meshes: `project(v)` bends the vertex.
+
+`Scenes/Village.scene` has a villager that walks, runs and waves (`Stroller`).
+
 ### Prefabs
 
 A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
@@ -548,7 +572,7 @@ fade at the camera's **Shake Recovery** rate; distance, angle and frequency are 
 Built in: `SpriteRenderer`, `SpriteAnimator`, `TimelinePlayer`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavAgent`, `NavArea`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus scripts in
-`Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder`, `GameMenu` (main menu, pause, options, HUD), `Villager` and `Pet`. Edit one while the editor runs.
+`Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder`, `GameMenu` (main menu, pause, options, HUD), `Villager`, `Pet` and `Stroller`. Edit one while the editor runs.
 The trees are copies of `Assets/Prefabs/Tree.prefab`. The campfire is three particle systems (additive flames and embers, alpha smoke); raising a block puffs `Prefabs/Dust.prefab` and the block pops up with a tween; lowering one throws `Prefabs/Debris.prefab` and shakes the camera. The hero plays `Animations/hero.anim` (idle, walk with footstep dust, jump, land) and squashes on landing; its name floats above it, and every raised block pops up a "+1". The game opens on a main menu; the HUD counts blocks. Two villagers stroll the town (preferring the roads, a cheaper Nav Area) and greet the hero; a slime follows the hero around obstacles, and building walls changes their paths. The hero is a capsule rigidbody; blocks, trees, the ground
 and invisible walls are colliders, and the builder aims with a physics raycast.
 

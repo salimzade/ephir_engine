@@ -164,6 +164,7 @@ public sealed class RenderPart : IDisposable
     {
         Vertices = GpuBuffer.Create<MeshVertex>(device, BufferKind.Vertex, part.Vertices, label);
         Indices = GpuBuffer.Create<uint>(device, BufferKind.Index, part.Indices, label);
+        if (part.Skin is { Length: > 0 }) Joints = GpuBuffer.Create<SkinVertex>(device, BufferKind.Vertex, part.Skin, label);
         IndexCount = (uint)part.Indices.Length;
         Material = material;
         Center = (part.Min + part.Max) * 0.5f;
@@ -173,6 +174,8 @@ public sealed class RenderPart : IDisposable
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
     internal GpuBuffer Vertices { get; }
     internal GpuBuffer Indices { get; }
+    /// <summary>A <see cref="SkinVertex"/> for each vertex, or null for a part without bones.</summary>
+    internal GpuBuffer? Joints { get; }
     internal uint IndexCount { get; }
     public RenderMaterial Material { get; }
     /// <summary>The middle of the part's box, for sorting transparent parts by distance.</summary>
@@ -183,6 +186,25 @@ public sealed class RenderPart : IDisposable
     {
         Vertices.Dispose();
         Indices.Dispose();
+        Joints?.Dispose();
+    }
+
+    /// <summary>Binds the vertices and indices; the instances are in slot 1.</summary>
+    internal void Bind(RenderPass pass)
+    {
+        pass.SetVertexBuffer(0, Vertices);
+        // Every mesh goes through one shader. It doesn't look at the joints of a part without bones, so any buffer that is long enough does.
+        pass.SetVertexBuffer(2, Joints ?? Vertices);
+        pass.SetIndexBuffer(Indices, IndexFormat.Uint32);
+    }
+
+    /// <summary>The box around the part when it isn't bent by bones.</summary>
+    internal Bounds WorldBounds(in Matrix4x4 world)
+    {
+        var size = Vector3.Abs(new Vector3(world.M11, world.M12, world.M13)) * HalfSize.X + Vector3.Abs(new Vector3(world.M21, world.M22, world.M23)) * HalfSize.Y +
+            Vector3.Abs(new Vector3(world.M31, world.M32, world.M33)) * HalfSize.Z;
+        var center = Vector3.Transform(Center, world);
+        return new Bounds(center - size, center + size);
     }
 }
 
