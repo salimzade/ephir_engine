@@ -147,7 +147,7 @@ public sealed class SceneRenderer : IDisposable
         Models = new ModelCache(device, textures, Materials);
         Joints = new JointBuffer(device);
         Shadows = new ShadowMaps(device, Joints);
-        _post = new PostProcessor(device, Materials, textures.White);
+        _post = new PostProcessor(device, Materials, textures);
         _ctx = new RenderContext(this);
     }
 
@@ -182,7 +182,7 @@ public sealed class SceneRenderer : IDisposable
     /// <param name="extra">Called after the scene's renderers, e.g. for editor grids and outlines.</param>
     public void Render(Frame frame, Scene scene, Camera camera, Color clear, bool editorView = false, Action<RenderContext>? extra = null)
     {
-        _ctx.Post.Collect(scene, !editorView || EffectsInEditorView);
+        _ctx.Post.Collect(scene, !editorView || EffectsInEditorView, camera.Projection == CameraProjection.Perspective);
         if (!_ctx.Post.IsActive)
         {
             _post.Release();
@@ -191,9 +191,14 @@ public sealed class SceneRenderer : IDisposable
         }
         // The scene is drawn into an image of its own, and the last step of the post-processing into the real target.
         var target = frame.Target;
+        _post.Lens.Prepare(camera, _ctx.Post, frame.Width, frame.Height);
         frame.SetTarget(_post.Begin(frame.Width, frame.Height));
         try { Draw(frame, scene, camera, clear, editorView, extra, () => frame.SetTarget(target)); }
-        finally { frame.SetTarget(target); }
+        finally
+        {
+            frame.SetTarget(target);
+            camera.Shift = default;
+        }
     }
 
     void Draw(Frame frame, Scene scene, Camera camera, Color clear, bool editorView, Action<RenderContext>? extra, Action? backToTarget)
@@ -252,6 +257,7 @@ public sealed class SceneRenderer : IDisposable
             backToTarget();
             backToTarget = null;
             _post.Run(_ctx, _ctx.Post);
+            _ctx.Camera.Shift = default; // overlays aren't smoothed
         }
     }
 

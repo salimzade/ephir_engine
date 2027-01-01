@@ -16,12 +16,12 @@ struct PostGlobals
     public Vector4 Bloom;
     /// <summary>w: intensity.</summary>
     public Vector4 Vignette;
-    /// <summary>x: where the vignette starts, 0 middle .. 1 corner.</summary>
+    /// <summary>x: where the vignette starts, 0 middle .. 1 corner. y: size of the table of colors, 0 = none. z: its strength.</summary>
     public Vector4 VignetteShape;
 }
 
 /// <summary>Runs the steps of a <see cref="PostState"/>: the scene is drawn into <see cref="Begin"/>'s target, and <see cref="Run"/> puts the result where it belongs.</summary>
-sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Texture2D white) : IDisposable
+sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, TextureCache textures) : IDisposable
 {
     const string Wgsl = """
         struct Globals {
@@ -34,6 +34,8 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
         @group(0) @binding(1) var source: texture_2d<f32>;
         @group(0) @binding(2) var smp: sampler;
         @group(0) @binding(3) var glow: texture_2d<f32>;
+        @group(0) @binding(4) var exposure: texture_2d<f32>;
+        @group(0) @binding(5) var lut: texture_2d<f32>;
 
         struct VsOut { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> };
 
@@ -51,10 +53,13 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
 
         // ---- glow: blurred while it is made smaller, and again while it is made bigger (Jimenez, "Next Generation Post Processing in Call of Duty")
 
+        // What the eye or the camera has adapted to: 1 without auto exposure.
+        fn adapted() -> f32 { return textureLoad(exposure, vec2<i32>(0), 0).r; }
+
         // What light has above the threshold. Broken and endless values would spread over the whole picture.
         fn bright(uv: vec2<f32>) -> vec3<f32> {
             let c = clamp(tap(uv), vec3<f32>(0.0), vec3<f32>(1000.0));
-            let level = max(c.r, max(c.g, c.b));
+            let level = max(c.r, max(c.g, c.b)) * adapted();
             return c * max(level - g.bloom.x, 0.0) / max(level, 0.0001);
         }
         // The average of 4, where a single very bright pixel counts less: it would flicker as it moves.
@@ -106,14 +111,28 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
             let v = into * (color / 0.6);
             return out * ((v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081));
         }
+        // The table goes by the screen's shades and gives them. Its slices of blue lie side by side.
+        fn looked_up(color: vec3<f32>) -> vec3<f32> {
+            let n = g.vignette_shape.y;
+            let shade = select(1.055 * pow(color, vec3<f32>(1.0 / 2.4)) - 0.055, color * 12.92, color <= vec3<f32>(0.0031308));
+            let at = clamp(shade, vec3<f32>(0.0), vec3<f32>(1.0)) * (n - 1.0);
+            let slice = min(floor(at.b), n - 2.0);
+            let uv = vec2<f32>((at.r + 0.5) / (n * n), (at.g + 0.5) / n);
+            let one = textureSampleLevel(lut, smp, uv + vec2<f32>(slice / n, 0.0), 0.0).rgb;
+            let two = textureSampleLevel(lut, smp, uv + vec2<f32>((slice + 1.0) / n, 0.0), 0.0).rgb;
+            let c = clamp(mix(one, two, at.b - slice), vec3<f32>(0.0), vec3<f32>(1.0));
+            return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+        }
         @fragment fn fs_colors(i: VsOut) -> @location(0) vec4<f32> {
             var c = clamp(tap(i.uv), vec3<f32>(0.0), vec3<f32>(60000.0));
             if (g.grade.w > 0.0) { c += textureSampleLevel(glow, smp, i.uv, 0.0).rgb * g.grade.w; }
+            c *= adapted();
             c = max(c.r * g.red.rgb + c.g * g.green.rgb + c.b * g.blue.rgb, vec3<f32>(0.0));
             if (g.grade.x != 1.0) { c = 0.18 * pow(c / 0.18, vec3<f32>(g.grade.x)); } // middle gray stays
             if (g.grade.y != 1.0) { c = max(mix(vec3<f32>(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))), c, g.grade.y), vec3<f32>(0.0)); }
             if (g.grade.z > 1.5) { c = filmic(c); } else if (g.grade.z > 0.5) { c = neutral(c); }
             c = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+            if (g.vignette_shape.y > 1.5) { c = mix(c, looked_up(c), g.vignette_shape.z); }
             if (g.vignette.w > 0.0) {
                 let corner = length(i.uv * 2.0 - 1.0) / 1.41421356;
                 c = mix(c, g.vignette.rgb, g.vignette.w * smoothstep(g.vignette_shape.x, 1.0001, corner));
@@ -193,12 +212,17 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
         """;
 
     static readonly GroupBinding[][] Groups =
-        [[new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler), new(3, BindingKind.Texture)]];
+        [[new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler), new(3, BindingKind.Texture),
+            new(4, BindingKind.Texture), new(5, BindingKind.Texture)]];
 
     readonly Dictionary<(string Entry, TextureFormat Format), RenderPipeline> _pipelines = [];
-    readonly Dictionary<(Texture2D Source, Texture2D Glow), BindGroupCache> _groups = [];
+    readonly Dictionary<(Texture2D Source, Texture2D Glow, Texture2D Exposure, Texture2D Lut), BindGroupCache> _groups = [];
     readonly Dictionary<Texture2D, BindGroupCache> _effectGroups = [];
+    readonly Texture2D white = textures.White;
     Shader? _shader;
+    Texture2D _lut = textures.White;
+
+    public LensEffects Lens { get; } = new(device, textures.White);
     UniformBuffer<PostGlobals>? _globals;
     UniformBuffer<ScreenGlobals>? _screen;
 
@@ -221,6 +245,7 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
     public void Release()
     {
         if (_scene is null) return;
+        Lens.Release();
         foreach (var g in _groups.Values) g.Dispose();
         foreach (var g in _effectGroups.Values) g.Dispose();
         _groups.Clear();
@@ -242,6 +267,15 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
         var frame = ctx.Frame;
         var scene = _scene!;
         _globals ??= new UniformBuffer<PostGlobals>(device);
+        Lens.Begin(ctx, state, scene);
+        var lut = state.LutStrength > 0 ? textures.Lut(state.Lut) : null;
+        if (_lut != (lut ?? white))
+        {
+            // The old one may be gone.
+            foreach (var g in _groups.Values) g.Dispose();
+            _groups.Clear();
+            _lut = lut ?? white;
+        }
         var m = state.ColorMatrix;
         _globals.Write(new PostGlobals
         {
@@ -251,7 +285,7 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
             Grade = new Vector4(state.Contrast, state.Saturation, (float)state.ToneMapping, state.BloomIntensity),
             Bloom = new Vector4(state.BloomThreshold, state.BloomSpread, 0, 0),
             Vignette = state.Vignette,
-            VignetteShape = new Vector4(MathF.Min(1 - state.VignetteSoftness, 0.99f), 0, 0, 0),
+            VignetteShape = new Vector4(MathF.Min(1 - state.VignetteSoftness, 0.99f), lut?.Height ?? 0, state.LutStrength, 0),
         });
         var camera = ctx.Camera;
         _screen ??= new UniformBuffer<ScreenGlobals>(device);
@@ -271,6 +305,24 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
             if (step.Kind == PostStepKind.Bloom)
             {
                 Bloom(frame, source);
+                continue;
+            }
+            if (step.Kind == PostStepKind.Taa)
+            {
+                source = Lens.Smooth(frame, source);
+                continue;
+            }
+            if (step.Kind == PostStepKind.Adapt)
+            {
+                Lens.Adapt(frame, source, state.AutoExposure);
+                continue;
+            }
+            if (step.Kind is PostStepKind.Occlusion or PostStepKind.DepthOfField)
+            {
+                var next = NextLight(source);
+                if (step.Kind == PostStepKind.Occlusion) Lens.Occlusion(frame, source, next);
+                else Lens.Focus(frame, source, next, state.AutoFocus);
+                source = next;
                 continue;
             }
             finished |= step.Kind == PostStepKind.Colors;
@@ -308,10 +360,11 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
     void Draw(RenderPass pass, string entry, Texture2D source, Texture2D glow)
     {
         var pipeline = PipelineFor(entry, pass.ColorFormat);
-        if (!_groups.TryGetValue((source, glow), out var groups)) _groups[(source, glow)] = groups = new BindGroupCache();
+        if (!_groups.TryGetValue((source, glow, Lens.Exposure, _lut), out var groups)) _groups[(source, glow, Lens.Exposure, _lut)] = groups = new BindGroupCache();
         pass.SetPipeline(pipeline);
         pass.SetBindGroup(0, groups.For(pipeline, p => BindGroup.Create(device, p, 0,
-            BindingEntry.Uniform(0, _globals!), BindingEntry.Texture(1, source), BindingEntry.Sampler(2, _scene!.Color), BindingEntry.Texture(3, glow))));
+            BindingEntry.Uniform(0, _globals!), BindingEntry.Texture(1, source), BindingEntry.Sampler(2, _scene!.Color), BindingEntry.Texture(3, glow),
+            BindingEntry.Texture(4, Lens.Exposure), BindingEntry.Texture(5, _lut))));
         pass.Draw(3);
     }
 
@@ -351,6 +404,7 @@ sealed class PostProcessor(GraphicsDevice device, MaterialCache materials, Textu
     public void Dispose()
     {
         Release();
+        Lens.Dispose();
         foreach (var p in _pipelines.Values) p.Dispose();
         _pipelines.Clear();
         _shader?.Dispose();

@@ -35,6 +35,11 @@ public sealed class Camera
     public float FieldOfView { get; set; } = 60f;
     /// <summary>World units visible from the bottom to the top of the screen (orthographic only).</summary>
     public float OrthoSize { get; set; } = 10f;
+    /// <summary>
+    /// Moves the picture by parts of its size (x right, y up; 2 is all of it) without turning the camera. The renderer uses
+    /// it to smooth edges over several frames, and sets it back to 0.
+    /// </summary>
+    public Vector2 Shift { get; set; }
     public float Near { get; set; } = 0.1f;
     public float Far { get; set; } = 1000f;
 
@@ -97,11 +102,18 @@ public sealed class Camera
 
     public Matrix4x4 View => Matrix4x4.CreateLookAt(Position, Target, Vector3.UnitY);
 
-    public Matrix4x4 ProjectionMatrix(float aspect) => Projection switch
+    public Matrix4x4 ProjectionMatrix(float aspect)
     {
-        CameraProjection.Orthographic => Matrix4x4.CreateOrthographic(OrthoSize * aspect, OrthoSize, Near, Far),
-        _ => Matrix4x4.CreatePerspectiveFieldOfView(Rad(FieldOfView), aspect, Near, Far),
-    };
+        if (Projection == CameraProjection.Orthographic)
+        {
+            var m = Matrix4x4.CreateOrthographic(OrthoSize * aspect, OrthoSize, Near, Far);
+            (m.M41, m.M42) = (m.M41 + Shift.X, m.M42 + Shift.Y);
+            return m;
+        }
+        var p = Matrix4x4.CreatePerspectiveFieldOfView(Rad(FieldOfView), aspect, Near, Far);
+        (p.M31, p.M32) = (p.M31 - Shift.X, p.M32 - Shift.Y); // w is -z
+        return p;
+    }
 
     /// <summary>World → clip space. Upload as-is; in WGSL write <c>view_proj * vec4(pos, 1.0)</c>.</summary>
     public Matrix4x4 ViewProjection(float aspect) => View * ProjectionMatrix(aspect);

@@ -9,6 +9,15 @@ namespace Ephir.Scenes.Rendering;
 /// </summary>
 public sealed class TextureCache : IDisposable
 {
+    enum Use
+    {
+        Colors,
+        /// <summary>Directions, roughness and the like: always smooth, with mipmaps.</summary>
+        Numbers,
+        /// <summary>A <see cref="ColorTable"/>.</summary>
+        Table,
+    }
+
     sealed class Entry
     {
         public Texture2D? Texture;
@@ -18,7 +27,7 @@ public sealed class TextureCache : IDisposable
     }
 
     readonly GraphicsDevice _device;
-    readonly Dictionary<(string Path, bool Numbers), Entry> _entries = [];
+    readonly Dictionary<(string Path, Use Use), Entry> _entries = [];
     double _lastPoll;
 
     public TextureCache(GraphicsDevice device)
@@ -31,17 +40,22 @@ public sealed class TextureCache : IDisposable
     public Texture2D White { get; }
 
     /// <summary>The texture at an asset-relative path, or null when the path is empty or the file is missing/unreadable.</summary>
-    public Texture2D? Get(string? assetPath) => Get(assetPath, numbers: false);
+    public Texture2D? Get(string? assetPath) => Get(assetPath, Use.Colors);
 
     /// <param name="numbers">The image holds numbers, such as directions or roughness, and isn't shown as it is: it is always smooth, with mipmaps.</param>
-    internal Texture2D? Get(string? assetPath, bool numbers)
+    internal Texture2D? Get(string? assetPath, bool numbers) => Get(assetPath, numbers ? Use.Numbers : Use.Colors);
+
+    /// <summary>A <see cref="ColorTable"/> as a texture: its height is the table's size. Null when the path is empty or the file is no such table.</summary>
+    internal Texture2D? Lut(string? assetPath) => Get(assetPath, Use.Table);
+
+    Texture2D? Get(string? assetPath, Use use)
     {
         if (string.IsNullOrWhiteSpace(assetPath)) return null;
         var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
-        if (!_entries.TryGetValue((key, numbers), out var entry))
+        if (!_entries.TryGetValue((key, use), out var entry))
         {
-            _entries[(key, numbers)] = entry = new Entry();
-            Load(key, entry, numbers);
+            _entries[(key, use)] = entry = new Entry();
+            Load(key, entry, use);
         }
         return entry.Texture;
     }
@@ -51,7 +65,7 @@ public sealed class TextureCache : IDisposable
     {
         if (Get(assetPath) is null) return default;
         var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
-        var entry = _entries[(key, false)];
+        var entry = _entries[(key, Use.Colors)];
         if (entry.Light is { } known) return known;
         var light = (Vector3.Zero, Vector3.Zero);
         try
@@ -85,7 +99,7 @@ public sealed class TextureCache : IDisposable
         return _shapes[name] = Texture2D.FromPixels(_device, size, size, rgba, TextureFilter.Linear, name: $"shape {name}");
     }
 
-    void Load(string key, Entry entry, bool numbers)
+    void Load(string key, Entry entry, Use use)
     {
         if (!Assets.Exists(key))
         {
@@ -99,7 +113,9 @@ public sealed class TextureCache : IDisposable
             entry.MetaStamp = AssetDatabase.MetaStamp(key);
             var settings = TextureImportSettings.For(key);
             var filter = settings.Smooth ? TextureFilter.Linear : TextureFilter.Nearest;
-            var texture = numbers
+            var texture = use == Use.Table
+                ? Table(ColorTable.Parse(Assets.ReadBytes(key), key), key)
+                : use == Use.Numbers
                 ? Texture2D.FromImported(_device, TextureImporter.LoadEmbedded(AssetDatabase.IdOf(key), 0, Assets.ReadBytes(key),
                     settings with { Smooth = true, Mipmaps = true, Linear = true }, canCompress: false), TextureFilter.Linear, repeat: true, key, linear: true)
                 : TextureImporter.Load(key, settings, _device.SupportsBlockCompression) is { } imported
@@ -117,18 +133,26 @@ public sealed class TextureCache : IDisposable
         }
     }
 
+    Texture2D Table(ColorTable table, string name) => Texture2D.FromImported(_device, new ImportedTexture
+    {
+        Width = table.Size * table.Size,
+        Height = table.Size,
+        Format = TexturePixelFormat.Rgba8,
+        Levels = [table.Pixels],
+    }, TextureFilter.Linear, repeat: false, name, linear: true);
+
     /// <summary>Reloads changed files. Cheap; call once per frame.</summary>
     public void Poll(double time)
     {
         if (Assets.IsPacked || time - _lastPoll < 0.75) return;
         _lastPoll = time;
-        foreach (var ((key, numbers), entry) in _entries)
+        foreach (var ((key, use), entry) in _entries)
         {
             var stamp = Assets.Stamp(key);
             if (stamp != DateTime.MinValue && (entry.Texture is null || stamp != entry.Stamp || AssetDatabase.MetaStamp(key) != entry.MetaStamp))
             {
                 bool hadTexture = entry.Texture is not null;
-                Load(key, entry, numbers);
+                Load(key, entry, use);
                 if (hadTexture && entry.Texture is not null) Log.Info($"Texture reloaded: {key}");
             }
         }

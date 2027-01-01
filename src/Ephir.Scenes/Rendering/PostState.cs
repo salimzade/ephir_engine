@@ -12,6 +12,13 @@ enum PostStepKind
     /// <summary>From light to the colors of a screen: glow, exposure, color correction, tone mapping, vignette.</summary>
     Colors,
     Fxaa,
+    /// <summary>Soft shade in corners.</summary>
+    Occlusion,
+    /// <summary>Smooth edges from several frames.</summary>
+    Taa,
+    /// <summary>Looks how bright the picture is, for the exposure, and how far away its middle.</summary>
+    Adapt,
+    DepthOfField,
 }
 
 readonly record struct PostStep(PostStepKind Kind, Material? Material = null);
@@ -38,18 +45,62 @@ sealed class PostState
     public Vector4 Vignette { get; private set; }
     public float VignetteSoftness { get; private set; }
 
+    public float OcclusionRadius { get; private set; }
+    public float OcclusionIntensity { get; private set; }
+    public bool AutoExposure { get; private set; }
+    /// <summary>How far the exposure may adapt, in stops.</summary>
+    public float MinExposure { get; private set; }
+    public float MaxExposure { get; private set; }
+    public float AdaptationSpeed { get; private set; }
+    public bool AutoFocus { get; private set; }
+    public float FocusDistance { get; private set; }
+    public float FocusRange { get; private set; }
+    /// <summary>The widest blur, as a part of the picture's height.</summary>
+    public float FocusBlur { get; private set; }
+    /// <summary>A table of colors in Assets, or "".</summary>
+    public string Lut { get; private set; } = "";
+    public float LutStrength { get; private set; }
+
+    public bool Has(PostStepKind kind)
+    {
+        foreach (var step in _steps) if (step.Kind == kind) return true;
+        return false;
+    }
+
     /// <param name="enabled">False leaves everything out (the editor's scene view with effects switched off).</param>
-    public void Collect(Scene scene, bool enabled = true)
+    /// <param name="perspective">The camera is a perspective one: others have no depth of field.</param>
+    public void Collect(Scene scene, bool enabled = true, bool perspective = true)
     {
         _steps.Clear();
         _after.Clear();
         (ToneMapping, ColorMatrix, Contrast, Saturation) = (ToneMapping.None, Matrix4x4.Identity, 1, 1);
         (BloomIntensity, BloomThreshold, BloomSpread, Vignette, VignetteSoftness) = (0, 0, 0, default, 0);
+        (AutoExposure, AutoFocus, Lut, LutStrength) = (false, false, "", 0);
         if (!enabled) return;
 
         PostProcessing? post = null;
         foreach (var found in scene.ComponentsOf<PostProcessing>())
             if (found.IsActive && !found.IsRemoved) { post = found; break; }
+        if (post is { AmbientOcclusion: true, OcclusionIntensity: > 0, OcclusionRadius: > 0 })
+        {
+            (OcclusionRadius, OcclusionIntensity) = (post.OcclusionRadius, post.OcclusionIntensity);
+            _steps.Add(new PostStep(PostStepKind.Occlusion));
+        }
+        if (post is { Taa: true }) _steps.Add(new PostStep(PostStepKind.Taa));
+        bool focus = perspective && post is { DepthOfField: true, BlurSize: > 0 };
+        if (post is not null && (post.AutoExposure || focus && post.AutoFocus))
+        {
+            (AutoExposure, AutoFocus) = (post.AutoExposure, focus && post.AutoFocus);
+            (MinExposure, MaxExposure) = (MathF.Min(post.MinExposure, post.MaxExposure), post.MaxExposure);
+            AdaptationSpeed = MathF.Max(post.AdaptationSpeed, 0);
+            _steps.Add(new PostStep(PostStepKind.Adapt));
+        }
+        if (focus)
+        {
+            (FocusDistance, FocusRange) = (MathF.Max(post!.FocusDistance, 0.01f), MathF.Max(post.FocusRange, 0));
+            FocusBlur = Math.Clamp(post.BlurSize, 0, 5) / 100f;
+            _steps.Add(new PostStep(PostStepKind.DepthOfField));
+        }
         foreach (var e in scene.ComponentsOf<ScreenEffect>())
         {
             if (!e.IsActive || e.IsRemoved || e.Look is not { } material) continue;
@@ -71,6 +122,7 @@ sealed class PostState
                 BloomSpread = Math.Clamp(post.BloomSpread, 0, 1);
                 _steps.Add(new PostStep(PostStepKind.Bloom));
             }
+            (Lut, LutStrength) = (post.Lut, Math.Clamp(post.LutStrength, 0, 1));
             if (post.Vignette)
             {
                 var c = post.VignetteColor;
@@ -80,7 +132,7 @@ sealed class PostState
         }
         _steps.Add(new PostStep(PostStepKind.Colors));
         foreach (var material in _after) _steps.Add(new PostStep(PostStepKind.Effect, material));
-        if (post is { Fxaa: true }) _steps.Add(new PostStep(PostStepKind.Fxaa));
+        if (post is { Fxaa: true, Taa: false }) _steps.Add(new PostStep(PostStepKind.Fxaa));
     }
 
     // Linear sRGB to the responses of the eye's cones (CIECAM02) and back, as matrices for row vectors.

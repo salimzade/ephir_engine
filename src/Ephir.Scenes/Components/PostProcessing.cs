@@ -65,8 +65,53 @@ public sealed class PostProcessing : Component
     [VisibleIf(nameof(Vignette), true)]
     public Color VignetteColor = Color.Black;
 
-    [Label("FXAA"), Tooltip("Smooths jagged edges. Turn it off for crisp pixel art.")]
+    [VisibleIf(nameof(Taa), false), Label("FXAA"), Tooltip("Smooths jagged edges. Turn it off for crisp pixel art.")]
     public bool Fxaa = true;
+
+    [Label("TAA"), Tooltip("Smooths edges and fine patterns with the frames before: cleaner than FXAA, and the picture doesn't shimmer. Fast things can leave a faint trail. Not for pixel art.")]
+    public bool Taa;
+
+    [Label("SSAO"), Tooltip("Soft shade in corners, cracks and where things touch.")]
+    public bool AmbientOcclusion;
+
+    [VisibleIf(nameof(AmbientOcclusion), true), Range(0, 4), Tooltip("How dark the shade gets.")]
+    public float OcclusionIntensity = 1f;
+
+    [VisibleIf(nameof(AmbientOcclusion), true), Range(0.05f, 5), Tooltip("How far something shades what is next to it, in world units.")]
+    public float OcclusionRadius = 0.6f;
+
+    [Tooltip("Adapts to how bright the picture is, like an eye: dark places get brighter, bright ones darker. Exposure is added to it.")]
+    public bool AutoExposure;
+
+    [VisibleIf(nameof(AutoExposure), true), Range(-8, 0), Tooltip("The most that bright places are darkened, in steps.")]
+    public float MinExposure = -2f;
+
+    [VisibleIf(nameof(AutoExposure), true), Range(0, 8), Tooltip("The most that dark places are brightened, in steps.")]
+    public float MaxExposure = 2f;
+
+    [VisibleIf(nameof(AutoExposure), true), Range(0.1f, 10), Tooltip("How fast it adapts.")]
+    public float AdaptationSpeed = 1.5f;
+
+    [Tooltip("Only what is at the right distance is sharp, as in a photo. Needs a perspective camera.")]
+    public bool DepthOfField;
+
+    [VisibleIf(nameof(DepthOfField), true), Tooltip("Focuses on what is in the middle of the picture.")]
+    public bool AutoFocus = true;
+
+    [VisibleIf(nameof(DepthOfField), true), VisibleIf(nameof(AutoFocus), false), Range(0.1f, 100), Tooltip("Distance from the camera to what is sharp, in world units.")]
+    public float FocusDistance = 5f;
+
+    [VisibleIf(nameof(DepthOfField), true), Range(0, 50), Tooltip("How deep the sharp part is, in world units.")]
+    public float FocusRange = 2f;
+
+    [VisibleIf(nameof(DepthOfField), true), Range(0, 5), Tooltip("The widest blur, in hundredths of the picture's height.")]
+    public float BlurSize = 1.5f;
+
+    [Label("LUT"), Asset(".cube", ".png"), Tooltip("A table of colors made in a photo or video program: a .cube file, or an image with its blue slices side by side (256×16, 1024×32). Applied to the finished colors.")]
+    public string Lut = "";
+
+    [Label("LUT Strength"), Range(0, 1)]
+    public float LutStrength = 1f;
 
     /// <summary>Adds an entity with soft bright light, a light glow and smooth edges.</summary>
     public static PostProcessing Create(Scene scene) => scene.CreateEntity("Post-Processing").AddComponent<PostProcessing>();

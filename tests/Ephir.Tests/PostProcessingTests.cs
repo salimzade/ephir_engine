@@ -100,6 +100,56 @@ public sealed class PostProcessingTests
     }
 
     [Fact]
+    public void Lens_effects_run_on_the_light_before_the_glow_and_only_when_asked_for()
+    {
+        var scene = new Scene("s");
+        var post = PostProcessing.Create(scene);
+        (post.AmbientOcclusion, post.Taa, post.DepthOfField, post.AutoExposure) = (true, true, true, true);
+        PostStepKind[] all = [PostStepKind.Occlusion, PostStepKind.Taa, PostStepKind.Adapt, PostStepKind.DepthOfField, PostStepKind.Bloom, PostStepKind.Colors];
+        Assert.Equal(all, Steps(scene)); // TAA takes FXAA's place
+        post.AutoExposure = false;
+        Assert.Equal(all, Steps(scene)); // the focus needs to look too
+        post.AutoFocus = false;
+        Assert.Equal(all.Where(k => k != PostStepKind.Adapt), Steps(scene));
+        var state = new PostState();
+        state.Collect(scene, perspective: false);
+        Assert.False(state.Has(PostStepKind.DepthOfField));
+        (post.OcclusionIntensity, post.BlurSize) = (0, 0);
+        Assert.Equal([PostStepKind.Taa, PostStepKind.Bloom, PostStepKind.Colors], Steps(scene));
+    }
+
+    [Theory]
+    [InlineData(CameraProjection.Perspective)]
+    [InlineData(CameraProjection.Orthographic)]
+    public void A_shift_moves_the_whole_picture_the_same(CameraProjection projection)
+    {
+        var camera = new Camera { Projection = projection };
+        Vector2 Seen(Vector3 p)
+        {
+            var c = Vector4.Transform(new Vector4(p, 1), camera.ViewProjection(1.5f));
+            return new Vector2(c.X, c.Y) / c.W;
+        }
+        Vector3[] points = [camera.Target, camera.Target + new Vector3(1, 0.5f, -2), camera.Target + new Vector3(-1, 0, 1.5f)];
+        var before = points.Select(Seen).ToArray();
+        camera.Shift = new Vector2(0.1f, -0.05f);
+        for (int i = 0; i < points.Length; i++) Assert.True((Seen(points[i]) - before[i] - camera.Shift).Length() < 1e-4f);
+        var mean = Enumerable.Range(0, 8).Aggregate(Vector2.Zero, (sum, k) => sum + LensEffects.Shift(k)) / 8;
+        Assert.True(mean.Length() < 0.1f);
+    }
+
+    [Fact]
+    public void Tables_of_colors_are_read_from_cube_files()
+    {
+        static ColorTable Read(string text) => ColorTable.Parse(System.Text.Encoding.UTF8.GetBytes(text), "a.CUBE");
+        // Red goes fastest, then green, then blue.
+        var table = Read("# made by hand\r\nTITLE \"x\"\nLUT_3D_SIZE 2\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1.0 1.0 1.0\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n.5 1 2\n");
+        Assert.Equal(2, table.Size);
+        Assert.Equal(new byte[] { 0, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 255, 0, 255, 255, 0, 255, 0, 255, 255, 255, 0, 255, 0, 255, 255, 255, 128, 255, 255, 255 }, table.Pixels);
+        foreach (var broken in (string[])["", "0 0 0", "LUT_3D_SIZE 2\n0 0 0", "LUT_3D_SIZE 1", "LUT_1D_SIZE 4", "LUT_3D_SIZE 2\n0 x 0", "LUT_3D_SIZE 2\n0 0", "LUT_3D_SIZE 2\nDOMAIN_MAX 2 2 2"])
+            Assert.Throws<FormatException>(() => Read(broken));
+    }
+
+    [Fact]
     public void Exposure_counts_in_steps_and_the_filter_multiplies()
     {
         var color = new Vector3(0.2f, 0.4f, 0.1f);
@@ -155,7 +205,11 @@ public sealed class PostProcessingTests
         Assert.Contains("VignetteColor", Shown());
         Assert.Contains("BloomThreshold", Shown());
         (post.Vignette, post.Bloom) = (false, false);
-        Assert.Equal(["ToneMapping", "Exposure", "Bloom", "Temperature", "Tint", "Filter", "Contrast", "Saturation", "Vignette", "Fxaa"], Shown());
+        Assert.Equal(["ToneMapping", "Exposure", "Bloom", "Temperature", "Tint", "Filter", "Contrast", "Saturation", "Vignette", "Fxaa", "Taa", "AmbientOcclusion",
+            "AutoExposure", "DepthOfField", "Lut", "LutStrength"], Shown());
+        (post.Taa, post.DepthOfField, post.AutoFocus) = (true, true, false);
+        Assert.DoesNotContain("Fxaa", Shown());
+        Assert.Contains("FocusDistance", Shown());
     }
 
     [Fact]
