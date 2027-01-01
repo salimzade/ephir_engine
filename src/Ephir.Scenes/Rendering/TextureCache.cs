@@ -18,7 +18,7 @@ public sealed class TextureCache : IDisposable
     }
 
     readonly GraphicsDevice _device;
-    readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    readonly Dictionary<(string Path, bool Numbers), Entry> _entries = [];
     double _lastPoll;
 
     public TextureCache(GraphicsDevice device)
@@ -31,14 +31,17 @@ public sealed class TextureCache : IDisposable
     public Texture2D White { get; }
 
     /// <summary>The texture at an asset-relative path, or null when the path is empty or the file is missing/unreadable.</summary>
-    public Texture2D? Get(string? assetPath)
+    public Texture2D? Get(string? assetPath) => Get(assetPath, numbers: false);
+
+    /// <param name="numbers">The image holds numbers, such as directions or roughness, and isn't shown as it is: it is always smooth, with mipmaps.</param>
+    internal Texture2D? Get(string? assetPath, bool numbers)
     {
         if (string.IsNullOrWhiteSpace(assetPath)) return null;
         var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
-        if (!_entries.TryGetValue(key, out var entry))
+        if (!_entries.TryGetValue((key, numbers), out var entry))
         {
-            _entries[key] = entry = new Entry();
-            Load(key, entry);
+            _entries[(key, numbers)] = entry = new Entry();
+            Load(key, entry, numbers);
         }
         return entry.Texture;
     }
@@ -48,7 +51,7 @@ public sealed class TextureCache : IDisposable
     {
         if (Get(assetPath) is null) return default;
         var key = AssetDatabase.Resolve(assetPath).Replace('\\', '/');
-        var entry = _entries[key];
+        var entry = _entries[(key, false)];
         if (entry.Light is { } known) return known;
         var light = (Vector3.Zero, Vector3.Zero);
         try
@@ -82,7 +85,7 @@ public sealed class TextureCache : IDisposable
         return _shapes[name] = Texture2D.FromPixels(_device, size, size, rgba, TextureFilter.Linear, name: $"shape {name}");
     }
 
-    void Load(string key, Entry entry)
+    void Load(string key, Entry entry, bool numbers)
     {
         if (!Assets.Exists(key))
         {
@@ -96,7 +99,10 @@ public sealed class TextureCache : IDisposable
             entry.MetaStamp = AssetDatabase.MetaStamp(key);
             var settings = TextureImportSettings.For(key);
             var filter = settings.Smooth ? TextureFilter.Linear : TextureFilter.Nearest;
-            var texture = TextureImporter.Load(key, settings, _device.SupportsBlockCompression) is { } imported
+            var texture = numbers
+                ? Texture2D.FromImported(_device, TextureImporter.LoadEmbedded(AssetDatabase.IdOf(key), 0, Assets.ReadBytes(key),
+                    settings with { Smooth = true, Mipmaps = true, Linear = true }, canCompress: false), TextureFilter.Linear, repeat: true, key, linear: true)
+                : TextureImporter.Load(key, settings, _device.SupportsBlockCompression) is { } imported
                 ? Texture2D.FromImported(_device, imported, filter, settings.Repeat, key)
                 : Texture2D.Load(_device, key, filter, settings.Repeat);
             entry.Texture?.Dispose();
@@ -116,13 +122,13 @@ public sealed class TextureCache : IDisposable
     {
         if (Assets.IsPacked || time - _lastPoll < 0.75) return;
         _lastPoll = time;
-        foreach (var (key, entry) in _entries)
+        foreach (var ((key, numbers), entry) in _entries)
         {
             var stamp = Assets.Stamp(key);
             if (stamp != DateTime.MinValue && (entry.Texture is null || stamp != entry.Stamp || AssetDatabase.MetaStamp(key) != entry.MetaStamp))
             {
                 bool hadTexture = entry.Texture is not null;
-                Load(key, entry);
+                Load(key, entry, numbers);
                 if (hadTexture && entry.Texture is not null) Log.Info($"Texture reloaded: {key}");
             }
         }

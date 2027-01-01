@@ -98,6 +98,10 @@ public sealed class ModelMaterial
     /// <summary>Index of a texture with the surface's small bumps as directions (tangent space, +Y up), or -1.</summary>
     public int NormalTexture { get; init; } = -1;
     public float NormalScale { get; init; } = 1f;
+    /// <summary>Index of a texture whose red is how much soft light reaches corners and cracks, or -1.</summary>
+    public int OcclusionTexture { get; init; } = -1;
+    /// <summary>0: <see cref="OcclusionTexture"/> has no effect. 1: all of it.</summary>
+    public float OcclusionStrength { get; init; } = 1f;
     public MaterialAlphaMode AlphaMode { get; init; }
     public float AlphaCutoff { get; init; } = 0.5f;
     public bool DoubleSided { get; init; }

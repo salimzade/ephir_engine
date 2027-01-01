@@ -31,12 +31,14 @@ static class MeshShader
         @group(0) @binding(3) var ephir_shadow_smp: sampler_comparison;
         @group(0) @binding(4) var<storage, read> ephir_joints: array<mat4x4<f32>>;
 
-        struct EphirMaterial { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, surface: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32> };
+        struct EphirMaterial { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, surface: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32>, extra: vec4<f32> };
         @group(1) @binding(0) var<uniform> ephir_mat: EphirMaterial;
         @group(1) @binding(1) var ephir_tex: texture_2d<f32>;
         @group(1) @binding(2) var ephir_smp: sampler;
         @group(1) @binding(3) var ephir_surface_map: texture_2d<f32>;
         @group(1) @binding(4) var ephir_normal_map: texture_2d<f32>;
+        @group(1) @binding(5) var ephir_occlusion_map: texture_2d<f32>;
+        @group(1) @binding(6) var ephir_map_smp: sampler;
 
         struct VsIn {
             @location(0) position: vec3<f32>, // in the model
@@ -120,7 +122,7 @@ static class MeshShader
             let dp2 = dpdy(i.world);
             let du1 = dpdx(i.uv);
             let du2 = dpdy(i.uv);
-            let map = textureSample(ephir_normal_map, ephir_smp, i.uv).xyz * 2.0 - 1.0;
+            let map = textureSample(ephir_normal_map, ephir_map_smp, i.uv).xyz * 2.0 - 1.0;
             let a = cross(dp2, n);
             let b = cross(n, dp1);
             let turn = sign(dot(dp1, a));
@@ -209,7 +211,8 @@ static class MeshShader
         fn ephir_ambient(up: f32) -> vec3<f32> { return mix(ephir_g.ground.rgb, ephir_g.sky.rgb, up * 0.5 + 0.5); }
 
         fn ephir_pbr(i: FsIn, color: vec3<f32>) -> vec3<f32> {
-            let map = textureSample(ephir_surface_map, ephir_smp, i.uv);
+            let map = textureSample(ephir_surface_map, ephir_map_smp, i.uv);
+            let open = mix(1.0, textureSample(ephir_occlusion_map, ephir_map_smp, i.uv).r, ephir_mat.extra.x);
             let metallic = ephir_mat.surface.x * map.b;
             let rough = clamp(ephir_mat.surface.y * map.g, 0.05, 1.0);
             let n = surface_normal(i);
@@ -223,7 +226,7 @@ static class MeshShader
             let r = vec4<f32>(-1.0, -0.0275, -0.572, 0.022) * rough + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
             let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
             let env = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
-            var lit = diffuse * ephir_ambient(n.y) + ephir_ambient(reflect(-v, n).y) * (f0 * env.x + env.y);
+            var lit = (diffuse * ephir_ambient(n.y) + ephir_ambient(reflect(-v, n).y) * (f0 * env.x + env.y)) * open;
 
             for (var k = 0u; k < u32(ephir_g.counts.x); k++) {
                 let light = ephir_g.lights[k];
@@ -289,7 +292,7 @@ static class MeshShader
         [new(0, BindingKind.Uniform), new(1, BindingKind.DepthArray), new(2, BindingKind.DepthArray), new(3, BindingKind.ComparisonSampler),
             new(4, BindingKind.ReadOnlyStorage)],
         [new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler),
-            new(3, BindingKind.Texture), new(4, BindingKind.Texture)],
+            new(3, BindingKind.Texture), new(4, BindingKind.Texture), new(5, BindingKind.Texture), new(6, BindingKind.Sampler)],
     ];
 
     /// <summary>Compiles a shader for meshes; what <paramref name="wgsl"/> leaves out is filled in.</summary>

@@ -158,6 +158,31 @@ sealed partial class AssetBrowser
         {
             if (PickAsset("##texture", TextureExtensions, material.Texture) is { } picked) doc.Edit(m => m.Texture = picked);
         });
+        Field("Normal Map", "Small bumps as directions: a bluish image (OpenGL style, green is up). None: the model's own, unless Texture is set.", () =>
+        {
+            if (PickAsset("##normalmap", TextureExtensions, material.NormalMap) is { } picked) doc.Edit(m => m.NormalMap = picked);
+        });
+        Field("Strength", "How strong the bumps are, the model's own too.", () =>
+        {
+            float v = material.NormalStrength;
+            if (ImGui.SliderFloat("##normalstrength", ref v, 0, 2, "%.2f")) doc.Edit(m => m.NormalStrength = v);
+        });
+        if (material.Shading == MaterialShading.Pbr)
+        {
+            Field("Surface Map", "Green multiplies Roughness and blue Metallic, as in glTF. Set both to 1 to take them from the image.", () =>
+            {
+                if (PickAsset("##surfacemap", TextureExtensions, material.SurfaceMap) is { } picked) doc.Edit(m => m.SurfaceMap = picked);
+            });
+            Field("Occlusion Map", "Red is how much soft light reaches corners and cracks. It may be the same image as the Surface Map.", () =>
+            {
+                if (PickAsset("##occlusionmap", TextureExtensions, material.OcclusionMap) is { } picked) doc.Edit(m => m.OcclusionMap = picked);
+            });
+            Field("Occlusion", "How much the occlusion map darkens, the model's own too.", () =>
+            {
+                float v = material.OcclusionStrength;
+                if (ImGui.SliderFloat("##occlusion", ref v, 0, 1, "%.2f", ImGuiSliderFlags.AlwaysClamp)) doc.Edit(m => m.OcclusionStrength = v);
+            });
+        }
         Field("Tiling", "How often the texture repeats. Turn on Repeat in the image's import settings.", () =>
         {
             var v = material.Tiling;

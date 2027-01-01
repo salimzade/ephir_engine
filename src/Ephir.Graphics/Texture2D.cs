@@ -193,6 +193,12 @@ public sealed unsafe class Texture2D : IDisposable
     /// <summary>How the pixels are stored on the GPU.</summary>
     public TexturePixelFormat Format { get; private init; } = TexturePixelFormat.Rgba8;
 
+    /// <summary>
+    /// How much finer smooth textures with mipmaps are read along surfaces seen at a slant, such as floors: they stay sharp
+    /// into the distance. 1 = not at all.
+    /// </summary>
+    const ushort Anisotropy = 8;
+
     static Sampler* CreateSampler(GraphicsDevice device, TextureFilter filter, bool repeat, bool mipmaps = false)
     {
         {
@@ -208,7 +214,7 @@ public sealed unsafe class Texture2D : IDisposable
                 MipmapFilter = mipmaps ? MipmapFilterMode.Linear : MipmapFilterMode.Nearest,
                 LodMinClamp = 0,
                 LodMaxClamp = 32,
-                MaxAnisotropy = 1,
+                MaxAnisotropy = filter == TextureFilter.Linear && mipmaps ? Anisotropy : (ushort)1,
             };
             return device.Api.DeviceCreateSampler(device.Device, &samplerDesc);
         }
