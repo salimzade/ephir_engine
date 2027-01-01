@@ -115,6 +115,14 @@ public static partial class SpriteShader
         return FragmentMain().IsMatch(code) && DiscardCall().IsMatch(code);
     }
 
+    /// <summary>The shader has a vertex function of its own.</summary>
+    public static bool MovesVertices(string wgsl) => VertexMain().IsMatch(Comments().Replace(wgsl, " "));
+
+    /// <summary>The shader reads something that changes by itself: the time or the camera.</summary>
+    public static bool IsRestless(string wgsl) => Restless().IsMatch(Comments().Replace(wgsl, " "));
+
+    [GeneratedRegex(@"\b(time\s*\(|camera_position\b|ephir_)")]
+    private static partial Regex Restless();
     [GeneratedRegex(@"\b(discard|clip_alpha)\b")]
     private static partial Regex DiscardCall();
     [GeneratedRegex(@"//[^\n]*|/\*.*?\*/", RegexOptions.Singleline)]

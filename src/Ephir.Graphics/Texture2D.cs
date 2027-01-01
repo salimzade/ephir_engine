@@ -25,6 +25,8 @@ public sealed unsafe class Texture2D : IDisposable
 
     public int Width { get; }
     public int Height { get; }
+    /// <summary>Goes up when other pixels are written.</summary>
+    public int Version { get; private set; }
     public string Name { get; }
 
     Texture2D(GraphicsDevice device, int width, int height, string name)
@@ -78,6 +80,7 @@ public sealed unsafe class Texture2D : IDisposable
     /// <summary>Replaces all pixels of a texture made with <see cref="FromPixels"/> (tightly packed RGBA8, top row first).</summary>
     public void Write(ReadOnlySpan<byte> rgba)
     {
+        Version++;
         if (rgba.Length != Width * Height * 4)
             throw new ArgumentException($"Expected {Width * Height * 4} bytes of RGBA data, got {rgba.Length}.", nameof(rgba));
         ObjectDisposedException.ThrowIf(Handle is null, this);

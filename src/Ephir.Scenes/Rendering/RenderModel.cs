@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Ephir.Graphics;
@@ -33,6 +34,7 @@ public sealed class RenderMaterial : IDisposable
     readonly MaterialBindings? _bindings;
     readonly BlendMode _blend;
     bool _cutout;
+    int _changes;
     readonly MaterialUniform _values;
 
     /// <summary>A model's own material.</summary>
@@ -112,6 +114,7 @@ public sealed class RenderMaterial : IDisposable
 
     void Write(Material material, Texture2D? texture, bool failed)
     {
+        _changes++;
         _cutout = !failed && material.Blend == MaterialBlend.Cutout;
         if (failed)
         {
@@ -139,6 +142,29 @@ public sealed class RenderMaterial : IDisposable
     /// <summary>The pipeline that draws only its depth, for shadows. Null when it throws none, or the GPU rejects it.</summary>
     internal RenderPipeline? DepthPipeline => Transparent ? null : _program.DepthPipeline(holes: _cutout || _program.Discards);
 
+    /// <summary>The shader moves vertices out of the mesh's box.</summary>
+    internal bool MovesVertices => _program.MovesVertices;
+
+    /// <summary>
+    /// A number for what one copy looks like in a shadow map: the same as long as its shadow is. 0 when there is no telling.
+    /// </summary>
+    internal ulong ShadowSignature(RenderPart part, in MeshInstance instance, RenderPipeline pipeline)
+    {
+        if (_program.Restless || instance.N1.W > 0) return 0; // or bones
+        ulong hash = ShadowCache.Mix((ulong)(uint)part.Id << 32 | (uint)pipeline.Id, instance.World);
+        if (_cutout || _program.Discards || _program.Custom)
+        {
+            hash = ShadowCache.Mix(hash, (ulong)(uint)Id << 32 | (uint)_changes);
+            hash = ShadowCache.Mix(hash, (ulong)(uint)_texture.Version);
+            if (_bindings is not null)
+                foreach (var texture in _bindings.Textures.Values) hash = ShadowCache.Mix(hash, (ulong)(uint)texture.Version);
+            var tint = instance.Tint;
+            hash = ShadowCache.Mix(hash, (ulong)BitConverter.SingleToUInt32Bits(tint.X) << 32 | BitConverter.SingleToUInt32Bits(tint.Y));
+            hash = ShadowCache.Mix(hash, (ulong)BitConverter.SingleToUInt32Bits(tint.Z) << 32 | BitConverter.SingleToUInt32Bits(tint.W));
+        }
+        return Math.Max(hash, 1);
+    }
+
     /// <summary>Binds the material's groups for one of its pipelines.</summary>
     internal void Bind(RenderPass pass, RenderPipeline pipeline)
     {
@@ -161,10 +187,11 @@ public sealed class RenderPart : IDisposable
 {
     static int _nextId;
 
-    internal RenderPart(GraphicsDevice device, MeshPart part, RenderMaterial material, string label)
+    internal RenderPart(GraphicsDevice device, MeshPart part, RenderMaterial material, string label, (uint[] Indices, MeshBlock[] Blocks)? split = null)
     {
         Vertices = GpuBuffer.Create<MeshVertex>(device, BufferKind.Vertex, part.Vertices, label);
-        Indices = GpuBuffer.Create<uint>(device, BufferKind.Index, part.Indices, label);
+        Indices = GpuBuffer.Create<uint>(device, BufferKind.Index, split?.Indices ?? part.Indices, label);
+        Blocks = split?.Blocks ?? [];
         if (part.Skin is { Length: > 0 }) Joints = GpuBuffer.Create<SkinVertex>(device, BufferKind.Vertex, part.Skin, label);
         IndexCount = (uint)part.Indices.Length;
         Material = material;
@@ -178,6 +205,8 @@ public sealed class RenderPart : IDisposable
     /// <summary>A <see cref="SkinVertex"/> for each vertex, or null for a part without bones.</summary>
     internal GpuBuffer? Joints { get; }
     internal uint IndexCount { get; }
+    /// <summary>Pieces that can be drawn without the rest (see <see cref="MeshBlocks"/>); none for a part that is always drawn whole.</summary>
+    internal MeshBlock[] Blocks { get; }
     public RenderMaterial Material { get; }
     /// <summary>The middle of the part's box, for sorting transparent parts by distance.</summary>
     public Vector3 Center { get; }
@@ -200,12 +229,35 @@ public sealed class RenderPart : IDisposable
     }
 
     /// <summary>The box around the part when it isn't bent by bones.</summary>
-    internal Bounds WorldBounds(in Matrix4x4 world)
+    internal Bounds WorldBounds(in Matrix4x4 world) => BoxAround(Center, HalfSize, world);
+
+    internal static Bounds BoxAround(Vector3 middle, Vector3 half, in Matrix4x4 world)
     {
-        var size = Vector3.Abs(new Vector3(world.M11, world.M12, world.M13)) * HalfSize.X + Vector3.Abs(new Vector3(world.M21, world.M22, world.M23)) * HalfSize.Y +
-            Vector3.Abs(new Vector3(world.M31, world.M32, world.M33)) * HalfSize.Z;
-        var center = Vector3.Transform(Center, world);
+        var size = Vector3.Abs(new Vector3(world.M11, world.M12, world.M13)) * half.X + Vector3.Abs(new Vector3(world.M21, world.M22, world.M23)) * half.Y +
+            Vector3.Abs(new Vector3(world.M31, world.M32, world.M33)) * half.Z;
+        var center = Vector3.Transform(middle, world);
         return new Bounds(center - size, center + size);
+    }
+
+    /// <summary>More copies than this are drawn whole, in one call.</summary>
+    const int MaxInPieces = 8;
+
+    /// <summary>Draws copies of the part, without the blocks that are out of sight.</summary>
+    /// <param name="instances">Those in the buffer from <paramref name="first"/> on.</param>
+    /// <param name="pieces">Room to work in.</param>
+    internal void Draw(RenderPass pass, RenderMaterial material, ReadOnlySpan<MeshInstance> instances, uint first, in Frustum frustum,
+        List<(uint First, uint Count)> pieces)
+    {
+        if (Blocks.Length == 0 || instances.Length > MaxInPieces || material.MovesVertices)
+        {
+            pass.DrawIndexed(IndexCount, (uint)instances.Length, 0, 0, first);
+            return;
+        }
+        for (int i = 0; i < instances.Length; i++)
+        {
+            MeshBlocks.Visible(Blocks, instances[i].World, frustum, pieces);
+            foreach (var (start, count) in pieces) pass.DrawIndexed(count, 1, start, 0, first + (uint)i);
+        }
     }
 }
 
@@ -247,6 +299,13 @@ public sealed class RenderModel : IDisposable
         var fallback = new RenderMaterial(device, program, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = Material.DefaultRoughness }, white, white);
         _materials.Add(fallback);
 
+        // Blended triangles keep their order: it shows.
+        var splits = new ConcurrentDictionary<MeshPart, (uint[], MeshBlock[])?>();
+        Parallel.ForEach(data.Meshes.SelectMany(m => m.Parts).Where(p => p.Indices.Length >= MeshBlocks.Smallest * 3), part =>
+        {
+            if (part.Material < 0 || part.Material >= data.Materials.Count || data.Materials[part.Material].AlphaMode != MaterialAlphaMode.Blend)
+                splits[part] = MeshBlocks.Split(part);
+        });
         foreach (var mesh in data.Meshes)
         {
             var parts = new List<RenderPart>();
@@ -254,7 +313,7 @@ public sealed class RenderModel : IDisposable
             {
                 if (part.Indices.Length == 0) continue;
                 var material = part.Material >= 0 && part.Material < data.Materials.Count ? _materials[part.Material] : fallback;
-                parts.Add(new RenderPart(device, part, material, $"{name} › {mesh.Name}"));
+                parts.Add(new RenderPart(device, part, material, $"{name} › {mesh.Name}", splits.GetValueOrDefault(part)));
             }
             _parts.AddRange(parts);
             Meshes.Add(new RenderMesh(mesh, parts));

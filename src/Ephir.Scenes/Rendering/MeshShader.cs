@@ -295,5 +295,6 @@ static class MeshShader
     /// <summary>Compiles a shader for meshes; what <paramref name="wgsl"/> leaves out is filled in.</summary>
     public static ShaderProgram? Compile(GraphicsDevice device, string wgsl, string name, GroupBinding[] parameters, out string? error) =>
         ShaderProgram.Create(device, SpriteShader.Complete(wgsl, Library), name, [MeshVertex.Layout, MeshInstance.Layout, SkinVertex.Layout],
-            parameters.Length == 0 ? Groups : [.. Groups, parameters], out error, SpriteShader.Discards(wgsl));
+            parameters.Length == 0 ? Groups : [.. Groups, parameters], out error, SpriteShader.Discards(wgsl),
+            SpriteShader.MovesVertices(wgsl), SpriteShader.IsRestless(wgsl), custom: wgsl.Length > 0);
 }

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -41,10 +42,16 @@ sealed class ShadowPlan
     public GpuShadowViews Views;
     /// <summary>How many of the first <see cref="MaxCascades"/> views are used.</summary>
     public int Cascades { get; private set; }
-    /// <summary>How many of the views after the cascades are used.</summary>
+    /// <summary>So many of the views after the cascades may be used; see <see cref="Uses"/>.</summary>
     public int Local { get; private set; }
 
+    /// <summary>Whether a light has this view.</summary>
+    public bool Uses(int view) => view < MaxCascades ? view < Cascades : _taken[view - MaxCascades];
+
     readonly List<(float Distance, int Index, Light Light)> _candidates = [];
+    readonly BitArray _taken = new(MaxLocal);
+    /// <summary>Where the maps of each light were, to leave them there: a map that stays needn't be drawn again.</summary>
+    readonly ConditionalWeakTable<Light, StrongBox<int>> _places = [];
 
     /// <summary>Plans the maps and writes into each of the <paramref name="lights"/> where its maps are.</summary>
     /// <param name="objects">The boxes of everything solid.</param>
@@ -52,6 +59,7 @@ sealed class ShadowPlan
     {
         Cascades = Local = 0;
         _candidates.Clear();
+        _taken.SetAll(false);
         if (objects.Length == 0) return;
         var visible = new Frustum(camera.ViewProjection(aspect));
         int sun = -1;
@@ -73,16 +81,50 @@ sealed class ShadowPlan
         }
 
         _candidates.Sort((a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Index.CompareTo(b.Index));
+        int room = MaxLocal;
+        _candidates.RemoveAll(c =>
+        {
+            int count = MapsOf(c.Light);
+            if (count > room) return true;
+            room -= count;
+            return false;
+        });
+        if (!Place(stay: true)) Place(stay: false);
         foreach (var (_, index, light) in _candidates)
         {
-            int count = light.Type == LightType.Point ? 6 : 1;
-            if (Local + count > MaxLocal) continue;
-            int first = MaxCascades + Local;
+            int count = MapsOf(light), place = _places.GetOrCreateValue(light).Value, first = MaxCascades + place;
             if (count == 6) PlanPoint(light, first);
             else PlanSpot(light, first);
-            Local += count;
+            Local = Math.Max(Local, place + count);
             lights.Lights[index].Shadow = new Vector4(first, count, light.ShadowStrength, 0);
         }
+    }
+
+    static int MapsOf(Light light) => light.Type == LightType.Point ? 6 : 1;
+
+    /// <summary>Gives each of the lights its maps. False when there are only gaps left that are too small.</summary>
+    bool Place(bool stay)
+    {
+        _taken.SetAll(false);
+        bool Take(int place, int count)
+        {
+            if (place + count > MaxLocal) return false;
+            for (int i = 0; i < count; i++) if (_taken[place + i]) return false;
+            for (int i = 0; i < count; i++) _taken[place + i] = true;
+            return true;
+        }
+        Span<bool> placed = stackalloc bool[_candidates.Count]; // no more than there are maps
+        for (int c = 0; stay && c < placed.Length; c++)
+            placed[c] = _places.TryGetValue(_candidates[c].Light, out var old) && Take(old.Value, MapsOf(_candidates[c].Light));
+        for (int c = 0; c < placed.Length; c++)
+        {
+            if (placed[c]) continue;
+            int count = MapsOf(_candidates[c].Light), place = 0;
+            while (place < MaxLocal && !Take(place, count)) place++;
+            if (place == MaxLocal) return false;
+            _places.GetOrCreateValue(_candidates[c].Light).Value = place;
+        }
+        return true;
     }
 
     static float Brightness(in GpuLight light) => light.Color.X + light.Color.Y + light.Color.Z;
