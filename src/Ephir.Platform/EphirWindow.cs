@@ -1,5 +1,6 @@
 using Silk.NET.Core;
 using Silk.NET.Core.Contexts;
+using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Input.Glfw;
 using Silk.NET.Maths;
@@ -52,8 +53,15 @@ public sealed class EphirWindow : IDisposable
     public void Initialize()
     {
         _window.Initialize();
+        if (!Settings.MinimizeOnFocusLoss) KeepOpenWithoutFocus();
         if (Settings.Fullscreen && !IsSplash) _window.WindowState = WindowState.Fullscreen;
         Input = new Input(_window.CreateInput());
+    }
+
+    unsafe void KeepOpenWithoutFocus()
+    {
+        if (_window.Native?.Glfw is { } handle)
+            GlfwProvider.GLFW.Value.SetWindowAttrib((WindowHandle*)handle, WindowAttributeSetter.AutoIconify, false);
     }
 
     /// <summary>

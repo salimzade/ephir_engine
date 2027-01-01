@@ -11,6 +11,12 @@ public sealed record WindowSettings
     /// <summary>Covers the screen, at the desktop's own resolution.</summary>
     public bool Fullscreen { get; init; }
 
+    /// <summary>
+    /// A full screen window minimizes when another window gets the focus, so players can switch to other programs.
+    /// The game doesn't draw while minimized, until the player brings it back.
+    /// </summary>
+    public bool MinimizeOnFocusLoss { get; init; } = true;
+
     /// <summary>Asset path of the window's icon, or empty.</summary>
     public string Icon { get; init; } = "";
 
