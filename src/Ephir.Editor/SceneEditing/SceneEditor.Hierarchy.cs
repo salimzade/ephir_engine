@@ -82,7 +82,7 @@ sealed partial class SceneEditor
         ImGui.SetCursorPos(new Vector2(x, start.Y - Theme.S(2)));
         int view = SceneView ? 0 : 1;
         if (W.Segmented("##view", views, ref view)) SceneView = view == 0;
-        if (ImGui.IsItemHovered()) W.Tooltip("Scene: free editor camera (right-drag look, WASD while held to fly, Alt-drag orbit, middle-drag pan, wheel zoom, F frame; the axes in the corner pick a view). Game: the main camera.");
+        if (ImGui.IsItemHovered()) W.Tooltip("Scene: free editor camera (as in Blender: middle-drag orbit, Shift+middle-drag pan, Ctrl+middle-drag or wheel zoom, numpad 1/3/7/5 views; Alt+left-drag orbits without a middle button; right-drag pans and WASD flies while it is held; F frame; the axes in the corner pick a view). Game: the main camera.");
         ImGui.SetCursorPos(start + new Vector2(0, Theme.S(32)));
     }
 

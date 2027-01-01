@@ -130,6 +130,7 @@ public sealed class ImGuiInput : IDisposable
             Key.Space => ImGuiKey.Space,
             Key.Enter => ImGuiKey.Enter,
             Key.KeypadEnter => ImGuiKey.KeypadEnter,
+            Key.KeypadDecimal => ImGuiKey.KeypadDecimal,
             Key.Escape => ImGuiKey.Escape,
             Key.Apostrophe => ImGuiKey.Apostrophe,
             Key.Comma => ImGuiKey.Comma,

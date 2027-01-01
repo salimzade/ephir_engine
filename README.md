@@ -59,7 +59,7 @@ remembered, and Settings › General resets it. For scene games (`SceneGame`) it
 | Area | What it does |
 |---|---|
 | Hierarchy | The scene's entities as a tree. Drag to re-parent, right-click for create, duplicate, move and delete; **+** creates entities |
-| Viewport | **Scene** view has its own camera (right-drag to look around and WASD/QE to fly while held, Alt-drag orbit, Alt+right-drag or wheel zoom towards the cursor, middle-drag pan, Shift+Q/E turn, F frame; the axes in the corner snap to top/front/side and switch perspective/orthographic, grid). **Game** view shows the main camera. Click to select |
+| Viewport | **Scene** view has its own camera, moved as in Blender (middle-drag orbit, Shift+middle-drag pan, Ctrl+middle-drag or wheel zoom towards the cursor, numpad 1/3/7 front/right/top and 5 perspective/orthographic; Alt+left-drag orbits without a middle button; right-drag pans and WASD/QE fly while it is held; F frame; the axes in the corner snap views, grid). **Game** view shows the main camera. Click to select |
 | Gizmos | Move (W), rotate (E) and scale (R) handles on the selection: arrows and plane squares, rotation rings, scale boxes. X switches local/world axes. Snapping (magnet button, or hold Ctrl) uses steps you set by right-clicking the magnet. Dragging the selected entity itself slides it across the ground |
 | Inspector | The selected entity's components, generated from their public fields: numbers, vectors, colors, enums, asset pickers and entity references (drag from the hierarchy). **Add component** lists every component class |
 | Play / Stop | Play runs the scene (`Start`, `Update`); Stop restores it exactly as before, so play-mode changes are temporary |
