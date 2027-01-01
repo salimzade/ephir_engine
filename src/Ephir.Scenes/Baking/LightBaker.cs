@@ -25,6 +25,16 @@ public sealed class LightBaker
 
     LightBaker() { }
 
+    /// <summary>Nothing on a renderer's entity or those above it could move it: no scripts, bodies or animations.</summary>
+    public static bool StandsStill(MeshRenderer renderer)
+    {
+        for (var e = renderer.Entity; e is not null; e = e.Parent)
+            foreach (var c in e.Components)
+                if (c is not (Transform or MeshRenderer or Light or ReflectionProbe or BakedLight or SceneEnvironment or PostProcessing or Audio.AudioSource)
+                    && !(c.GetType().Assembly.GetName().Name!.StartsWith("Ephir.", StringComparison.Ordinal) && c.GetType().Name.EndsWith("Collider", StringComparison.Ordinal))) return false;
+        return true;
+    }
+
     /// <summary>How many renderers the light will be baked into.</summary>
     public int ObjectCount => _objects.Count;
 

@@ -268,6 +268,24 @@ public sealed class BakedLightTests
         Assert.ThrowsAny<OperationCanceledException>(() => LightBaker.Prepare(scene, settings).Bake(cancel: cancel.Token));
     }
 
+    sealed class Mover : Component;
+
+    [Fact]
+    public void What_something_could_move_does_not_stand_still()
+    {
+        var scene = new Scene();
+        var wall = Add(scene, "Cube", default, Vector3.One);
+        wall.Entity.AddComponent<Ephir.Physics.BoxCollider>();
+        Assert.True(LightBaker.StandsStill(wall));
+        var crate = Add(scene, "Cube", default, Vector3.One);
+        crate.Entity.AddComponent<Ephir.Physics.Rigidbody>();
+        Assert.False(LightBaker.StandsStill(crate));
+        var door = scene.CreateEntity("Door");
+        door.AddComponent<Mover>();
+        var panel = scene.CreateEntity("Panel", door).AddComponent<MeshRenderer>();
+        Assert.False(LightBaker.StandsStill(panel));
+    }
+
     [Fact]
     public void Charts_cover_every_triangle_and_lie_apart()
     {

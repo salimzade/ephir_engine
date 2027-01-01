@@ -251,23 +251,25 @@ static class MeshShader
             let world = i.world;
             var sum = vec3<f32>(0.0);
             var rest = 1.0;
+            // No return or continue in here: Mesa's software Vulkan (llvmpipe) never comes out of the loop then.
             for (var k = 0u; k < u32(ephir_g.counts.z); k++) {
                 let probe = ephir_g.probes[k];
                 let away = world - probe.center.xyz;
                 let room = probe.half_size.xyz - abs(away);
                 let share = rest * clamp(min(room.x, min(room.y, room.z)) / probe.half_size.w + 1.0, 0.0, 1.0);
-                if (share <= 0.0) { continue; }
-                var from_eye = way;
-                if (probe.eye.w < 0.0) {
-                    // Where the ray meets the walls of the box, seen from where the picture was taken.
-                    let bend = select(way, vec3<f32>(0.00001), abs(way) < vec3<f32>(0.00001));
-                    let wall = (sign(bend) * probe.half_size.xyz - away) / bend;
-                    from_eye = world + way * max(min(wall.x, min(wall.y, wall.z)), 0.0) - probe.eye.xyz;
+                if (share > 0.0) {
+                    var from_eye = way;
+                    if (probe.eye.w < 0.0) {
+                        // Where the ray meets the walls of the box, seen from where the picture was taken.
+                        let bend = select(way, vec3<f32>(0.00001), abs(way) < vec3<f32>(0.00001));
+                        let wall = (sign(bend) * probe.half_size.xyz - away) / bend;
+                        from_eye = world + way * max(min(wall.x, min(wall.y, wall.z)), 0.0) - probe.eye.xyz;
+                    }
+                    sum += share * abs(probe.eye.w) * ephir_in_cube(from_eye, probe.center.w, rough);
+                    rest -= share;
                 }
-                sum += share * abs(probe.eye.w) * ephir_in_cube(from_eye, probe.center.w, rough);
-                rest -= share;
-                if (rest <= 0.0) { return sum; }
             }
+            if (rest <= 0.0) { return sum; }
             if (ephir_g.sky.w > 0.0) { return sum + rest * ephir_g.sky.w * ephir_in_cube(way, 0.0, rough); }
             return sum + rest * ephir_soft(i, way);
         }

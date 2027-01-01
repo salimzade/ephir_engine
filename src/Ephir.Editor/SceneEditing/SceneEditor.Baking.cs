@@ -26,8 +26,18 @@ sealed partial class SceneEditor
             return;
         }
         ImGui.BeginDisabled(IsPlaying);
+        if (W.OutlineButton("##markstill", Icon.Cube, "Mark what stands still", width)) MarkStill();
+        if (ImGui.IsItemHovered()) W.Tooltip("Turns on Static on every mesh that nothing could move: no script, rigidbody or animator on it or above it.");
         if (W.OutlineButton("##bake", Icon.Build, "Bake light", width)) StartBake(baked);
         ImGui.EndDisabled();
+    }
+
+    void MarkStill()
+    {
+        var found = Scene.All().Select(e => e.GetComponent<MeshRenderer>()).OfType<MeshRenderer>().Where(r => !r.Static && LightBaker.StandsStill(r)).ToList();
+        if (found.Count > 0) RecordChange();
+        foreach (var r in found) r.Static = true;
+        _toasts.Push(found.Count > 0 ? $"{found.Count} meshes are static now" : "Nothing new to mark", "Bake the light to see them in it.", ToastKind.Info, 5);
     }
 
     void StartBake(BakedLight baked)
