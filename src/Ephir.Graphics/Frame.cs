@@ -137,6 +137,46 @@ public sealed unsafe class Frame
     }
 
     /// <summary>
+    /// Opens a pass without a depth buffer that replaces one level of one face, counted through all cubes of
+    /// <paramref name="cubes"/>, six for each. Shaders can't read that level of that face in the same pass.
+    /// </summary>
+    public RenderPass BeginFacePass(CubeTextureArray cubes, int face, int level)
+    {
+        var attachment = new RenderPassColorAttachment
+        {
+            View = cubes.Face(face, level),
+            DepthSlice = uint.MaxValue,
+            LoadOp = LoadOp.Clear,
+            StoreOp = StoreOp.Store,
+            ClearValue = new WgpuColor(0, 0, 0, 1),
+        };
+        var desc = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
+        return new RenderPass(_device, _device.Api.CommandEncoderBeginRenderPass(_encoder, &desc), GraphicsDevice.HdrFormat);
+    }
+
+    /// <summary>
+    /// Hands everything drawn so far to the GPU, between passes. What is written into buffers afterwards counts only for
+    /// what is drawn afterwards: without this, all draws of a frame see what was written last.
+    /// </summary>
+    public void Flush()
+    {
+        Submit();
+        var encoderDesc = new CommandEncoderDescriptor();
+        _encoder = _device.Api.DeviceCreateCommandEncoder(_device.Device, &encoderDesc);
+    }
+
+    void Submit()
+    {
+        var api = _device.Api;
+        var desc = new CommandBufferDescriptor();
+        var commands = api.CommandEncoderFinish(_encoder, &desc);
+        api.QueueSubmit(_device.Queue, 1, &commands);
+        api.CommandBufferRelease(commands);
+        api.CommandEncoderRelease(_encoder);
+        _encoder = null;
+    }
+
+    /// <summary>
     /// Opens a pass that draws only depth into one layer, which is cleared first. Pipelines for it have
     /// <see cref="RenderPipelineSettings.DepthOnly"/>. Shaders can't read the array in the same pass.
     /// </summary>
@@ -172,17 +212,12 @@ public sealed unsafe class Frame
             api.CommandEncoderCopyTextureToBuffer(_encoder, &src, &dst, &size);
         }
 
-        var bufferDesc = new CommandBufferDescriptor();
-        var commands = api.CommandEncoderFinish(_encoder, &bufferDesc);
-        api.QueueSubmit(_device.Queue, 1, &commands);
+        Submit();
         if (readback is not null) ReadBack(readback, w, h, rowBytes, capture!);
         api.SurfacePresent(_device.Surface);
 
-        api.CommandBufferRelease(commands);
-        api.CommandEncoderRelease(_encoder);
         api.TextureViewRelease(_view);
         api.TextureRelease(_texture);
-        _encoder = null;
         _view = null;
         _texture = null;
     }

@@ -111,6 +111,7 @@ sealed partial class SceneEditor : IDisposable
     public void PrepareFrame(bool viewportVisible, float dt)
     {
         UpdateScripts();
+        FinishBake();
         EnsureCamera();
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
@@ -657,6 +658,9 @@ sealed partial class SceneEditor : IDisposable
                 if (light.Enabled) DrawLightShape(ctx, light);
 
         var accent = Linear(Theme.Accent, 1f);
+        if (ctx.IsEditorView)
+            foreach (var probe in e.GetComponents<ReflectionProbe>())
+                if (probe.Enabled) ctx.DrawBox(new Bounds(e.Transform.Position - Vector3.Abs(probe.Size) * 0.5f, e.Transform.Position + Vector3.Abs(probe.Size) * 0.5f), TriggerColor, overlay: true);
         if (BoundsOf(e) is { } b)
         {
             const float pad = 0.02f;
@@ -783,5 +787,6 @@ sealed partial class SceneEditor : IDisposable
         AssetDatabase.Moved -= OnAssetMoved;
         _game.EditorCamera = null;
         _scripts?.Dispose();
+        StopBake();
     }
 }

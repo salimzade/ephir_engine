@@ -132,6 +132,11 @@ public sealed class LightTests
         var m = new Material { Shading = MaterialShading.Toon, Metallic = 0.5f, Roughness = 0.25f, ToonSteps = 4 };
         foreach (var read in (Material[])[Material.Parse(m.ToJson()), m.Clone()])
             Assert.Equal((MaterialShading.Toon, 0.5f, 0.25f, 4), (read.Shading, read.Metallic, read.Roughness, read.ToonSteps));
+        m = new Material { NormalMap = "n.png", NormalStrength = 0.5f, SurfaceMap = "s.png", OcclusionMap = "o.png", OcclusionStrength = 0.75f };
+        foreach (var read in (Material[])[Material.Parse(m.ToJson()), m.Clone()])
+            Assert.Equal(("n.png", 0.5f, "s.png", "o.png", 0.75f), (read.NormalMap, read.NormalStrength, read.SurfaceMap, read.OcclusionMap, read.OcclusionStrength));
+        Assert.True(m.Rename("s.png", "t.png"));
+        Assert.Equal("t.png", m.SurfaceMap);
         Assert.Equal(1, new Material().ToJson().Count(c => c == ':')); // only the format version
         Assert.Equal(MaterialShading.Unlit, Material.Parse("""{ "ephirMaterial": 1, "unlit": true }""").Shading); // before Shading
     }
@@ -143,6 +148,19 @@ public sealed class LightTests
     }
 
     [Fact]
+    public void Images_of_numbers_are_averaged_as_they_are()
+    {
+        byte[] pixels = [0, 100, 255, 0, 255, 200, 255, 0]; // alpha has no say
+        var settings = new TextureImportSettings { Mipmaps = true, Compress = true, Linear = true };
+        var image = TextureImporter.Import(2, 1, pixels, settings);
+        Assert.Equal(TexturePixelFormat.Rgba8, image.Format);
+        Assert.Equal([128, 150, 255, 0], image.Levels[1]);
+        Assert.NotEqual(TextureImporter.EmbeddedKey([], settings, true), TextureImporter.EmbeddedKey([], settings with { Linear = false }, true));
+        var flat = Enumerable.Repeat((byte[])[128, 128, 255, 255], 15).SelectMany(p => p).ToArray();
+        Assert.Equal(flat[..8], TextureImporter.Import(5, 3, flat, new TextureImportSettings { MaxSize = 2, Linear = true }).Levels[0]);
+    }
+
+    [Fact]
     public void Models_bring_roughness_and_normal_textures()
     {
         var m = Load(new JsonObject
@@ -151,6 +169,9 @@ public sealed class LightTests
             ["normalTexture"] = new JsonObject { ["index"] = 1, ["texCoord"] = 1, ["scale"] = 0.5 },
         });
         Assert.Equal((-1, 2, 1, 0.5f, 1), (m.BaseColorTexture, m.MetallicRoughnessTexture, m.NormalTexture, m.NormalScale, m.UvSet));
+        Assert.Equal((-1, 1f), (m.OcclusionTexture, m.OcclusionStrength));
+        var shaded = Load(new JsonObject { ["occlusionTexture"] = new JsonObject { ["index"] = 3, ["strength"] = 0.25 } });
+        Assert.Equal((3, 0.25f), (shaded.OcclusionTexture, shaded.OcclusionStrength));
 
         // Coordinates that differ from the base color's can't be used.
         var other = Load(new JsonObject

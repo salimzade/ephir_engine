@@ -66,7 +66,7 @@ public sealed partial class MaterialCache : IDisposable
         public long CheckedAt = -1, UsedAt;
         public ShaderProgram? Program;
         public bool Failed;
-        public Texture2D? Texture;
+        public MaterialMaps Maps;
         public MaterialBindings? Bindings;
         /// <summary>For meshes: the material on top of each model material it replaces.</summary>
         public readonly Dictionary<RenderMaterial, RenderMaterial> Meshes = [];
@@ -166,9 +166,12 @@ public sealed partial class MaterialCache : IDisposable
 
         var shader = material.Shader.Length > 0 ? Compile(material.Shader, use) : null;
         bool failed = ReferenceEquals(material, Material.Missing) || shader is { Program: null };
-        var texture = _textures.Get(material.Texture);
-        changed |= e.Program != shader?.Program || e.Failed != failed || e.Texture != texture;
-        (e.Program, e.Failed, e.Texture) = (shader?.Program, failed, texture);
+        var maps = use == Use.Meshes
+            ? new MaterialMaps(_textures.Get(material.Texture), _textures.Get(material.SurfaceMap, numbers: true),
+                _textures.Get(material.NormalMap, numbers: true), _textures.Get(material.OcclusionMap, numbers: true))
+            : new MaterialMaps(_textures.Get(material.Texture));
+        changed |= e.Program != shader?.Program || e.Failed != failed || e.Maps != maps;
+        (e.Program, e.Failed, e.Maps) = (shader?.Program, failed, maps);
 
         var info = shader?.Info is { Bindings.Length: > 0 } some ? some : null;
         var textures = new Dictionary<uint, Texture2D>();
@@ -196,7 +199,7 @@ public sealed partial class MaterialCache : IDisposable
         }
         foreach (var (own, mesh) in e.Meshes.ToList())
         {
-            if (!own.IsDisposed && mesh.Update(material, e.Program ?? MeshProgram, e.Texture, e.Bindings, e.Failed)) continue;
+            if (!own.IsDisposed && mesh.Update(material, e.Program ?? MeshProgram, e.Maps, e.Bindings, e.Failed)) continue;
             _replaced.Add(mesh);
             e.Meshes.Remove(own);
         }
@@ -208,7 +211,7 @@ public sealed partial class MaterialCache : IDisposable
     {
         var e = Look(material, Use.Meshes);
         if (!e.Meshes.TryGetValue(own, out var mesh))
-            e.Meshes[own] = mesh = new RenderMaterial(_device, own, material, e.Program ?? MeshProgram, e.Texture, e.Bindings, e.Failed, _textures.White);
+            e.Meshes[own] = mesh = new RenderMaterial(_device, own, material, e.Program ?? MeshProgram, e.Maps, e.Bindings, e.Failed, _textures.White);
         return mesh;
     }
 

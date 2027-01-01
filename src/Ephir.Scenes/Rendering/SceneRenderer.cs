@@ -69,6 +69,10 @@ public sealed class RenderContext
     internal PostState Post { get; } = new();
     internal ShadowMaps Shadows => _renderer.Shadows;
     internal JointBuffer Joints => _renderer.Joints;
+    internal ReflectionMaps Reflections => _renderer.Reflections;
+    internal BakedMaps Baked => _renderer.Baked;
+    /// <summary>What is being drawn is a picture for the <see cref="ReflectionMaps"/>.</summary>
+    internal bool IsReflection { get; set; }
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
@@ -106,14 +110,19 @@ public sealed class RenderContext
     public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true) =>
         DrawMesh(mesh, world, tint, material, castShadows, default);
 
-    internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose)
+    internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose,
+        RenderPart?[]? baked = null)
     {
         var color = tint ?? Color.White;
-        foreach (var part in mesh.Parts)
+        int light = -1;
+        for (int i = 0; i < mesh.Parts.Count; i++)
         {
+            var part = baked?[i] ?? mesh.Parts[i];
+            if (light < 0 && part.LightKind == 0)
+                light = Baked.Add(pose.FirstJoint > 0 ? (pose.Bounds.Min + pose.Bounds.Max) * 0.5f : Vector3.Transform(mesh.Center, world));
             var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
             MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
-            feature.Add(part, world, color, look, castShadows, pose);
+            feature.Add(part, world, color, look, castShadows, pose, Math.Max(light, 0));
         }
     }
 
@@ -146,8 +155,10 @@ public sealed class SceneRenderer : IDisposable
         Materials = new MaterialCache(device, textures);
         Models = new ModelCache(device, textures, Materials);
         Joints = new JointBuffer(device);
-        Shadows = new ShadowMaps(device, Joints);
-        _post = new PostProcessor(device, Materials, textures.White);
+        Reflections = new ReflectionMaps(device);
+        Baked = new BakedMaps(device);
+        Shadows = new ShadowMaps(device, Joints, Reflections, Baked);
+        _post = new PostProcessor(device, Materials, textures);
         _ctx = new RenderContext(this);
     }
 
@@ -158,6 +169,8 @@ public sealed class SceneRenderer : IDisposable
     public MaterialCache Materials { get; }
     internal ShadowMaps Shadows { get; }
     internal JointBuffer Joints { get; }
+    internal ReflectionMaps Reflections { get; }
+    internal BakedMaps Baked { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
     /// <summary>Whether the editor's scene view shows <see cref="Components.PostProcessing"/> and screen effects.</summary>
@@ -165,24 +178,44 @@ public sealed class SceneRenderer : IDisposable
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
-        if (!_features.TryGetValue(typeof(T), out var feature))
-        {
-            feature = new T();
-            feature.Initialize(Device);
-            _features[typeof(T)] = feature;
-        }
+        var feature = Find<T>();
         if (!_active.Contains(feature))
         {
             _active.Add(feature);
             feature.Begin(ctx);
         }
-        return (T)feature;
+        return feature;
+    }
+
+    T Find<T>() where T : RenderFeature, new()
+    {
+        if (_features.TryGetValue(typeof(T), out var feature)) return (T)feature;
+        var made = new T();
+        made.Initialize(Device);
+        _features[typeof(T)] = made;
+        return made;
+    }
+
+    /// <summary>Draws the sky and, with <paramref name="things"/>, the meshes of this frame as the context's camera sees them.</summary>
+    void DrawReflection(Color clear, bool things)
+    {
+        var solid = _active.OfType<MeshFeature>().FirstOrDefault();
+        var blended = _active.OfType<TransparentMeshFeature>().FirstOrDefault();
+        if (things)
+        {
+            _ctx.Lights.Collect(_ctx.Scene, _ctx.Camera.Position, Baked.IsActive);
+            solid?.DrawShadows(_ctx);
+        }
+        using var pass = _ctx.Frame.BeginPass(clear);
+        if (things) solid?.Draw(pass, _ctx);
+        if (_ctx.Environment.DrawsSky) Find<SkyFeature>().Draw(pass, _ctx);
+        if (things) blended?.Draw(pass, _ctx);
     }
 
     /// <param name="extra">Called after the scene's renderers, e.g. for editor grids and outlines.</param>
     public void Render(Frame frame, Scene scene, Camera camera, Color clear, bool editorView = false, Action<RenderContext>? extra = null)
     {
-        _ctx.Post.Collect(scene, !editorView || EffectsInEditorView);
+        _ctx.Post.Collect(scene, !editorView || EffectsInEditorView, camera.Projection == CameraProjection.Perspective);
         if (!_ctx.Post.IsActive)
         {
             _post.Release();
@@ -191,15 +224,21 @@ public sealed class SceneRenderer : IDisposable
         }
         // The scene is drawn into an image of its own, and the last step of the post-processing into the real target.
         var target = frame.Target;
+        _post.Lens.Prepare(camera, _ctx.Post, frame.Width, frame.Height);
         frame.SetTarget(_post.Begin(frame.Width, frame.Height));
         try { Draw(frame, scene, camera, clear, editorView, extra, () => frame.SetTarget(target)); }
-        finally { frame.SetTarget(target); }
+        finally
+        {
+            frame.SetTarget(target);
+            camera.Shift = default;
+        }
     }
 
     void Draw(Frame frame, Scene scene, Camera camera, Color clear, bool editorView, Action<RenderContext>? extra, Action? backToTarget)
     {
         _active.Clear();
         Joints.Begin();
+        Baked.Begin(scene, Time);
         _ctx.Frame = frame;
         _ctx.Camera = camera;
         _ctx.Scene = scene;
@@ -214,9 +253,13 @@ public sealed class SceneRenderer : IDisposable
         }
         extra?.Invoke(_ctx);
         if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
-        _ctx.Lights.Collect(scene, camera.Target);
 
         Joints.Upload();
+        Baked.Upload();
+        _ctx.IsReflection = true;
+        try { Reflections.Update(_ctx, scene, clear, things => DrawReflection(clear, things)); }
+        finally { _ctx.IsReflection = false; }
+        _ctx.Lights.Collect(scene, camera.Target, Baked.IsActive);
         foreach (var feature in _active)
             if (feature is MeshFeature solid) solid.DrawShadows(_ctx);
 
@@ -252,6 +295,7 @@ public sealed class SceneRenderer : IDisposable
             backToTarget();
             backToTarget = null;
             _post.Run(_ctx, _ctx.Post);
+            _ctx.Camera.Shift = default; // overlays aren't smoothed
         }
     }
 
@@ -263,6 +307,8 @@ public sealed class SceneRenderer : IDisposable
         Models.Dispose();
         Materials.Dispose();
         Shadows.Dispose();
+        Reflections.Dispose();
+        Baked.Dispose();
         _post.Dispose();
         Joints.Dispose();
     }

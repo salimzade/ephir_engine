@@ -187,11 +187,55 @@ public sealed unsafe class Texture2D : IDisposable
         }
     }
 
+    /// <summary>Creates a smooth texture of light from an HDR image. It goes around: its left edge joins the right one.</summary>
+    public static Texture2D FromHdr(GraphicsDevice device, HdrImage image, string name)
+    {
+        var api = device.Api;
+        var tex = new Texture2D(device, image.Width, image.Height, name) { LevelCount = image.Levels.Length, GpuFormat = GraphicsDevice.HdrFormat };
+        var label = SilkMarshal.StringToPtr(name);
+        try
+        {
+            var desc = new TextureDescriptor
+            {
+                Label = (byte*)label,
+                Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+                Dimension = TextureDimension.Dimension2D,
+                Size = new Extent3D((uint)image.Width, (uint)image.Height, 1),
+                Format = GraphicsDevice.HdrFormat,
+                MipLevelCount = (uint)image.Levels.Length,
+                SampleCount = 1,
+            };
+            tex.Handle = api.DeviceCreateTexture(device.Device, &desc);
+            for (int level = 0; level < image.Levels.Length; level++)
+            {
+                uint w = (uint)Math.Max(image.Width >> level, 1), h = (uint)Math.Max(image.Height >> level, 1);
+                var size = new Extent3D(w, h, 1);
+                var layout = new TextureDataLayout { Offset = 0, BytesPerRow = w * 8, RowsPerImage = h };
+                var dst = new ImageCopyTexture { Texture = tex.Handle, MipLevel = (uint)level, Aspect = TextureAspect.All };
+                fixed (Half* p = image.Levels[level])
+                    api.QueueWriteTexture(device.Queue, &dst, p, (nuint)(w * h * 8), &layout, &size);
+            }
+            tex.View = api.TextureCreateView(tex.Handle, null);
+            tex.Sampler = CreateSampler(device, TextureFilter.Linear, repeat: true, image.Levels.Length > 1);
+            return tex;
+        }
+        finally
+        {
+            SilkMarshal.Free(label);
+        }
+    }
+
     /// <summary>Mip levels: 1 unless the texture was imported with mipmaps.</summary>
     public int LevelCount { get; private init; } = 1;
 
     /// <summary>How the pixels are stored on the GPU.</summary>
     public TexturePixelFormat Format { get; private init; } = TexturePixelFormat.Rgba8;
+
+    /// <summary>
+    /// How much finer smooth textures with mipmaps are read along surfaces seen at a slant, such as floors: they stay sharp
+    /// into the distance. 1 = not at all.
+    /// </summary>
+    const ushort Anisotropy = 8;
 
     static Sampler* CreateSampler(GraphicsDevice device, TextureFilter filter, bool repeat, bool mipmaps = false)
     {
@@ -208,7 +252,7 @@ public sealed unsafe class Texture2D : IDisposable
                 MipmapFilter = mipmaps ? MipmapFilterMode.Linear : MipmapFilterMode.Nearest,
                 LodMinClamp = 0,
                 LodMaxClamp = 32,
-                MaxAnisotropy = 1,
+                MaxAnisotropy = filter == TextureFilter.Linear && mipmaps ? Anisotropy : (ushort)1,
             };
             return device.Api.DeviceCreateSampler(device.Device, &samplerDesc);
         }

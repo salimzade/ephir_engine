@@ -63,6 +63,22 @@ public sealed class Material
     public float Roughness { get; set => Change(ref field, value); } = DefaultRoughness;
     /// <summary>For <see cref="MaterialShading.Toon"/>: steps of brightness between shadow and full light.</summary>
     public int ToonSteps { get; set => Change(ref field, value); } = DefaultToonSteps;
+    /// <summary>
+    /// An image with the surface's small bumps as directions (OpenGL style: green is up). Empty: the model's own, unless
+    /// <see cref="Texture"/> is set. Meshes only.
+    /// </summary>
+    public string NormalMap { get; set => Change(ref field, value ?? ""); } = "";
+    /// <summary>How strong the bumps of the <see cref="NormalMap"/> are. 1: as they are in the image.</summary>
+    public float NormalStrength { get; set => Change(ref field, value); } = 1f;
+    /// <summary>An image whose green multiplies <see cref="Roughness"/> and blue <see cref="Metallic"/>, as in glTF. PBR only.</summary>
+    public string SurfaceMap { get; set => Change(ref field, value ?? ""); } = "";
+    /// <summary>
+    /// An image whose red is how much soft light reaches corners and cracks. It may be the same image as the
+    /// <see cref="SurfaceMap"/>. Empty: the model's own, unless <see cref="Texture"/> is set. PBR only.
+    /// </summary>
+    public string OcclusionMap { get; set => Change(ref field, value ?? ""); } = "";
+    /// <summary>0: the <see cref="OcclusionMap"/> has no effect. 1: all of it.</summary>
+    public float OcclusionStrength { get; set => Change(ref field, value); } = 1f;
     public Color Color { get; set => Change(ref field, value); } = Color.White;
     /// <summary>An image in Assets. Empty: the model's own texture and color stay. Sprites always show their own image.</summary>
     public string Texture { get; set => Change(ref field, value ?? ""); } = "";
@@ -132,6 +148,8 @@ public sealed class Material
         (Shader, Blend, AlphaCutoff, DoubleSided) = (other.Shader, other.Blend, other.AlphaCutoff, other.DoubleSided);
         (Shading, Metallic, Roughness, ToonSteps) = (other.Shading, other.Metallic, other.Roughness, other.ToonSteps);
         (Color, Texture, Tiling, Offset, Emissive) = (other.Color, other.Texture, other.Tiling, other.Offset, other.Emissive);
+        (NormalMap, NormalStrength, SurfaceMap, OcclusionMap, OcclusionStrength) =
+            (other.NormalMap, other.NormalStrength, other.SurfaceMap, other.OcclusionMap, other.OcclusionStrength);
         _numbers.Clear();
         foreach (var (name, value) in other._numbers) _numbers[name] = [.. value];
         _textures.Clear();
@@ -146,6 +164,9 @@ public sealed class Material
         int before = Version;
         if (Same(Shader)) Shader = to;
         if (Same(Texture)) Texture = to;
+        if (Same(NormalMap)) NormalMap = to;
+        if (Same(SurfaceMap)) SurfaceMap = to;
+        if (Same(OcclusionMap)) OcclusionMap = to;
         foreach (var (name, _) in _textures.Where(t => Same(t.Value)).ToList()) SetTexture(name, to);
         return Version != before;
     }
@@ -166,6 +187,11 @@ public sealed class Material
         if (ToonSteps != DefaultToonSteps) root["toonSteps"] = ToonSteps;
         if (Color != Color.White) root["color"] = SceneSerializer.WriteValue(Color);
         if (Texture.Length > 0) root["texture"] = AssetDatabase.Reference(Texture);
+        if (NormalMap.Length > 0) root["normalMap"] = AssetDatabase.Reference(NormalMap);
+        if (NormalStrength != 1) root["normalStrength"] = NormalStrength;
+        if (SurfaceMap.Length > 0) root["surfaceMap"] = AssetDatabase.Reference(SurfaceMap);
+        if (OcclusionMap.Length > 0) root["occlusionMap"] = AssetDatabase.Reference(OcclusionMap);
+        if (OcclusionStrength != 1) root["occlusionStrength"] = OcclusionStrength;
         if (Tiling != Vector2.One) root["tiling"] = SceneSerializer.WriteValue(Tiling);
         if (Offset != Vector2.Zero) root["offset"] = SceneSerializer.WriteValue(Offset);
         if (Emissive != Color.Black) root["emissive"] = SceneSerializer.WriteValue(Emissive);
@@ -200,6 +226,11 @@ public sealed class Material
             m.ToonSteps = Read("toonSteps", m.ToonSteps);
             m.Color = Read("color", m.Color);
             m.Texture = Read("texture", m.Texture);
+            m.NormalMap = Read("normalMap", m.NormalMap);
+            m.NormalStrength = Read("normalStrength", m.NormalStrength);
+            m.SurfaceMap = Read("surfaceMap", m.SurfaceMap);
+            m.OcclusionMap = Read("occlusionMap", m.OcclusionMap);
+            m.OcclusionStrength = Read("occlusionStrength", m.OcclusionStrength);
             m.Tiling = Read("tiling", m.Tiling);
             m.Offset = Read("offset", m.Offset);
             m.Emissive = Read("emissive", m.Emissive);

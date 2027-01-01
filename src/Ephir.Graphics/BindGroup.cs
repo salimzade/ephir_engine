@@ -31,6 +31,22 @@ public readonly unsafe struct BindingEntry
     public static BindingEntry DepthArray(uint binding, DepthTextureArray array) =>
         new(new BindGroupEntry { Binding = binding, TextureView = array.View });
 
+    /// <summary>All of them with all levels, as a <c>texture_cube_array</c>.</summary>
+    public static BindingEntry CubeArray(uint binding, CubeTextureArray cubes) =>
+        new(new BindGroupEntry { Binding = binding, TextureView = cubes.View });
+
+    /// <summary>All images, as a <c>texture_2d_array</c>.</summary>
+    public static BindingEntry TextureArray(uint binding, LightTextureArray array) =>
+        new(new BindGroupEntry { Binding = binding, TextureView = array.View });
+
+    /// <summary>One level of one face, as a <c>texture_2d</c>. Faces are counted through all cubes, six for each.</summary>
+    public static BindingEntry Face(uint binding, CubeTextureArray cubes, int face, int level) =>
+        new(new BindGroupEntry { Binding = binding, TextureView = cubes.Face(face, level) });
+
+    /// <summary>Smooth inside and between the levels.</summary>
+    public static BindingEntry Sampler(uint binding, CubeTextureArray cubes) =>
+        new(new BindGroupEntry { Binding = binding, Sampler = cubes.Sampler });
+
     /// <summary>A <c>sampler_comparison</c> for depth arrays.</summary>
     public static BindingEntry ComparisonSampler(uint binding, DepthTextureArray array) =>
         new(new BindGroupEntry { Binding = binding, Sampler = array.Sampler });

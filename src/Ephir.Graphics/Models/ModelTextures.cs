@@ -54,6 +54,7 @@ public static class ModelTextures
             Add(m.BaseColorTexture, false);
             Add(m.MetallicRoughnessTexture, true);
             Add(m.NormalTexture, true);
+            Add(m.OcclusionTexture, true);
         }
         return uses;
     }
@@ -74,6 +75,7 @@ public static class ModelTextures
             Repeat = texture.Repeat,
             Compress = compress,
             MaxSize = size > limit ? limit : 0,
+            Linear = linear,
         };
         return (settings, compress, (long)width * height);
     }

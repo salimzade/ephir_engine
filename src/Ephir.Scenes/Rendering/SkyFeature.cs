@@ -121,11 +121,11 @@ sealed class SkyFeature : RenderFeature
         var image = e.Panorama ?? ctx.Textures.White;
         // The mip level where a pixel of the image is about as big as one of the screen.
         float texels = image.Height / MathF.PI * 2 * tan / Math.Max(ctx.Frame.Height, 1);
-        var (sun, color) = e.SunSize > 0 && ctx.Lights.Sun is { } light ? (-light.Direction, light.Color) : default;
+        var (sun, color) = e.SunSize > 0 && !ctx.IsReflection && ctx.Lights.Sun is { } light ? (-light.Direction, light.Color) : default;
         float strongest = MathF.Max(MathF.Max(color.X, color.Y), MathF.Max(color.Z, 1e-4f));
         _globals.Write(new SkyGlobals
         {
-            Forward = new Vector4(camera.Forward, e.Panorama is null ? 0 : 1),
+            Forward = new Vector4(camera.Forward - (camera.Right * (camera.Shift.X * ctx.AspectRatio) + camera.Up * camera.Shift.Y) * tan, e.Panorama is null ? 0 : 1),
             Right = new Vector4(camera.Right * (tan * ctx.AspectRatio), 0),
             Up = new Vector4(camera.Up * tan, 0),
             Top = new Vector4(e.Gradient.Top, e.Brightness),

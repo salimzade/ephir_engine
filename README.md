@@ -251,6 +251,27 @@ var torch = GetComponent<Light>()!;
 torch.Intensity = 3 + 0.5f * MathF.Sin((float)time.TotalTime * 12);   // flicker
 ```
 
+### Baked light
+
+Real light goes from wall to wall and doesn't get into corners. That takes too long to work out while a game runs, so it is
+done beforehand, for everything that stands still:
+
+1. Add a **Baked Light** (Add component › Rendering) to an entity. **Mark what stands still** turns on **Static** on every Mesh
+   Renderer without anything that could move it (a script, a rigidbody, an animator); look through them, or set it by hand.
+2. Press **Bake light**. The editor stays usable meanwhile.
+   The light goes into a `.light` file next to the scene, which comes along into the built game.
+3. Bake again after changes. A static thing that was moved since is lit by the probes until then.
+
+Static meshes get the light in every spot: in lightmaps, or on the vertices of scans, which have enough of them. Everything
+else, such as characters, takes it from a grid of light probes as it moves. Baked light replaces the even soft light of the
+Environment, so a closed room is as dark as its windows and lamps leave it. Only materials with **PBR** shading show it.
+
+- **Detail** is how many pixels of light there are for each unit of length, **Samples** how many rays for each: more is less
+  blotchy. Start low and raise them at the end. A room takes seconds, a huge scan minutes.
+- **Baking** on a Light: **Mixed** lamps shine as always, and only what walls send on of them is baked. **Realtime** ones aren't
+  in the baked light: use it for lamps that move or flicker. **Baked** ones are only in it, with soft shadows, and cost
+  nothing in the game, but they have no highlights and things that move throw no shadow in them.
+
 ### Sky, fog and soft light
 
 An **Environment** (**+ › Environment** in the Hierarchy) says what surrounds a scene. New 3D scenes have one; the first active
@@ -258,8 +279,13 @@ one counts. Without any there is the camera's **Background** and a fixed soft li
 
 - **Sky**: **Gradient** goes from the sky's color over the horizon to the ground, with a sun where the brightest directional
   light comes from: turn the light and the sun moves. **Panorama** shows an equirectangular image, twice as wide as high (PNG,
-  JPG, BMP or TGA; no HDR files yet). **Background** keeps the camera's color.
+  JPG, BMP or TGA, or HDR, whose sun is really bright). **Background** keeps the camera's color.
 - **Ambient** is the soft light that reaches meshes also in the shade: from the colors of the **Sky**, or **Colors** of your own.
+- **Reflections** shows the sky in metal and smooth surfaces, blurrier on rough ones. Off, they reflect an even color.
+- A **Reflection Probe** (Add component › Rendering) does that for a room: it takes a picture of everything around it, and what
+  is inside its box reflects that. **Box Projection** fits it to the walls of a room with straight ones. Where boxes overlap
+  the smallest counts; up to 8 work. In the editor it looks again by itself when something changed, in a game call `Refresh()`.
+  Characters with bones aren't in the picture.
 - **Fog** hides what is far away: **Linear** between two distances, **Exponential** thicker and thicker. It covers meshes,
   sprites and particles, and the sky near the horizon (**Fog On Sky**); world text stays readable. Give it a color close to the
   horizon's. A shader of your own has it through `shade()`, or `apply_fog(i, color)` without the light.
@@ -283,6 +309,15 @@ the first active one counts. It also works for 2D and isometric games.
   above 1. **Bloom Spread** is how far it reaches.
 - Colors: **Exposure** (+1 is twice as bright), **Temperature**, **Tint**, **Filter**, **Contrast**, **Saturation**.
 - **Vignette** shades the corners. **FXAA** smooths jagged edges; turn it off for crisp pixel art.
+
+For realistic scenes there is more, all off at first:
+
+- **SSAO** darkens corners and where things touch, as far as **Occlusion Radius** reaches.
+- **TAA** smooths edges and fine patterns over several frames: calmer than FXAA, which it replaces.
+- **Depth Of Field** blurs what is nearer or farther than the middle of the picture (**Auto Focus**) or a **Focus Distance**. It
+  needs a perspective camera.
+- **Auto Exposure** gets used to dark and bright places like an eye, between **Min** and **Max Exposure**.
+- **LUT** is a table of colors made in another program: a `.cube` file, or a strip image. **Lut Strength** mixes it in.
 
 UI, **Always On Top** text and scene fades are drawn afterwards and keep their colors. The star button above the Scene view
 shows the scene there without post-processing.
@@ -318,7 +353,8 @@ Select the file to edit it in the Inspector: the scene follows at once, the file
 On a mesh it replaces all of the model's materials; without a texture of its own it keeps the model's texture and colors.
 
 **Shading** decides how a mesh answers to light. **PBR** is realistic, from **Metallic** and **Roughness**; models bring their
-own values, roughness and normal textures from Blender. **Toon** has a few flat **Steps** of light. **Unlit** is always fully
+own values, roughness, normal and occlusion textures from Blender. A material can have its own: **Normal Map** (OpenGL, green is
+up), **Surface Map** (green roughness, blue metallic) and **Occlusion Map** (red), as in glTF. **Toon** has a few flat **Steps** of light. **Unlit** is always fully
 bright. In a shader, `shade()` applies whichever the material has.
 
 For a look of your own, give the material a WGSL shader (**New › Shader** makes one that explains itself). Write only the part

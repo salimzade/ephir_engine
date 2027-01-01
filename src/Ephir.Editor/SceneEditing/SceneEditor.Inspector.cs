@@ -139,6 +139,7 @@ sealed partial class SceneEditor
                 if (c is SpriteAnimator { Asset: not null } sprites &&
                     W.OutlineButton("##editanimation", Icon.Animation, "Edit clips and transitions", width - Theme.S(24)))
                     AnimationRequested?.Invoke(sprites.Animation);
+                if (c is BakedLight light) DrawBake(light, width - Theme.S(24));
                 var material = (c as MeshRenderer)?.Material ?? (c as SpriteRenderer)?.Material;
                 if (!string.IsNullOrEmpty(material) && File.Exists(Assets.Path(material)) &&
                     W.OutlineButton("##editmaterial", Icon.Palette, "Edit material", width - Theme.S(24)))

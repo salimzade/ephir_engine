@@ -46,6 +46,9 @@ public sealed class Light : Component
     [VisibleIf(nameof(Shadows), true), VisibleIf(nameof(Type), LightType.Directional), Tooltip("How far from the camera there are shadows, in world units. Less is sharper.")]
     public float ShadowDistance = 80f;
 
+    [Tooltip("With a Baked Light in the scene. Mixed: shines as always, and what walls send on of it is baked. Realtime: not in the baked light, for lamps that move or flicker. Baked: only in the baked light, which costs nothing in the game.")]
+    public LightBaking Baking = LightBaking.Mixed;
+
     /// <summary>The direction of the built-in sun, and of a new one: from above and the front.</summary>
     internal static readonly Vector3 SunAngles = new(-55f, 36f, 0f);
     internal static readonly Color SunColor = new(0.95f, 0.9f, 0.8f);

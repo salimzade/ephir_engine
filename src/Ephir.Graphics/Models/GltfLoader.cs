@@ -174,12 +174,13 @@ public static class GltfLoader
     static ModelMaterial Material(JsonObject m)
     {
         var pbr = m["pbrMetallicRoughness"] as JsonObject;
-        JsonNode? baseTexture = pbr?["baseColorTexture"], surface = pbr?["metallicRoughnessTexture"], normal = m["normalTexture"];
+        JsonNode? baseTexture = pbr?["baseColorTexture"], surface = pbr?["metallicRoughnessTexture"], normal = m["normalTexture"],
+            occlusion = m["occlusionTexture"];
         // One set of coordinates and one transform for all of a material's textures: exporters nearly always write them so.
         // A texture on another set would land in the wrong places and is left out.
         static JsonNode? TransformOf(JsonNode? texture) => texture?["extensions"]?["KHR_texture_transform"];
         static int SetOf(JsonNode? texture) => (TransformOf(texture)?["texCoord"] ?? texture?["texCoord"])?.GetValue<int>() ?? 0;
-        var first = baseTexture ?? surface ?? normal;
+        var first = baseTexture ?? surface ?? normal ?? occlusion;
         int Index(JsonNode? texture)
         {
             if (texture?["index"]?.GetValue<int>() is not { } index) return -1;
@@ -201,6 +202,8 @@ public static class GltfLoader
             MetallicRoughnessTexture = Index(surface),
             NormalTexture = Index(normal),
             NormalScale = F(normal?["scale"], 1f),
+            OcclusionTexture = Index(occlusion),
+            OcclusionStrength = F(occlusion?["strength"], 1f),
             Emissive = V3(m["emissiveFactor"], Vector3.Zero) * emissiveStrength,
             AlphaMode = m["alphaMode"]?.GetValue<string>() switch
             {

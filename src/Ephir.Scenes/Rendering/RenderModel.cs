@@ -17,7 +17,14 @@ struct MaterialUniform
     public Vector4 Surface;
     /// <summary>Texture coordinate transform: U and V are each (x, y, 1) · row.xyz. U.w: 1 = additive.</summary>
     public Vector4 UvU, UvV;
+    /// <summary>x: how much the occlusion map counts.</summary>
+    public Vector4 Extra;
 }
+
+/// <summary>The images of a material; null where it has none.</summary>
+/// <param name="Surface">Green: roughness, blue: metallic.</param>
+/// <param name="Occlusion">Red: how much soft light gets there.</param>
+readonly record struct MaterialMaps(Texture2D? Color, Texture2D? Surface = null, Texture2D? Normal = null, Texture2D? Occlusion = null);
 
 /// <summary>
 /// A material on the GPU, ready to draw meshes with: a model's own, or a <see cref="Scenes.Material"/> in the place of one.
@@ -28,7 +35,10 @@ public sealed class RenderMaterial : IDisposable
     readonly GraphicsDevice _device;
     readonly UniformBuffer<MaterialUniform> _uniform;
     readonly RenderMaterial? _own;
-    readonly Texture2D _texture, _white, _surfaceMap, _normalMap;
+    readonly Texture2D _texture, _white, _surfaceMap, _normalMap, _occlusionMap;
+    /// <summary>Its sampler reads the maps: the material's own always repeat and are smooth, a model's are as the model says.</summary>
+    readonly Texture2D _sampled;
+    readonly bool _smooth;
     readonly BindGroupCache _groups = new();
     readonly ShaderProgram _program;
     readonly MaterialBindings? _bindings;
@@ -39,7 +49,7 @@ public sealed class RenderMaterial : IDisposable
 
     /// <summary>A model's own material.</summary>
     internal RenderMaterial(GraphicsDevice device, ShaderProgram program, ModelMaterial material, Texture2D texture, Texture2D white,
-        Texture2D? surfaceMap = null, Texture2D? normalMap = null)
+        Texture2D? surfaceMap = null, Texture2D? normalMap = null, Texture2D? occlusionMap = null)
     {
         _device = device;
         _program = program;
@@ -47,6 +57,8 @@ public sealed class RenderMaterial : IDisposable
         _white = white;
         _surfaceMap = surfaceMap ?? white;
         _normalMap = normalMap ?? white;
+        _occlusionMap = occlusionMap ?? white;
+        _sampled = surfaceMap ?? normalMap ?? occlusionMap ?? texture;
         _blend = material.AlphaMode == MaterialAlphaMode.Blend ? BlendMode.Alpha : BlendMode.Opaque;
         Source = material;
         DoubleSided = material.DoubleSided;
@@ -61,6 +73,7 @@ public sealed class RenderMaterial : IDisposable
             Surface = new Vector4(material.Metallic, material.Roughness, 1, normalMap is null ? 0 : material.NormalScale),
             UvU = new Vector4(uv.M11, uv.M21, uv.M31, 0),
             UvV = new Vector4(uv.M12, uv.M22, uv.M32, 0),
+            Extra = new Vector4(occlusionMap is null ? 0 : Math.Clamp(material.OcclusionStrength, 0, 1), 0, 0, 0),
         };
         _uniform = new UniformBuffer<MaterialUniform>(device);
         _uniform.Write(_values);
@@ -70,22 +83,30 @@ public sealed class RenderMaterial : IDisposable
     /// <paramref name="material"/> in the place of a model's <paramref name="own"/> one. Without a texture of its own it
     /// keeps the model's texture, color, glow and normal map.
     /// </summary>
-    internal RenderMaterial(GraphicsDevice device, RenderMaterial own, Material material, ShaderProgram program, Texture2D? texture,
+    internal RenderMaterial(GraphicsDevice device, RenderMaterial own, Material material, ShaderProgram program, MaterialMaps maps,
         MaterialBindings? bindings, bool failed, Texture2D white)
     {
         _device = device;
         _own = own;
         _program = failed ? own._program : program;
         _white = white;
-        _texture = failed ? white : texture ?? own._texture;
-        _surfaceMap = white; // metallic and roughness are the material's
-        _normalMap = failed || texture is not null ? white : own._normalMap;
+        (_texture, _surfaceMap, _normalMap, _occlusionMap) = Textures(own, maps, failed, white);
+        _smooth = maps.Surface is not null || maps.Normal is not null || maps.Occlusion is not null;
+        _sampled = _smooth ? maps.Surface ?? maps.Normal ?? maps.Occlusion! : own._sampled;
         _bindings = failed ? null : bindings;
         _blend = BlendOf(material, failed);
         Source = own.Source;
-        DoubleSided = BothSides(material, own, texture);
+        DoubleSided = BothSides(material, own, maps.Color);
         _uniform = new UniformBuffer<MaterialUniform>(device);
-        Write(material, texture, failed);
+        Write(material, maps, failed);
+    }
+
+    static (Texture2D Color, Texture2D Surface, Texture2D Normal, Texture2D Occlusion) Textures(RenderMaterial own, MaterialMaps maps, bool failed, Texture2D white)
+    {
+        if (failed) return (white, white, white, white);
+        bool keep = maps.Color is null; // another image has other bumps
+        // Metallic and roughness are the material's: the model's map would change them.
+        return (maps.Color ?? own._texture, maps.Surface ?? white, maps.Normal ?? (keep ? own._normalMap : white), maps.Occlusion ?? (keep ? own._occlusionMap : white));
     }
 
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
@@ -104,15 +125,16 @@ public sealed class RenderMaterial : IDisposable
     static bool BothSides(Material material, RenderMaterial own, Texture2D? texture) => material.DoubleSided || texture is null && own.DoubleSided;
 
     /// <summary>Uploads a changed material. False when the change needs a new object (another shader, texture, blending…).</summary>
-    internal bool Update(Material material, ShaderProgram program, Texture2D? texture, MaterialBindings? bindings, bool failed)
+    internal bool Update(Material material, ShaderProgram program, MaterialMaps maps, MaterialBindings? bindings, bool failed)
     {
-        if (_own is not { } own || _program != (failed ? own._program : program) || _texture != (failed ? _white : texture ?? own._texture) ||
-            _bindings != (failed ? null : bindings) || _blend != BlendOf(material, failed) || DoubleSided != BothSides(material, own, texture)) return false;
-        Write(material, texture, failed);
+        if (_own is not { } own || _program != (failed ? own._program : program) || 
+            (_texture, _surfaceMap, _normalMap, _occlusionMap) != Textures(own, maps, failed, _white) ||
+            _bindings != (failed ? null : bindings) || _blend != BlendOf(material, failed) || DoubleSided != BothSides(material, own, maps.Color)) return false;
+        Write(material, maps, failed);
         return true;
     }
 
-    void Write(Material material, Texture2D? texture, bool failed)
+    void Write(Material material, MaterialMaps maps, bool failed)
     {
         _changes++;
         _cutout = !failed && material.Blend == MaterialBlend.Cutout;
@@ -121,16 +143,18 @@ public sealed class RenderMaterial : IDisposable
             _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, (float)MaterialShading.Unlit, DoubleSided ? 1 : 0) });
             return;
         }
-        var look = texture is null ? _own!._values : new MaterialUniform { BaseColor = Vector4.One, UvU = Vector4.UnitX, UvV = Vector4.UnitY };
+        var look = maps.Color is null ? _own!._values : new MaterialUniform { BaseColor = Vector4.One, UvU = Vector4.UnitX, UvV = Vector4.UnitY };
         Color c = material.Color, e = material.Emissive;
         _uniform.Write(new MaterialUniform
         {
             BaseColor = look.BaseColor * new Vector4(c.R, c.G, c.B, c.A),
             Emissive = look.Emissive + new Vector4(e.R, e.G, e.B, 0),
             Params = new Vector4(material.AlphaCutoff, material.Blend == MaterialBlend.Cutout ? 1 : 0, (float)material.Shading, DoubleSided ? 1 : 0),
-            Surface = new Vector4(Math.Clamp(material.Metallic, 0, 1), Math.Clamp(material.Roughness, 0, 1), Math.Max(material.ToonSteps, 1), look.Surface.W),
+            Surface = new Vector4(Math.Clamp(material.Metallic, 0, 1), Math.Clamp(material.Roughness, 0, 1), Math.Max(material.ToonSteps, 1),
+                maps.Normal is null ? look.Surface.W * material.NormalStrength : material.NormalStrength),
             UvU = look.UvU * material.Tiling.X + new Vector4(0, 0, material.Offset.X, _blend == BlendMode.Additive ? 1 : 0),
             UvV = look.UvV * material.Tiling.Y + new Vector4(0, 0, material.Offset.Y, 0),
+            Extra = new Vector4(Math.Clamp(material.OcclusionStrength, 0, 1) * (maps.Occlusion is null ? look.Extra.X : 1), 0, 0, 0),
         });
     }
 
@@ -170,7 +194,8 @@ public sealed class RenderMaterial : IDisposable
     {
         pass.SetBindGroup(1, _groups.For(pipeline, p => BindGroup.Create(_device, p, 1,
             BindingEntry.Uniform(0, _uniform), BindingEntry.Texture(1, _texture), BindingEntry.Sampler(2, _texture),
-            BindingEntry.Texture(3, _surfaceMap), BindingEntry.Texture(4, _normalMap))));
+            BindingEntry.Texture(3, _surfaceMap), BindingEntry.Texture(4, _normalMap),
+            BindingEntry.Texture(5, _occlusionMap), _smooth ? BindingEntry.SmoothSampler(6, _sampled) : BindingEntry.Sampler(6, _sampled))));
         if (_bindings is not null) pass.SetBindGroup(2, _bindings.For(pipeline));
     }
 
@@ -199,6 +224,20 @@ public sealed class RenderPart : IDisposable
         HalfSize = (part.Max - part.Min) * 0.5f;
     }
 
+    /// <summary>The same part with baked light on its vertices.</summary>
+    /// <param name="own">Keeps its buffers; this one only uses them.</param>
+    internal RenderPart(RenderPart own, GpuBuffer light, int kind)
+    {
+        (Vertices, Indices, Blocks, Joints, IndexCount) = (own.Vertices, own.Indices, own.Blocks, own.Joints, own.IndexCount);
+        (Material, Center, HalfSize, Light, LightKind, _borrows) = (own.Material, own.Center, own.HalfSize, light, kind, true);
+    }
+
+    readonly bool _borrows;
+    /// <summary>A number for each vertex about its baked light, or null.</summary>
+    internal GpuBuffer? Light { get; init; }
+    /// <summary>What the numbers are: <see cref="BakedMaps.InMaps"/> or <see cref="BakedMaps.InVertices"/>; 0 without them.</summary>
+    internal int LightKind { get; init; }
+
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
     internal GpuBuffer Vertices { get; }
     internal GpuBuffer Indices { get; }
@@ -214,6 +253,8 @@ public sealed class RenderPart : IDisposable
 
     public void Dispose()
     {
+        Light?.Dispose();
+        if (_borrows) return;
         Vertices.Dispose();
         Indices.Dispose();
         Joints?.Dispose();
@@ -225,6 +266,7 @@ public sealed class RenderPart : IDisposable
         pass.SetVertexBuffer(0, Vertices);
         // Every mesh goes through one shader. It doesn't look at the joints of a part without bones, so any buffer that is long enough does.
         pass.SetVertexBuffer(2, Joints ?? Vertices);
+        pass.SetVertexBuffer(3, Light ?? Vertices);
         pass.SetIndexBuffer(Indices, IndexFormat.Uint32);
     }
 
@@ -268,10 +310,13 @@ public sealed class RenderMesh
     {
         Source = source;
         Parts = parts;
+        Center = (source.Min + source.Max) * 0.5f;
     }
 
     public MeshData Source { get; }
     public IReadOnlyList<RenderPart> Parts { get; }
+    /// <summary>The middle of its box.</summary>
+    internal Vector3 Center { get; }
 }
 
 /// <summary>A whole model on the GPU: its meshes, materials and textures. Made by <see cref="ModelCache"/>.</summary>
@@ -295,7 +340,7 @@ public sealed class RenderModel : IDisposable
         Texture2D? Texture(int index, bool linear = false) => loaded.GetValueOrDefault(new(index, linear));
         foreach (var m in data.Materials)
             _materials.Add(new RenderMaterial(device, program, m, Texture(m.BaseColorTexture) ?? white, white,
-                Texture(m.MetallicRoughnessTexture, linear: true), Texture(m.NormalTexture, linear: true)));
+                Texture(m.MetallicRoughnessTexture, linear: true), Texture(m.NormalTexture, linear: true), Texture(m.OcclusionTexture, linear: true)));
         var fallback = new RenderMaterial(device, program, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = Material.DefaultRoughness }, white, white);
         _materials.Add(fallback);
 

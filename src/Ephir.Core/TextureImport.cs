@@ -21,6 +21,12 @@ public sealed record TextureImportSettings
     /// <summary>The image repeats outside 0..1 instead of stretching its edge.</summary>
     public bool Repeat { get; init; }
 
+    /// <summary>
+    /// The pixels are numbers (normals, roughness), not colors: smaller copies are plain averages, and nothing is compressed.
+    /// Not a setting of the file, but of what uses it.
+    /// </summary>
+    public bool Linear { get; init; }
+
     public static readonly TextureImportSettings Default = new();
 
     public static readonly int[] Sizes = [0, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
@@ -59,7 +65,7 @@ public sealed record TextureImportSettings
     }
 
     /// <summary>What changes the imported pixels (filtering and wrapping only change the sampler).</summary>
-    internal string PixelKey => $"m{(Mipmaps ? 1 : 0)}s{MaxSize}c{(Compress ? 1 : 0)}";
+    internal string PixelKey => $"m{(Mipmaps ? 1 : 0)}s{MaxSize}c{(Compress ? 1 : 0)}{(Linear ? "l" : "")}";
 }
 
 public enum TexturePixelFormat
@@ -151,13 +157,15 @@ public static class TextureImporter
         {
             float scale = (float)settings.MaxSize / Math.Max(width, height);
             int w = Math.Max(1, (int)MathF.Round(width * scale)), h = Math.Max(1, (int)MathF.Round(height * scale));
-            rgba = Resample(rgba, width, height, w, h);
+            rgba = Scale(rgba, width, height, w, h);
             (width, height) = (w, h);
         }
+        byte[] Scale(byte[] from, int oldW, int oldH, int w, int h) =>
+            settings.Linear ? ResampleNumbers(from, oldW, oldH, w, h) : Resample(from, oldW, oldH, w, h);
 
         // The GPU wants whole 4×4 blocks for the biggest level.
         var format = TexturePixelFormat.Rgba8;
-        if (settings.Compress && canCompress && width % 4 == 0 && height % 4 == 0)
+        if (settings.Compress && !settings.Linear && canCompress && width % 4 == 0 && height % 4 == 0)
             format = IsOpaque(rgba) ? TexturePixelFormat.Bc1 : TexturePixelFormat.Bc3;
 
         // Each level is made from the one before it, which isn't needed any more once it is compressed.
@@ -167,7 +175,7 @@ public static class TextureImporter
             levels.Add(format == TexturePixelFormat.Rgba8 ? rgba : BlockCompression.Encode(rgba, w, h, format == TexturePixelFormat.Bc3));
             if (!settings.Mipmaps || w == 1 && h == 1) break;
             int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
-            rgba = Resample(rgba, w, h, nw, nh);
+            rgba = Scale(rgba, w, h, nw, nh);
             (w, h) = (nw, nh);
         }
         return new ImportedTexture { Width = width, Height = height, Format = format, Levels = [.. levels] };
@@ -407,6 +415,28 @@ public static class TextureImporter
                     result[o + 2] = ToSrgb(b / a);
                 }
                 result[o + 3] = weight > 0 ? (byte)Math.Clamp((int)MathF.Round(a / weight * 255f), 0, 255) : (byte)0;
+            }
+        });
+        return result;
+    }
+
+    /// <summary>Scales an image of numbers to a smaller size: each channel by itself is the average of what a new pixel covers.</summary>
+    internal static byte[] ResampleNumbers(byte[] rgba, int width, int height, int newWidth, int newHeight)
+    {
+        var result = new byte[newWidth * newHeight * 4];
+        float sx = (float)width / newWidth, sy = (float)height / newHeight;
+        Rows(newHeight, rgba.LongLength / 4, y =>
+        {
+            int y0 = Math.Min((int)(y * sy), height - 1), y1 = Math.Clamp((int)MathF.Ceiling((y + 1) * sy), y0 + 1, height);
+            Span<int> sum = stackalloc int[4];
+            for (int x = 0; x < newWidth; x++)
+            {
+                int x0 = Math.Min((int)(x * sx), width - 1), x1 = Math.Clamp((int)MathF.Ceiling((x + 1) * sx), x0 + 1, width);
+                sum.Clear();
+                for (int py = y0; py < y1; py++)
+                for (int i = (py * width + x0) * 4, end = (py * width + x1) * 4; i < end; i++) sum[i & 3] += rgba[i];
+                int n = (y1 - y0) * (x1 - x0), o = (y * newWidth + x) * 4;
+                for (int c = 0; c < 4; c++) result[o + c] = (byte)((sum[c] + n / 2) / n);
             }
         });
         return result;
