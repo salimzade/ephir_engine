@@ -447,6 +447,25 @@ sealed partial class SceneEditor : IDisposable
         Select(e);
     }
 
+    /// <summary>A whole fire: flames, smoke, embers and a flickering light.</summary>
+    public void CreateFire(FireKind kind, Entity? parent)
+    {
+        RecordChange();
+        var e = ParticlePresets.CreateFire(Scene, kind, parent);
+        if (parent is null) e.Transform.Position = SpawnPoint + new Vector3(0, LooksAtXY(_viewCamera) ? 0 : kind == FireKind.Campfire ? 0 : 1, 0);
+        Select(e);
+    }
+
+    /// <summary>A particle system with a ready look.</summary>
+    public void CreateParticles(ParticlePreset preset, Entity? parent)
+    {
+        RecordChange();
+        var e = Scene.CreateEntity(preset.Name, parent);
+        preset.Apply(e.AddComponent<ParticleSystem>());
+        if (parent is null) e.Transform.Position = SpawnPoint + new Vector3(0, LooksAtXY(_viewCamera) ? 0 : 1, 0);
+        Select(e);
+    }
+
     /// <summary>Selects the scene's environment, and adds one first if there is none: only one counts.</summary>
     public void CreateEnvironment(Entity? parent) => CreateOnly<SceneEnvironment>(parent, SceneEnvironment.Create);
 

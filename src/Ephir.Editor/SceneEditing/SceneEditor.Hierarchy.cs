@@ -256,6 +256,18 @@ sealed partial class SceneEditor
         }
         if (MenuRow(Icon.Globe, "Environment")) CreateEnvironment(parent);
         if (MenuRow(Icon.Effects, "Post-processing")) CreatePostProcessing(parent);
+        if (ImGui.BeginMenu("Effects"))
+        {
+            foreach (var kind in Enum.GetValues<FireKind>())
+                if (MenuRow(Icon.Light, kind == FireKind.Torch ? "Torch fire" : kind == FireKind.Campfire ? "Campfire" : "Candle flame")) CreateFire(kind, parent);
+            ImGui.Separator();
+            foreach (var preset in ParticlePresets.All)
+            {
+                if (MenuRow(Icon.Effects, preset.Name)) CreateParticles(preset, parent);
+                if (ImGui.IsItemHovered()) W.Tooltip(preset.Description);
+            }
+            ImGui.EndMenu();
+        }
         if (ImGui.BeginMenu("3D shape"))
         {
             foreach (var shape in Ephir.Graphics.PrimitiveMeshes.Names)

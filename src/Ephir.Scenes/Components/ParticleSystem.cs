@@ -45,6 +45,19 @@ public enum SheetAnimation
     RandomFrame,
 }
 
+/// <summary>A built-in particle image, used when <see cref="ParticleSystem.Texture"/> is empty. Made in code: no files.</summary>
+public enum ParticleImage
+{
+    /// <summary>A soft round dot: dust, magic, glow.</summary>
+    SoftDot,
+    /// <summary>A tongue of flame, round below and pointed above: fire, torches, candles.</summary>
+    Flame,
+    /// <summary>A soft, uneven puff: smoke, steam, clouds.</summary>
+    Smoke,
+    /// <summary>A small hard point with a glow: sparks, embers.</summary>
+    Spark,
+}
+
 /// <summary>One live particle. Position and velocity are in world space, or local space for <see cref="ParticleSpace.Local"/>.</summary>
 public struct Particle
 {
@@ -129,6 +142,15 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     [Tooltip("Multiplies the particle's movement over its life (1 = as is, 0 = standing still).")]
     public Curve? SpeedOverLife;
 
+    [Tooltip("A swirling push in units/s², different in every spot and changing over time: flames lick, smoke curls, embers drift. 0: off.")]
+    public float Turbulence;
+
+    [Tooltip("Size of the swirls in world units: small for flickering flames, large for slow smoke.")]
+    public float TurbulenceScale = 0.5f;
+
+    [Tooltip("How fast the swirls change.")]
+    public float TurbulenceSpeed = 1f;
+
     [Tooltip("Color (and opacity) at birth, blended to End Color over the particle's life.")]
     public Color StartColor = Color.White;
 
@@ -178,9 +200,13 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
     // ---------------------------------------------------------------- look
 
-    [Tooltip("Particle image or sprite sheet. Empty: a soft round dot.")]
+    [Tooltip("Particle image or sprite sheet. Empty: the built-in Image.")]
     [Asset(".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif")]
     public string Texture = "";
+
+    [Tooltip("A built-in image, for when no Texture is set: Soft Dot, Flame, Smoke or Spark.")]
+    [VisibleIf(nameof(Texture), "")]
+    public ParticleImage Image = ParticleImage.SoftDot;
 
     public ParticleBlend Blend = ParticleBlend.Alpha;
 
@@ -207,7 +233,7 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
 
     Particle[] _particles = [];
     int _count;
-    float _time, _emitDebt, _previewIdle;
+    float _time, _emitDebt, _previewIdle, _swirlTime;
     bool _emitting, _burstPending, _played;
     bool _isSubEmitter, _previewDriven;
     Vector3? _lastPosition;
@@ -318,6 +344,8 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     void Advance(float dt, ParticleSystem? onDeath, ParticleSystem? onHit)
     {
         float drag = 1f / (1f + Drag * dt);
+        _swirlTime += dt * TurbulenceSpeed;
+        float swirl = Turbulence * dt, frequency = 1f / MathF.Max(TurbulenceScale, 0.01f);
         for (int i = 0; i < _count; i++)
         {
             ref var p = ref _particles[i];
@@ -325,6 +353,7 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
             if (p.Age < p.Lifetime)
             {
                 p.Velocity.Y -= Gravity * dt;
+                if (swirl != 0) p.Velocity += Swirl(p.Position * frequency, _swirlTime + p.Lifetime * 17.3f) * swirl;
                 p.Velocity *= drag;
                 var step = p.Velocity * dt;
                 if (SpeedOverLife is { } speed) step *= speed.Evaluate(p.Age / p.Lifetime);
@@ -338,6 +367,15 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
             if (onDeath is { IsActive: true }) EmitFrom(onDeath, ToWorld(dead.Position), VelocityToWorld(dead.Velocity));
         }
     }
+
+    /// <summary>
+    /// A smooth flow of about unit strength that changes with <paramref name="t"/>. Each part of it doesn't depend on its
+    /// own axis, so nothing gathers in one spot or thins out (no sinks, no sources): it only stirs.
+    /// </summary>
+    internal static Vector3 Swirl(Vector3 p, float t) => new(
+        MathF.Sin(p.Y * 1.00f + t * 1.31f + 1.7f) * 0.6f + MathF.Sin(p.Z * 2.13f - t * 0.93f) * 0.4f,
+        MathF.Sin(p.Z * 1.07f + t * 1.13f + 4.1f) * 0.6f + MathF.Sin(p.X * 2.31f + t * 0.71f) * 0.4f,
+        MathF.Sin(p.X * 0.97f + t * 1.71f + 2.3f) * 0.6f + MathF.Sin(p.Y * 2.53f - t * 1.19f) * 0.4f);
 
     Vector3 ToWorld(Vector3 position) => Space == ParticleSpace.Local ? Vector3.Transform(position, Transform.WorldMatrix) : position;
     Vector3 VelocityToWorld(Vector3 v) => Space == ParticleSpace.Local ? Vector3.Transform(v, Transform.Rotation) : v;
@@ -583,7 +621,7 @@ public sealed class ParticleSystem : Component, IRenderer, IHasBounds, IEditorPr
     {
         if (_count == 0) return;
         var feature = ctx.Feature<ParticleFeature>();
-        var texture = ctx.Textures.Get(Texture) ?? feature.DefaultTexture;
+        var texture = (Texture.Length > 0 ? ctx.Textures.Get(Texture) : null) ?? feature.BuiltIn(Image);
 
         int cols = Math.Max(1, SheetColumns), rows = Math.Max(1, SheetRows), frames = cols * rows;
         float aspect = (texture.Width / (float)cols) / (texture.Height / (float)rows);

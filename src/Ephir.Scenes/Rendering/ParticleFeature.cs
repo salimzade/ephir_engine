@@ -184,6 +184,17 @@ public sealed class ParticleFeature : RenderFeature
     /// <summary>A soft round dot, used when a particle system has no texture.</summary>
     public Texture2D DefaultTexture { get; private set; } = null!;
 
+    readonly Dictionary<Components.ParticleImage, Texture2D> _builtIn = [];
+
+    /// <summary>A built-in image, made on first use.</summary>
+    public Texture2D BuiltIn(Components.ParticleImage image)
+    {
+        if (image == Components.ParticleImage.SoftDot) return DefaultTexture;
+        if (_builtIn.TryGetValue(image, out var texture)) return texture;
+        var pixels = ParticleImages.Make(image, ParticleImages.Size);
+        return _builtIn[image] = Texture2D.FromPixels(_device, ParticleImages.Size, ParticleImages.Size, pixels, TextureFilter.Linear, name: $"particle {image}");
+    }
+
     /// <summary>Particles drawn in the last frame, for stats.</summary>
     public int LastParticleCount { get; private set; }
 
@@ -346,6 +357,7 @@ public sealed class ParticleFeature : RenderFeature
         foreach (var p in _pipelines.Values) p.Dispose();
         _softShader?.Dispose();
         DefaultTexture?.Dispose();
+        foreach (var t in _builtIn.Values) t.Dispose();
         _globals?.Dispose();
         _shader?.Dispose();
     }

@@ -494,6 +494,20 @@ point **Emit On Hit** or **Emit On Death** at it: it emits its **Burst** there a
 **Soft particles.** **Softness** fades a particle out just in front of solid things, so smoke doesn't end in a hard line
 where it meets the ground.
 
+**Turbulence.** **Turbulence** gives particles a swirling push that differs from spot to spot and changes over time, so
+flames lick, smoke curls and embers drift instead of rising in straight lines. **Turbulence Scale** is the size of the
+swirls, **Turbulence Speed** how fast they change. It costs a few sines per particle.
+
+**Built-in images.** Without a **Texture**, **Image** picks one drawn by the engine: **Soft Dot**, **Flame**, **Smoke** or
+**Spark**. They are white; the colors over life tint them.
+
+**Fire.** **Create › Effects** has a whole **Torch fire**, **Campfire** or **Candle flame**: flames, smoke and embers as
+particle systems and a warm point light with a **Light Flicker**. The light wavers and drifts a little, so shadows quiver.
+The same menu, and **Ready effects…** in a Particle System's Inspector, give single effects: Torch Flame, Campfire Flame,
+Candle Flame, Smoke, Embers, Sparks and Magic. Tune them as you like afterwards. Fire is drawn with particles, not simulated:
+a torch is about 30 of them. In scripts: `ParticlePresets.CreateFire(scene, FireKind.Torch, parent)` and
+`ParticlePresets.Apply(system, "Smoke")`.
+
 ### Text and UI
 
 **World text.** A **Text Renderer** draws text in the world: name tags, damage numbers, signs. Fonts are signed
