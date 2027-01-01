@@ -229,18 +229,18 @@ public sealed class RenderModel : IDisposable
     readonly List<RenderMaterial> _materials = [];
     readonly List<RenderPart> _parts = [];
 
-    internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name)
+    internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name, string? asset = null)
     {
         Data = data;
-        var loaded = new Dictionary<(int, bool), Texture2D?>();
-        Texture2D? Texture(int index, bool linear = false)
+        var loaded = new Dictionary<ModelTextures.Use, Texture2D>();
+        foreach (var (use, image) in ModelTextures.Import(data, ModelTextures.Used(data), asset, device.SupportsBlockCompression, device.MaxTextureSize))
         {
-            if (index < 0 || index >= data.Textures.Count) return null;
-            if (loaded.TryGetValue((index, linear), out var texture)) return texture;
-            loaded[(index, linear)] = texture = LoadTexture(device, data.Textures[index], name, linear);
-            if (texture is not null) _textures.Add(texture);
-            return texture;
+            var t = data.Textures[use.Index];
+            var texture = Texture2D.FromImported(device, image, t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest, t.Repeat, $"{name} › {t.Name}", use.Linear);
+            loaded[use] = texture;
+            _textures.Add(texture);
         }
+        Texture2D? Texture(int index, bool linear = false) => loaded.GetValueOrDefault(new(index, linear));
         foreach (var m in data.Materials)
             _materials.Add(new RenderMaterial(device, program, m, Texture(m.BaseColorTexture) ?? white, white,
                 Texture(m.MetallicRoughnessTexture, linear: true), Texture(m.NormalTexture, linear: true)));
@@ -269,22 +269,6 @@ public sealed class RenderModel : IDisposable
     {
         int i = Data.FindMesh(key);
         return i >= 0 ? Meshes[i] : Meshes.Count > 0 ? Meshes[0] : null;
-    }
-
-    static Texture2D? LoadTexture(GraphicsDevice device, ModelTexture t, string model, bool linear)
-    {
-        if (t.Encoded is null) return null;
-        try
-        {
-            var settings = new TextureImportSettings { Smooth = t.Smooth, Mipmaps = t.Smooth, Repeat = t.Repeat };
-            var imported = TextureImporter.Import(t.Encoded, settings, canCompress: false);
-            return Texture2D.FromImported(device, imported, t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest, t.Repeat, $"{model} › {t.Name}", linear);
-        }
-        catch (Exception e)
-        {
-            Log.Warn($"{model}: texture '{t.Name}' could not be decoded: {e.Message}");
-            return null;
-        }
     }
 
     public void Dispose()

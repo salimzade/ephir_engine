@@ -119,8 +119,20 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>The GPU reads block-compressed (BC1–BC7) textures. True on nearly every desktop GPU.</summary>
     public bool SupportsBlockCompression { get; private set; }
 
+    /// <summary>The longest side a texture can have on this GPU: at least 8192.</summary>
+    public int MaxTextureSize { get; private set; } = 8192;
+
     void RequestDevice()
     {
+        // WebGPU gives every device the same modest limits unless more is asked for. Big scans need bigger buffers and textures.
+        SupportedLimits supported = default;
+        RequiredLimits required = default;
+        bool known = (bool)Api.AdapterGetLimits(Adapter, &supported);
+        if (known)
+        {
+            required.Limits = supported.Limits;
+            MaxTextureSize = (int)supported.Limits.MaxTextureDimension2D;
+        }
         var label = SilkMarshal.StringToPtr("Ephir Device");
         SupportsBlockCompression = Api.AdapterHasFeature(Adapter, FeatureName.TextureCompressionBC);
         var features = stackalloc FeatureName[1];
@@ -130,6 +142,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             Label = (byte*)label,
             RequiredFeatureCount = SupportsBlockCompression ? 1u : 0u,
             RequiredFeatures = features,
+            RequiredLimits = known ? &required : null,
         };
         nint result = 0;
         string? error = null;

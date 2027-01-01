@@ -22,6 +22,8 @@ public sealed class AssetPack
     // Music streams from the pack, so sounds are never compressed; the images are compressed already.
     static readonly HashSet<string> Stored = new(StringComparer.OrdinalIgnoreCase) { ".wav", ".ogg", ".png", ".jpg", ".jpeg", ".gif" };
 
+    const long BigFile = 16 << 20;
+
     readonly record struct Entry(long Offset, long PackedSize, long Size)
     {
         public bool Compressed => PackedSize != Size;
@@ -88,8 +90,10 @@ public sealed class AssetPack
             if (Stored.Contains(Path.GetExtension(name))) input.CopyTo(output);
             else
             {
+                // The best compression takes a minute for a big scan, and hardly makes it smaller.
+                var level = size > BigFile ? CompressionLevel.Optimal : CompressionLevel.SmallestSize;
                 using var packed = new MemoryStream();
-                using (var deflate = new DeflateStream(packed, CompressionLevel.SmallestSize, leaveOpen: true)) input.CopyTo(deflate);
+                using (var deflate = new DeflateStream(packed, level, leaveOpen: true)) input.CopyTo(deflate);
                 if (packed.Length < size) packed.WriteTo(output);
                 else
                 {

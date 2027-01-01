@@ -155,29 +155,29 @@ public static class TextureImporter
             (width, height) = (w, h);
         }
 
-        var levels = new List<byte[]> { rgba };
-        if (settings.Mipmaps)
-        {
-            int w = width, h = height;
-            while (w > 1 || h > 1)
-            {
-                int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
-                levels.Add(Resample(levels[^1], w, h, nw, nh));
-                (w, h) = (nw, nh);
-            }
-        }
-
         // The GPU wants whole 4×4 blocks for the biggest level.
-        if (!settings.Compress || !canCompress || width % 4 != 0 || height % 4 != 0)
-            return new ImportedTexture { Width = width, Height = height, Format = TexturePixelFormat.Rgba8, Levels = [.. levels] };
+        var format = TexturePixelFormat.Rgba8;
+        if (settings.Compress && canCompress && width % 4 == 0 && height % 4 == 0)
+            format = IsOpaque(rgba) ? TexturePixelFormat.Bc1 : TexturePixelFormat.Bc3;
 
-        bool opaque = true;
-        for (int i = 3; i < rgba.Length && opaque; i += 4) opaque = rgba[i] == 255;
-        var format = opaque ? TexturePixelFormat.Bc1 : TexturePixelFormat.Bc3;
-        var blocks = new byte[levels.Count][];
-        for (int i = 0; i < levels.Count; i++)
-            blocks[i] = BlockCompression.Encode(levels[i], Math.Max(1, width >> i), Math.Max(1, height >> i), format == TexturePixelFormat.Bc3);
-        return new ImportedTexture { Width = width, Height = height, Format = format, Levels = blocks };
+        // Each level is made from the one before it, which isn't needed any more once it is compressed.
+        var levels = new List<byte[]>();
+        for (int w = width, h = height; ;)
+        {
+            levels.Add(format == TexturePixelFormat.Rgba8 ? rgba : BlockCompression.Encode(rgba, w, h, format == TexturePixelFormat.Bc3));
+            if (!settings.Mipmaps || w == 1 && h == 1) break;
+            int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
+            rgba = Resample(rgba, w, h, nw, nh);
+            (w, h) = (nw, nh);
+        }
+        return new ImportedTexture { Width = width, Height = height, Format = format, Levels = [.. levels] };
+    }
+
+    static bool IsOpaque(byte[] rgba)
+    {
+        for (int i = 3; i < rgba.Length; i += 4)
+            if (rgba[i] != 255) return false;
+        return true;
     }
 
     /// <summary>Whether compression can be used for an image of this size (whole 4×4 blocks).</summary>
@@ -231,32 +231,11 @@ public static class TextureImporter
 
         var key = Key(assetPath, settings, canCompress);
         var cache = id is { } cacheId && CacheFolder is { } folder ? Path.Combine(folder, $"{cacheId:N}.etex") : null;
-        if (cache is not null && File.Exists(cache))
-        {
-            try
-            {
-                using var stream = File.OpenRead(cache);
-                if (ImportedTexture.Read(stream, key) is { } cached) return cached;
-            }
-            catch (IOException) { }
-        }
+        if (ReadCache(cache, key) is { } cached) return cached;
 
         var started = DateTime.UtcNow;
         var imported = Import(Assets.ReadBytes(assetPath), settings, canCompress);
-        if (cache is not null)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
-                using var stream = new MemoryStream();
-                imported.Write(stream, key);
-                SafeFile.WriteAllBytes(cache, stream.ToArray());
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Log.Warn($"Texture cache: could not write {cache}: {e.Message}");
-            }
-        }
+        WriteCache(cache, key, imported);
         Log.Info($"Imported {assetPath}: {imported.Width}×{imported.Height} {imported.Format}, {imported.Levels.Length} level(s) " +
                  $"in {(DateTime.UtcNow - started).TotalMilliseconds:0} ms");
         return imported;
@@ -272,6 +251,65 @@ public static class TextureImporter
         return stream.ToArray();
     }
 
+    /// <summary>Where a built game keeps an imported image that is inside another asset (a model) in its pack.</summary>
+    public static string PackedPath(Guid id, int part) => $".imported/{id:N}-{part}.etex";
+
+    /// <summary>
+    /// Imports an image that is inside another asset, such as a model's texture: from the pack or the cache like
+    /// <see cref="Load"/>, or now. What it was made from is known by its content, as the image has no file of its own.
+    /// </summary>
+    /// <param name="asset">The asset's id, or null to import without a cache.</param>
+    /// <param name="part">Which of the asset's images it is.</param>
+    public static ImportedTexture LoadEmbedded(Guid? asset, int part, byte[] file, TextureImportSettings settings, bool canCompress)
+    {
+        var key = EmbeddedKey(file, settings, canCompress);
+        if (Assets.IsPacked)
+        {
+            if (asset is { } packedId && Assets.Exists(PackedPath(packedId, part)))
+            {
+                using var stream = Assets.OpenRead(PackedPath(packedId, part));
+                if (ImportedTexture.Read(stream, key) is { } packed) return packed;
+            }
+            return Import(file, settings, canCompress);
+        }
+        var cache = asset is { } id && CacheFolder is { } folder ? Path.Combine(folder, $"{id:N}-{part}.etex") : null;
+        if (ReadCache(cache, key) is { } cached) return cached;
+        var imported = Import(file, settings, canCompress);
+        WriteCache(cache, key, imported);
+        return imported;
+    }
+
+    /// <summary>What an embedded image's import must have been made from, to be used again.</summary>
+    public static string EmbeddedKey(byte[] file, TextureImportSettings settings, bool canCompress) =>
+        $"v{ImporterVersion}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file))}|{settings.PixelKey}|{(canCompress ? "bc" : "rgba")}";
+
+    static ImportedTexture? ReadCache(string? cache, string key)
+    {
+        if (cache is null || !File.Exists(cache)) return null;
+        try
+        {
+            using var stream = File.OpenRead(cache);
+            return ImportedTexture.Read(stream, key);
+        }
+        catch (IOException) { return null; }
+    }
+
+    static void WriteCache(string? cache, string key, ImportedTexture imported)
+    {
+        if (cache is null) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+            using var stream = new MemoryStream();
+            imported.Write(stream, key);
+            SafeFile.WriteAllBytes(cache, stream.ToArray());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Texture cache: could not write {cache}: {e.Message}");
+        }
+    }
+
     // ---------------------------------------------------------------- resampling
 
     static readonly float[] ToLinear = Enumerable.Range(0, 256).Select(i =>
@@ -280,11 +318,48 @@ public static class TextureImporter
         return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
     }).ToArray();
 
-    static byte ToSrgb(float linear)
+    static byte ToSrgbExact(float linear)
     {
         linear = Math.Clamp(linear, 0f, 1f);
         float c = linear <= 0.0031308f ? linear * 12.92f : 1.055f * MathF.Pow(linear, 1 / 2.4f) - 0.055f;
         return (byte)Math.Clamp((int)MathF.Round(c * 255f), 0, 255);
+    }
+
+    const int SrgbSteps = 4096;
+
+    /// <summary>The sRGB value at the start of each of <see cref="SrgbSteps"/> equal steps of linear light.</summary>
+    static readonly byte[] SrgbStart = Enumerable.Range(0, SrgbSteps + 1).Select(i => ToSrgbExact((float)i / SrgbSteps)).ToArray();
+
+    /// <summary>The smallest linear light that rounds to each sRGB value; the last one is never reached.</summary>
+    static readonly float[] SrgbFrom = Enumerable.Range(0, 257).Select(value =>
+    {
+        if (value == 0) return 0f;
+        if (value == 256) return float.PositiveInfinity;
+        int low = 0, high = BitConverter.SingleToInt32Bits(1f); // positive floats are in the order of their bits
+        while (low < high)
+        {
+            int middle = low + (high - low) / 2;
+            if (ToSrgbExact(BitConverter.Int32BitsToSingle(middle)) >= value) high = middle;
+            else low = middle + 1;
+        }
+        return BitConverter.Int32BitsToSingle(low);
+    }).ToArray();
+
+    /// <summary>The same as <see cref="ToSrgbExact"/> without its slow power: looked up, then corrected.</summary>
+    internal static byte ToSrgb(float linear)
+    {
+        linear = Math.Clamp(linear, 0f, 1f);
+        int value = SrgbStart[(int)(linear * SrgbSteps)];
+        while (linear >= SrgbFrom[value + 1]) value++;
+        return (byte)value;
+    }
+
+    /// <summary>Runs <paramref name="row"/> for each row, on all cores when there is enough to do.</summary>
+    internal static void Rows(int count, long pixels, Action<int> row)
+    {
+        if (pixels < 128 * 128)
+            for (int i = 0; i < count; i++) row(i);
+        else Parallel.For(0, count, row);
     }
 
     /// <summary>
@@ -295,7 +370,12 @@ public static class TextureImporter
     {
         var result = new byte[newWidth * newHeight * 4];
         float sx = (float)width / newWidth, sy = (float)height / newHeight;
-        for (int y = 0; y < newHeight; y++)
+        if (width == newWidth * 2 && height == newHeight * 2)
+        {
+            Rows(newHeight, rgba.LongLength / 4, y => HalveRow(rgba, width, y, result.AsSpan(y * newWidth * 4, newWidth * 4)));
+            return result;
+        }
+        Rows(newHeight, rgba.LongLength / 4, y =>
         {
             float y0 = y * sy, y1 = Math.Min(height, y0 + Math.Max(1f, sy));
             for (int x = 0; x < newWidth; x++)
@@ -328,8 +408,39 @@ public static class TextureImporter
                 }
                 result[o + 3] = weight > 0 ? (byte)Math.Clamp((int)MathF.Round(a / weight * 255f), 0, 255) : (byte)0;
             }
-        }
+        });
         return result;
+    }
+
+    /// <summary>One row of <see cref="Resample"/> for half the size, where each new pixel is exactly four old ones.</summary>
+    static void HalveRow(byte[] rgba, int width, int y, Span<byte> to)
+    {
+        var upper = rgba.AsSpan(y * 2 * width * 4, width * 4);
+        var lower = rgba.AsSpan((y * 2 + 1) * width * 4, width * 4);
+        for (int o = 0; o < to.Length; o += 4)
+        {
+            float r = 0, g = 0, b = 0, a = 0;
+            Add(upper.Slice(o * 2, 4));
+            Add(upper.Slice(o * 2 + 4, 4));
+            Add(lower.Slice(o * 2, 4));
+            Add(lower.Slice(o * 2 + 4, 4));
+            if (a > 0)
+            {
+                to[o] = ToSrgb(r / a);
+                to[o + 1] = ToSrgb(g / a);
+                to[o + 2] = ToSrgb(b / a);
+            }
+            to[o + 3] = (byte)Math.Clamp((int)MathF.Round(a / 4 * 255f), 0, 255);
+
+            void Add(ReadOnlySpan<byte> pixel)
+            {
+                float alpha = pixel[3] / 255f;
+                r += ToLinear[pixel[0]] * alpha;
+                g += ToLinear[pixel[1]] * alpha;
+                b += ToLinear[pixel[2]] * alpha;
+                a += alpha;
+            }
+        }
     }
 }
 
@@ -342,8 +453,9 @@ public static class BlockCompression
         int bw = (width + 3) / 4, bh = (height + 3) / 4;
         int blockSize = alpha ? 16 : 8;
         var output = new byte[bw * bh * blockSize];
-        Span<byte> block = stackalloc byte[64];
-        for (int by = 0; by < bh; by++)
+        TextureImporter.Rows(bh, (long)width * height, by =>
+        {
+            Span<byte> block = stackalloc byte[64];
             for (int bx = 0; bx < bw; bx++)
             {
                 for (int y = 0; y < 4; y++)
@@ -364,6 +476,7 @@ public static class BlockCompression
                 }
                 else EncodeColor(block, dst, allowTransparent: true);
             }
+        });
         return output;
     }
 

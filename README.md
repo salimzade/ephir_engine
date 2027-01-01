@@ -350,6 +350,25 @@ GetComponent<SpriteRenderer>()!.OwnMaterial().Set("amount", 0.5f);
 
 `Scenes/Village.scene` in the sandbox has water, leaves in the wind, and a shader that dissolves a sphere and a sprite.
 
+### Models and photo scans
+
+Put a `.glb` or `.gltf` into `Assets` and drag it into the scene. Large models such as photo scans of halls and buildings work
+too: compressed meshes (Draco, meshopt, quantized values) are unpacked by the engine itself, on every platform.
+
+Color textures with a side of 2048 pixels or more are block-compressed, with mipmaps: an eighth of the memory (a quarter when
+see-through). That takes a few seconds the first time; the result is kept in `.ephir/cache`, and a built game has it in its
+pack. Normal and roughness maps are not compressed. To change this for a model, edit the `.meta` file next to it:
+
+```json
+"model": { "compressTextures": true, "maxTextureSize": 4096 }
+```
+
+`maxTextureSize` scales larger textures down (0, the default, keeps their size); textures larger than the GPU can take are
+always scaled down. For a scan, which has its light in the texture already, a material with **Shading** Unlit shows it as it was.
+
+Not supported: textures stored only as WebP or KTX2 (Basis), and shape keys. A model is loaded in one go while the game waits,
+and a `MeshCollider` on millions of triangles takes many seconds: use a simplified mesh for collisions.
+
 ### Animated models
 
 A model placed from a `.glb` with animations gets a **Model Animator**. It plays the file's animations (in Blender: actions)
