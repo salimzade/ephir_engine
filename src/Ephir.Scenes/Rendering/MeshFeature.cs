@@ -39,20 +39,22 @@ struct MeshGlobals
     public Vector4 Counts;
     /// <summary>xyz: the way to an orthographic camera.</summary>
     public Vector4 View;
+    /// <summary>See <see cref="Render2D.FogSettings"/>.</summary>
+    public Vector4 FogColor, Fog;
     public GpuLights Lights;
     public GpuShadowViews Shadows;
 
-    /// <summary>
-    /// What the context's camera and lights give. A cool sky and a dark ground below, for what no light reaches.
-    /// </summary>
+    /// <summary>What the context's camera, lights and surroundings give.</summary>
     public static MeshGlobals For(RenderContext ctx) => new()
     {
         ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
-        Sky = new Vector4(0.42f, 0.47f, 0.56f, 0),
-        Ground = new Vector4(0.2f, 0.18f, 0.16f, 0),
+        Sky = new Vector4(ctx.Environment.AmbientSky, 0),
+        Ground = new Vector4(ctx.Environment.AmbientGround, 0),
         Camera = new Vector4(ctx.Camera.Position, ctx.Time),
         Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, 0, 0),
         View = new Vector4(-ctx.Camera.Forward, 0),
+        FogColor = ctx.Environment.Fog.Color,
+        Fog = ctx.Environment.Fog.Params,
         Lights = ctx.Lights.Lights,
         Shadows = ctx.Shadows.Plan.Views,
     };
@@ -60,7 +62,7 @@ struct MeshGlobals
 
 /// <summary>
 /// Meshes (<see cref="Components.MeshRenderer"/>): copies of the same part with the same material are drawn
-/// in one instanced call. Lit by the scene's <see cref="Components.Light"/>s and a fixed sky/ground ambient.
+/// in one instanced call. Lit by the scene's <see cref="Components.Light"/>s and the soft light of its <see cref="Components.SceneEnvironment"/>.
 /// </summary>
 public abstract class MeshFeatureBase : RenderFeature
 {

@@ -24,9 +24,9 @@ public sealed class SpriteEffect
 /// </summary>
 public static partial class SpriteShader
 {
-    const string Library = """
+    const string Library = FogSettings.Wgsl + """
 
-        struct EphirGlobals { view_proj: mat4x4<f32>, camera: vec4<f32>, params: vec4<f32> };
+        struct EphirGlobals { view_proj: mat4x4<f32>, camera: vec4<f32>, params: vec4<f32>, fog_color: vec4<f32>, fog: vec4<f32> };
         @group(0) @binding(0) var<uniform> ephir_g: EphirGlobals;
         @group(1) @binding(0) var ephir_tex: texture_2d<f32>;
         @group(1) @binding(1) var ephir_smp: sampler;
@@ -67,7 +67,11 @@ public static partial class SpriteShader
         fn base_color(i: FsIn) -> vec4<f32> { return base_color_at(i, i.uv); }
         fn surface_normal(i: FsIn) -> vec3<f32> { return i.normal; }
         fn clip_alpha(alpha: f32) { if (alpha < ephir_g.params.x) { discard; } }
-        fn shade(i: FsIn, color: vec4<f32>) -> vec4<f32> { return color; }
+        // The color as it looks through the fog between the surface and the camera.
+        fn apply_fog(i: FsIn, color: vec4<f32>) -> vec4<f32> {
+            return vec4<f32>(ephir_fogged(color.rgb, distance(i.world, ephir_g.camera.xyz), ephir_g.fog_color, ephir_g.fog, ephir_g.params.y), color.a);
+        }
+        fn shade(i: FsIn, color: vec4<f32>) -> vec4<f32> { return apply_fog(i, color); }
 
         """;
 

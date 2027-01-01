@@ -31,6 +31,10 @@ public readonly unsafe struct BindingEntry
     public static BindingEntry ComparisonSampler(uint binding, DepthTextureArray array) =>
         new(new BindGroupEntry { Binding = binding, Sampler = array.Sampler });
 
+    /// <summary>Smooth and repeating, whatever the texture's own settings are.</summary>
+    public static BindingEntry SmoothSampler(uint binding, Texture2D texture) =>
+        new(new BindGroupEntry { Binding = binding, Sampler = texture.SmoothSampler });
+
     public static BindingEntry Sampler(uint binding, Texture2D texture) =>
         new(new BindGroupEntry { Binding = binding, Sampler = texture.Sampler });
 }

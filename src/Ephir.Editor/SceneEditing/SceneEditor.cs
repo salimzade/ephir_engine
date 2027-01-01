@@ -315,7 +315,11 @@ sealed partial class SceneEditor : IDisposable
             var scene = new Scene(name) { Path = path };
             var cam = scene.CreateEntity("Main Camera");
             cam.AddComponent<SceneCamera>().ApplyStyle(style ?? GameSettings.Current.Style);
-            if ((style ?? GameSettings.Current.Style) == GameStyle.ThreeD) Light.CreateSun(scene);
+            if ((style ?? GameSettings.Current.Style) == GameStyle.ThreeD)
+            {
+                Light.CreateSun(scene);
+                SceneEnvironment.Create(scene);
+            }
             Replace(scene);
             Scene.Name = name;
             _game.SaveScene(path);
@@ -439,6 +443,20 @@ sealed partial class SceneEditor : IDisposable
         }
         if (parent is null) e.Transform.Position = SpawnPoint + new Vector3(0, LooksAtXY(_viewCamera) ? 0 : type == LightType.Point ? 2 : 4, 0);
         Select(e);
+    }
+
+    /// <summary>Selects the scene's environment, and adds one first if there is none: only one counts.</summary>
+    public void CreateEnvironment(Entity? parent)
+    {
+        if (Scene.All().FirstOrDefault(e => e.GetComponent<SceneEnvironment>() is not null) is { } existing)
+        {
+            Select(existing);
+            return;
+        }
+        RecordChange();
+        var created = SceneEnvironment.Create(Scene).Entity;
+        if (parent is not null) created.SetParent(parent, keepWorldPosition: false);
+        Select(created);
     }
 
     public void Duplicate(Entity e)

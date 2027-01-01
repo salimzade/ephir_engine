@@ -58,6 +58,7 @@ public sealed class RenderContext
     public float Time => (float)(_renderer.Time % 3600);
 
     internal LightSet Lights { get; } = new();
+    internal EnvironmentState Environment { get; } = new();
     internal ShadowMaps Shadows => _renderer.Shadows;
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
@@ -168,6 +169,7 @@ public sealed class SceneRenderer : IDisposable
         _ctx.Camera = camera;
         _ctx.Scene = scene;
         _ctx.IsEditorView = editorView;
+        _ctx.Environment.Collect(scene, clear, camera.Projection == CameraProjection.Perspective, Textures);
 
         foreach (var r in scene.ComponentsOf<IRenderer>())
         {
@@ -176,6 +178,7 @@ public sealed class SceneRenderer : IDisposable
             catch (Exception e) { scene.ReportError(c, e, "Render"); }
         }
         extra?.Invoke(_ctx);
+        if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
         _ctx.Lights.Collect(scene, camera.Target);
 
         foreach (var feature in _active)

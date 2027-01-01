@@ -21,7 +21,7 @@
             "Enabled": true,
             "Projection": "Perspective",
             "Yaw": 30,
-            "Pitch": 25,
+            "Pitch": 14,
             "OrthoSize": 10,
             "Distance": 11,
             "FieldOfView": 60,
@@ -388,6 +388,45 @@
             "Enabled": true,
             "Texture": "Sprites/hero.png#2016213883144fdaa094f46d63771d48",
             "Material": "Materials/Dissolve.mat#c6aed3a258c2dffc68f5324856565378"
+          }
+        }
+      ]
+    },
+    {
+      "id": "57b1c69ae2b44f7c8273e23b2202c8bd",
+      "name": "Environment",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SceneEnvironment",
+          "data": {
+            "Enabled": true,
+            "Sky": "Gradient",
+            "SkyColor": [0.16, 0.28, 0.58, 1],
+            "HorizonColor": [0.95, 0.62, 0.42, 1],
+            "GroundColor": [0.3, 0.26, 0.28, 1],
+            "SunSize": 4,
+            "Panorama": "",
+            "SkyRotation": 0,
+            "SkyBrightness": 1,
+            "Ambient": "Sky",
+            "AmbientSky": [0.42, 0.47, 0.56, 1],
+            "AmbientGround": [0.2, 0.18, 0.16, 1],
+            "AmbientIntensity": 1,
+            "Fog": "Exponential",
+            "FogColor": [0.8, 0.56, 0.45, 1],
+            "FogStart": 20,
+            "FogEnd": 120,
+            "FogDensity": 0.02,
+            "FogOnSky": 1
           }
         }
       ]

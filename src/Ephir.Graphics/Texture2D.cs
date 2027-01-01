@@ -20,6 +20,8 @@ public sealed unsafe class Texture2D : IDisposable
     internal WgpuTexture* Handle { get; private set; }
     internal TextureView* View { get; private set; }
     internal Sampler* Sampler { get; private set; }
+    Sampler* _smooth;
+    internal Sampler* SmoothSampler => _smooth is null ? _smooth = CreateSampler(_device, TextureFilter.Linear, repeat: true, LevelCount > 1) : _smooth;
 
     public int Width { get; }
     public int Height { get; }
@@ -230,6 +232,8 @@ public sealed unsafe class Texture2D : IDisposable
     {
         if (Handle is null) return;
         _device.Api.SamplerRelease(Sampler);
+        if (_smooth is not null) _device.Api.SamplerRelease(_smooth);
+        _smooth = null;
         _device.Api.TextureViewRelease(View);
         _device.Api.TextureRelease(Handle);
         Handle = null;
