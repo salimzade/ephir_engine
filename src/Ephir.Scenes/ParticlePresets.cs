@@ -139,7 +139,7 @@ public static class ParticlePresets
         var flicker = glow.AddComponent<LightFlicker>();
         flicker.Amount = kind == FireKind.Candle ? 0.2f : 0.3f;
         flicker.Speed = kind switch { FireKind.Campfire => 5f, FireKind.Candle => 10f, _ => 8f };
-        flicker.Wander = 0.02f * size;
+        // No Wander: a light with shadows that moves redraws them every frame.
         return fire;
     }
 

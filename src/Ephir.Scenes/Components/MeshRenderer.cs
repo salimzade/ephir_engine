@@ -35,7 +35,7 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     [Tooltip("Throw shadows from lights that have them. Turn it off for a lamp shade with the light inside.")]
     public bool CastShadows = true;
 
-    [Tooltip("It never moves: a Baked Light works out the light in every spot of it. Everything else takes its light from the probes.")]
+    [Tooltip("It never moves: it is drawn merged with the other static meshes that look the same (fewer draw calls), and a Baked Light works out the light in every spot of it. Everything else takes its light from the probes.")]
     public bool Static;
 
     /// <summary>The mesh it draws and its model, or null when the model is missing.</summary>
@@ -61,8 +61,12 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
             var world = Transform.WorldMatrix;
             SkinnedPose pose = default;
             if (Skeleton(model.Data, mesh.Source) is { } skeleton) pose = skeleton.Pose(ctx.Joints, ref world);
-            ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose,
-                Static && pose.FirstJoint == 0 ? ctx.Baked.PartsOf(Entity.Id, mesh, world) : null, _own is null ? SlotMaterials() : null);
+            var baked = Static && pose.FirstJoint == 0 ? ctx.Baked.PartsOf(Entity.Id, mesh, world) : null;
+            var slots = _own is null ? SlotMaterials() : null;
+            // It never moves: merged with the other static meshes that look the same, for fewer draw calls.
+            if (Static && pose.FirstJoint == 0 && baked is null && _own is null &&
+                ctx.StaticBatches.Take(Entity.Id, mesh, world, Tint, Materials.Pick(null, Material), slots, CastShadows)) return;
+            ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose, baked, slots);
         }
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));

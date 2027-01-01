@@ -37,6 +37,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>Total GPU validation errors so far. Used to detect failed resource creation.</summary>
     public int ErrorCount => _errorCount;
 
+    /// <summary>What the last whole frame drew: draw calls and triangles, in every pass (shadows too).</summary>
+    public RenderStats Stats { get; } = new();
+
     /// <summary>The message of the latest GPU validation error, e.g. why a shader didn't compile.</summary>
     public string? LastError { get; private set; }
 
@@ -229,6 +232,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// </summary>
     public bool TryBeginFrame(out Frame frame)
     {
+        Stats.NextFrame();
         frame = _frame;
         if (Width == 0 || Height == 0) return false;
         if (_surfaceNeedsConfigure) Configure(Width, Height);

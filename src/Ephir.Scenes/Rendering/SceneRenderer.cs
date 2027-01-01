@@ -71,6 +71,7 @@ public sealed class RenderContext
     internal JointBuffer Joints => _renderer.Joints;
     internal ReflectionMaps Reflections => _renderer.Reflections;
     internal BakedMaps Baked => _renderer.Baked;
+    internal StaticBatches StaticBatches => _renderer.StaticBatches;
     /// <summary>What is being drawn is a picture for the <see cref="ReflectionMaps"/>.</summary>
     internal bool IsReflection { get; set; }
 
@@ -128,6 +129,14 @@ public sealed class RenderContext
         }
     }
 
+    /// <summary>One part with a material already on the GPU.</summary>
+    internal void DrawPart(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial look, bool castShadows)
+    {
+        int light = part.LightKind == 0 ? Baked.Add(Vector3.Transform(part.Center, world)) : 0;
+        MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
+        feature.Add(part, world, tint, look, castShadows, default, Math.Max(light, 0));
+    }
+
     /// <summary>A line hidden behind solid geometry.</summary>
     public void DrawLine(Vector3 a, Vector3 b, Color color) => Feature<LineFeature>().Add(a, b, color);
 
@@ -160,6 +169,7 @@ public sealed class SceneRenderer : IDisposable
         Reflections = new ReflectionMaps(device);
         Baked = new BakedMaps(device);
         Shadows = new ShadowMaps(device, Joints, Reflections, Baked);
+        StaticBatches = new StaticBatches(device, Materials);
         _post = new PostProcessor(device, Materials, textures);
         _ctx = new RenderContext(this);
     }
@@ -173,6 +183,8 @@ public sealed class SceneRenderer : IDisposable
     internal JointBuffer Joints { get; }
     internal ReflectionMaps Reflections { get; }
     internal BakedMaps Baked { get; }
+    /// <summary>Merges static meshes that look the same, for fewer draw calls.</summary>
+    public StaticBatches StaticBatches { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
     /// <summary>Whether the editor's scene view shows <see cref="Components.PostProcessing"/> and screen effects.</summary>
@@ -247,12 +259,14 @@ public sealed class SceneRenderer : IDisposable
         _ctx.IsEditorView = editorView;
         _ctx.Environment.Collect(scene, clear, camera.Projection == CameraProjection.Perspective, Textures);
 
+        StaticBatches.Begin();
         foreach (var r in scene.ComponentsOf<IRenderer>())
         {
             if (r is not Component { IsActive: true, IsRemoved: false } c) continue;
             try { r.Render(_ctx); }
             catch (Exception e) { scene.ReportError(c, e, "Render"); }
         }
+        StaticBatches.Finish(_ctx);
         extra?.Invoke(_ctx);
         if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
 
@@ -311,6 +325,7 @@ public sealed class SceneRenderer : IDisposable
         Shadows.Dispose();
         Reflections.Dispose();
         Baked.Dispose();
+        StaticBatches.Dispose();
         _post.Dispose();
         Joints.Dispose();
     }

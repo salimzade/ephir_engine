@@ -247,6 +247,14 @@ of a scene without lights has none.
   only those are drawn again. So lamps that hang still are cheap; a lamp that moves, and the sun of a camera that moves, are not.
 - What is out of sight isn't drawn. That goes for parts of a big mesh too, such as a scanned building: it is split into blocks
   when it is loaded. Meshes with a shader that moves vertices (`vs_main`) are always drawn whole.
+- **Static** on a Mesh Renderer says that it never moves. Static meshes that look the same (same material, tint and
+  shadows, also from different model files) are merged into a few big ones, so a room of many small props is a handful of
+  draw calls. Models whose files each carry a copy of one texture (a palette) share it on the GPU. While static things are
+  being moved in the editor they are drawn one by one, and merged again a moment after. Transparent meshes, shaders of your
+  own, bones, baked light and big meshes aren't merged. In Dungeon Hero, 71 static pieces took the frame from 444 draw calls
+  to 317 (106 → 122 fps on a GTX 1050). The **Stats** panel shows draw calls and triangles.
+- A **Light Flicker** with **Wander** moves its light, and a moving light with shadows draws them again every frame: leave
+  Wander at 0 for lamps with shadows.
 
 ```csharp
 var torch = GetComponent<Light>()!;

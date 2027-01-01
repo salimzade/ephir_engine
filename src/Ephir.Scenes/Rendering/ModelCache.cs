@@ -11,6 +11,10 @@ public sealed class ModelCache : IDisposable
     readonly TextureCache _textures;
     readonly MaterialCache _materials;
     readonly Dictionary<ModelData, RenderModel> _models = [];
+    readonly SharedTextures _shared = new();
+
+    /// <summary>Textures on the GPU for all models; fewer than they have when files share the same image.</summary>
+    internal int TextureCount => _shared.Count;
     RenderModel? _primitives;
     double _lastPoll;
     const long BigLoad = 64 << 20;
@@ -34,7 +38,7 @@ public sealed class ModelCache : IDisposable
         {
             var path = AssetDatabase.Resolve(name).Replace('\\', '/');
             long before = GC.GetTotalAllocatedBytes();
-            _models[data] = model = new RenderModel(_device, _materials.MeshProgram, data, _textures.White, path, path);
+            _models[data] = model = new RenderModel(_device, _materials.MeshProgram, data, _textures.White, path, path, _shared);
             // A big scan leaves up to a gigabyte of decoded images behind, and the game may not allocate enough to clean them up for minutes.
             if (GC.GetTotalAllocatedBytes() - before > BigLoad) GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         }

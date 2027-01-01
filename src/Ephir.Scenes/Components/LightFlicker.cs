@@ -16,8 +16,8 @@ public sealed class LightFlicker : Component
     [Tooltip("How fast it wavers: 2 a slow campfire glow, 8 a torch, 15 a nervous candle.")]
     [Range(0.1f, 30f)] public float Speed = 8f;
 
-    [Tooltip("How far the light drifts about in world units, so that the shadows it throws quiver. 0: it stays.")]
-    [Range(0f, 0.5f)] public float Wander = 0.03f;
+    [Tooltip("How far the light drifts about in world units, so that the shadows it throws quiver. 0: it stays. A light with shadows that moves draws its shadows again every frame: it costs.")]
+    [Range(0f, 0.5f)] public float Wander;
 
     [Tooltip("Random seed. 0: different for every light, so a row of torches doesn't flicker in step.")]
     public int Seed;

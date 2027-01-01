@@ -118,7 +118,12 @@ public abstract class EphirGame : IDisposable
         var path = Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT");
         if (string.IsNullOrEmpty(path)) return;
         int at = int.TryParse(Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_FRAME"), out var n) ? n : 90;
-        if (frame == at) Screenshot(path);
+        if (frame == at)
+        {
+            Screenshot(path);
+            var stats = Graphics.Stats;
+            Log.Info($"Frame {frame}: {stats.DrawCalls} draw calls, {stats.Instances} copies, {stats.Triangles:N0} triangles, {Time.Fps:0} fps");
+        }
         else if (frame == at + 2 && ExitsAfterScreenshot) Exit();
     }
 

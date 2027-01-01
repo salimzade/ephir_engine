@@ -46,6 +46,8 @@ public sealed class RenderMaterial : IDisposable
     bool _cutout;
     int _changes;
     readonly MaterialUniform _values;
+    /// <summary>What the uniform holds now.</summary>
+    MaterialUniform _current;
 
     /// <summary>A model's own material.</summary>
     internal RenderMaterial(GraphicsDevice device, ShaderProgram program, ModelMaterial material, Texture2D texture, Texture2D white,
@@ -77,6 +79,7 @@ public sealed class RenderMaterial : IDisposable
         };
         _uniform = new UniformBuffer<MaterialUniform>(device);
         _uniform.Write(_values);
+        _current = _values;
     }
 
     /// <summary>
@@ -111,6 +114,22 @@ public sealed class RenderMaterial : IDisposable
 
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
     public ModelMaterial Source { get; }
+
+    /// <summary>Its meshes can be merged into one with others (see <see cref="StaticBatches"/>): solid, and no shader of its own that could use where the object is.</summary>
+    internal bool CanBatch => !Transparent && !_program.Custom && !_program.MovesVertices && _bindings is null;
+
+    /// <summary>Draws exactly as <paramref name="other"/> does: same shader, textures, blending and values.</summary>
+    internal bool SameLook(RenderMaterial other) =>
+        ReferenceEquals(this, other) ||
+        _program == other._program && _blend == other._blend && DoubleSided == other.DoubleSided && _cutout == other._cutout &&
+        _bindings is null && other._bindings is null && _smooth == other._smooth && _sampled == other._sampled &&
+        _texture == other._texture && _surfaceMap == other._surfaceMap && _normalMap == other._normalMap && _occlusionMap == other._occlusionMap &&
+        _current.BaseColor == other._current.BaseColor && _current.Emissive == other._current.Emissive && _current.Params == other._current.Params &&
+        _current.Surface == other._current.Surface && _current.UvU == other._current.UvU && _current.UvV == other._current.UvV &&
+        _current.Extra == other._current.Extra;
+
+    /// <summary>Equal for materials with the <see cref="SameLook"/>.</summary>
+    internal int LookHash => HashCode.Combine(_program, _texture, _current.BaseColor, _current.Surface, _current.Params, _current.Emissive);
     public bool Transparent => _blend != BlendMode.Opaque;
     public bool DoubleSided { get; }
     internal bool IsDisposed { get; private set; }
@@ -140,12 +159,12 @@ public sealed class RenderMaterial : IDisposable
         _cutout = !failed && material.Blend == MaterialBlend.Cutout;
         if (failed)
         {
-            _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, (float)MaterialShading.Unlit, DoubleSided ? 1 : 0) });
+            _uniform.Write(_current = new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, (float)MaterialShading.Unlit, DoubleSided ? 1 : 0) });
             return;
         }
         var look = maps.Color is null ? _own!._values : new MaterialUniform { BaseColor = Vector4.One, UvU = Vector4.UnitX, UvV = Vector4.UnitY };
         Color c = material.Color, e = material.Emissive;
-        _uniform.Write(new MaterialUniform
+        _uniform.Write(_current = new MaterialUniform
         {
             BaseColor = look.BaseColor * new Vector4(c.R, c.G, c.B, c.A),
             Emissive = look.Emissive + new Vector4(e.R, e.G, e.B, 0),
@@ -221,6 +240,7 @@ public sealed class RenderPart : IDisposable
         IndexCount = (uint)part.Indices.Length;
         Material = material;
         Slot = part.Material;
+        Source = part;
         Center = (part.Min + part.Max) * 0.5f;
         HalfSize = (part.Max - part.Min) * 0.5f;
     }
@@ -231,6 +251,7 @@ public sealed class RenderPart : IDisposable
     {
         (Vertices, Indices, Blocks, Joints, IndexCount) = (own.Vertices, own.Indices, own.Blocks, own.Joints, own.IndexCount);
         (Material, Slot, Center, HalfSize, Light, LightKind, _borrows) = (own.Material, own.Slot, own.Center, own.HalfSize, light, kind, true);
+        Source = own.Source;
     }
 
     readonly bool _borrows;
@@ -248,6 +269,8 @@ public sealed class RenderPart : IDisposable
     /// <summary>Pieces that can be drawn without the rest (see <see cref="MeshBlocks"/>); none for a part that is always drawn whole.</summary>
     internal MeshBlock[] Blocks { get; }
     public RenderMaterial Material { get; }
+    /// <summary>Its triangles on the CPU.</summary>
+    internal MeshPart Source { get; }
     /// <summary>Which of the model's materials it has (see <see cref="ModelData.Materials"/>), or -1 for none.</summary>
     public int Slot { get; }
     /// <summary>The middle of the part's box, for sorting transparent parts by distance.</summary>
@@ -329,14 +352,20 @@ public sealed class RenderModel : IDisposable
     readonly List<RenderMaterial> _materials = [];
     readonly List<RenderPart> _parts = [];
 
-    internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name, string? asset = null)
+    readonly SharedTextures? _shared;
+
+    internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name, string? asset = null,
+        SharedTextures? shared = null)
     {
         Data = data;
+        _shared = shared;
         var loaded = new Dictionary<ModelTextures.Use, Texture2D>();
         foreach (var (use, image) in ModelTextures.Import(data, ModelTextures.Used(data), asset, device.SupportsBlockCompression, device.MaxTextureSize))
         {
             var t = data.Textures[use.Index];
-            var texture = Texture2D.FromImported(device, image, t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest, t.Repeat, $"{name} › {t.Name}", use.Linear);
+            var filter = t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest;
+            var texture = shared?.Get(device, image, filter, t.Repeat, use.Linear, $"{name} › {t.Name}")
+                ?? Texture2D.FromImported(device, image, filter, t.Repeat, $"{name} › {t.Name}", use.Linear);
             loaded[use] = texture;
             _textures.Add(texture);
         }
@@ -382,7 +411,9 @@ public sealed class RenderModel : IDisposable
     {
         foreach (var p in _parts) p.Dispose();
         foreach (var m in _materials) m.Dispose();
-        foreach (var t in _textures) t.Dispose();
+        foreach (var t in _textures)
+            if (_shared is not null) _shared.Release(t);
+            else t.Dispose();
         _parts.Clear();
         _materials.Clear();
         _textures.Clear();

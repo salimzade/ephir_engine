@@ -79,6 +79,8 @@ sealed class StatsPanel
             W.KeyValue("Present mode", g.PresentMode.ToString());
             W.KeyValue("Window", $"{g.Width} × {g.Height}");
             W.KeyValue("Viewport", $"{viewportPixels.X:0} × {viewportPixels.Y:0}");
+            W.KeyValue("Draw calls", $"{g.Stats.DrawCalls:N0}  ({g.Stats.Instances:N0} copies)");
+            W.KeyValue("Triangles", g.Stats.Triangles.ToString("N0"));
             W.KeyValue("GPU errors", g.ErrorCount.ToString());
         });
     }
