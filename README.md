@@ -352,6 +352,14 @@ Transparent, Additive), shading, glow, double-sided. Pick it in the **Material**
 Select the file to edit it in the Inspector: the scene follows at once, the file is saved by itself, Ctrl+Z takes changes back.
 On a mesh it replaces all of the model's materials; without a texture of its own it keeps the model's texture and colors.
 
+A Mesh Renderer lists the model's own materials under **All Parts**, and each part can have a material of its own (the blade
+of a sword metal, the handle wood), which wins over All Parts there. The palette button next to each offers ready looks:
+**Matte**, **Satin**, **Glossy**, **Metal**, **Worn Metal**, **Toon**, **Unlit**, **Glowing**, **Glass**. A look makes a new
+`.mat` in `Assets/Materials` and opens it to tune. The same menu puts a material on that part of every copy of the model, or on
+every part with the same name in the scene (models exported together often share one, a texture atlas). You can also drop a
+`.mat` from Assets on an object in the viewport: the part under the mouse gets it. In scripts: `renderer.SetPartMaterial(slot,
+"Materials/Steel.mat")`, `renderer.Parts`, `MaterialPresets.Create("Metal")`.
+
 **Shading** decides how a mesh answers to light. **PBR** is realistic, from **Metallic** and **Roughness**; models bring their
 own values, roughness, normal and occlusion textures from Blender. A material can have its own: **Normal Map** (OpenGL, green is
 up), **Surface Map** (green roughness, blue metallic) and **Occlusion Map** (red), as in glTF. **Toon** has a few flat **Steps** of light. **Unlit** is always fully

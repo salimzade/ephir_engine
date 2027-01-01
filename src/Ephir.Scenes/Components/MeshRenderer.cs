@@ -19,8 +19,15 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     [Tooltip("Which mesh of the model to draw, by name (or #index when names repeat). Without a model: Cube, Sphere, Cylinder or Plane.")]
     public string Mesh = "Cube";
 
-    [Asset(Scenes.Material.Extension), Tooltip("Replaces the model's own materials. One without a texture keeps the model's texture and colors. Empty: the model as it is.")]
+    [Asset(Scenes.Material.Extension), HideInInspector, Tooltip("Replaces all of the model's own materials. One without a texture keeps the model's texture and colors. Empty: the model as it is.")]
     public string Material = "";
+
+    /// <summary>
+    /// A material for each of the model's own ones, by their place in the model ("" keeps it): paints one part, such as the
+    /// blade of a sword, and wins over <see cref="Material"/> there. Set them with <see cref="SetPartMaterial"/>.
+    /// </summary>
+    [Asset(Scenes.Material.Extension), HideInInspector]
+    public List<string> PartMaterials = [];
 
     [Tooltip("Multiplies the material's color.")]
     public Color Tint = Color.White;
@@ -55,10 +62,98 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
             SkinnedPose pose = default;
             if (Skeleton(model.Data, mesh.Source) is { } skeleton) pose = skeleton.Pose(ctx.Joints, ref world);
             ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose,
-                Static && pose.FirstJoint == 0 ? ctx.Baked.PartsOf(Entity.Id, mesh, world) : null);
+                Static && pose.FirstJoint == 0 ? ctx.Baked.PartsOf(Entity.Id, mesh, world) : null, _own is null ? SlotMaterials() : null);
         }
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));
+    }
+
+    Material?[]? _slots;
+
+    /// <summary>The materials of <see cref="PartMaterials"/>, or null when none is set.</summary>
+    Material?[]? SlotMaterials()
+    {
+        var parts = PartMaterials;
+        if (parts is null || parts.Count == 0) return null;
+        if (_slots?.Length != parts.Count) _slots = new Material?[parts.Count];
+        for (int i = 0; i < parts.Count; i++)
+            _slots[i] = string.IsNullOrWhiteSpace(parts[i]) ? null : Materials.Get(parts[i]) ?? Scenes.Material.Missing;
+        return _slots;
+    }
+
+    // ---------------------------------------------------------------- parts
+
+    /// <summary>
+    /// The model's own materials that the drawn mesh has, by their place in the model: the parts that can each have
+    /// their own material. None for a built-in shape.
+    /// </summary>
+    public IReadOnlyList<int> Parts
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(Model) || Source is not { } source) return [];
+            return source.Mesh.Parts.Select(p => p.Material).Where(m => m >= 0 && m < source.Model.Materials.Count).Distinct().Order().ToList();
+        }
+    }
+
+    /// <summary>The name the model gives one of its materials, or "Part N" when it gives none.</summary>
+    public string PartName(int slot) =>
+        Data is { } data && slot >= 0 && slot < data.Materials.Count && data.Materials[slot].Name.Length > 0 ? data.Materials[slot].Name : $"Part {slot + 1}";
+
+    /// <summary>The material in the place of one of the model's own, or "" when it keeps it.</summary>
+    public string PartMaterial(int slot) => PartMaterials is { } list && slot >= 0 && slot < list.Count ? list[slot] ?? "" : "";
+
+    /// <summary>Puts a material (a .mat asset, or "" for the model's own) in the place of one of the model's materials.</summary>
+    public void SetPartMaterial(int slot, string assetPath)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        var list = new List<string>(PartMaterials ?? []);
+        while (list.Count <= slot) list.Add("");
+        list[slot] = assetPath ?? "";
+        while (list.Count > 0 && string.IsNullOrEmpty(list[^1])) list.RemoveAt(list.Count - 1);
+        PartMaterials = list;
+    }
+
+    /// <summary>
+    /// Which part of the mesh a ray hits first, by its triangles: the slot of its material (see <see cref="Parts"/>), or
+    /// -1 for a mesh without materials. Null when the ray misses, and for meshes that bones move.
+    /// </summary>
+    public (int Slot, float Distance)? RaycastPart(Ray ray)
+    {
+        if (Source is not { } source || Skeleton(source.Model, source.Mesh) is not null) return null;
+        if (!Matrix4x4.Invert(Transform.WorldMatrix, out var inverse)) return null;
+        var origin = Vector3.Transform(ray.Origin, inverse);
+        var direction = Vector3.TransformNormal(ray.Direction, inverse); // not normalized: distances stay the world's
+        (int, float)? best = null;
+        foreach (var part in source.Mesh.Parts)
+        {
+            var (v, idx) = (part.Vertices, part.Indices);
+            for (int i = 0; i + 2 < idx.Length; i += 3)
+            {
+                if (idx[i] >= v.Length || idx[i + 1] >= v.Length || idx[i + 2] >= v.Length) continue;
+                if (HitTriangle(origin, direction, v[idx[i]].Position, v[idx[i + 1]].Position, v[idx[i + 2]].Position) is { } t &&
+                    (best is null || t < best.Value.Item2))
+                    best = (part.Material >= 0 && part.Material < source.Model.Materials.Count ? part.Material : -1, t);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Möller–Trumbore, both sides: how far along the ray it hits the triangle, or null.</summary>
+    static float? HitTriangle(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 ab = b - a, ac = c - a, p = Vector3.Cross(direction, ac);
+        float det = Vector3.Dot(ab, p);
+        if (MathF.Abs(det) < 1e-12f) return null;
+        float inv = 1f / det;
+        var s = origin - a;
+        float u = Vector3.Dot(s, p) * inv;
+        if (u < 0 || u > 1) return null;
+        var q = Vector3.Cross(s, ab);
+        float w = Vector3.Dot(direction, q) * inv;
+        if (w < 0 || u + w > 1) return null;
+        float t = Vector3.Dot(ac, q) * inv;
+        return t >= 0 ? t : null;
     }
 
     Skeleton? _skeleton;

@@ -220,6 +220,7 @@ public sealed class RenderPart : IDisposable
         if (part.Skin is { Length: > 0 }) Joints = GpuBuffer.Create<SkinVertex>(device, BufferKind.Vertex, part.Skin, label);
         IndexCount = (uint)part.Indices.Length;
         Material = material;
+        Slot = part.Material;
         Center = (part.Min + part.Max) * 0.5f;
         HalfSize = (part.Max - part.Min) * 0.5f;
     }
@@ -229,7 +230,7 @@ public sealed class RenderPart : IDisposable
     internal RenderPart(RenderPart own, GpuBuffer light, int kind)
     {
         (Vertices, Indices, Blocks, Joints, IndexCount) = (own.Vertices, own.Indices, own.Blocks, own.Joints, own.IndexCount);
-        (Material, Center, HalfSize, Light, LightKind, _borrows) = (own.Material, own.Center, own.HalfSize, light, kind, true);
+        (Material, Slot, Center, HalfSize, Light, LightKind, _borrows) = (own.Material, own.Slot, own.Center, own.HalfSize, light, kind, true);
     }
 
     readonly bool _borrows;
@@ -247,6 +248,8 @@ public sealed class RenderPart : IDisposable
     /// <summary>Pieces that can be drawn without the rest (see <see cref="MeshBlocks"/>); none for a part that is always drawn whole.</summary>
     internal MeshBlock[] Blocks { get; }
     public RenderMaterial Material { get; }
+    /// <summary>Which of the model's materials it has (see <see cref="ModelData.Materials"/>), or -1 for none.</summary>
+    public int Slot { get; }
     /// <summary>The middle of the part's box, for sorting transparent parts by distance.</summary>
     public Vector3 Center { get; }
     internal Vector3 HalfSize { get; }

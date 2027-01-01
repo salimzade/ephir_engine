@@ -269,6 +269,60 @@ public sealed class MaterialTests : IDisposable
     }
 
     [Fact]
+    public void Part_materials_are_kept_by_slot_saved_and_follow_renames()
+    {
+        Materials.Save(new Material(), "blade.mat");
+        var scene = new Scene("s");
+        var r = scene.CreateEntity("sword").AddComponent<MeshRenderer>();
+        r.SetPartMaterial(2, "blade.mat");
+        Assert.Equal(["", "", "blade.mat"], r.PartMaterials);
+        Assert.Equal("", r.PartMaterial(0));
+        Assert.Equal("", r.PartMaterial(7));
+
+        var loaded = SceneSerializer.FromJson(SceneSerializer.ToJson(scene));
+        var copy = loaded.Find("sword")!.GetComponent<MeshRenderer>()!;
+        Assert.Equal("blade.mat", copy.PartMaterial(2));
+
+        Assert.Equal(1, AssetReferences.Rename(loaded, "blade.mat", "Materials/blade.mat"));
+        Assert.Equal("Materials/blade.mat", copy.PartMaterial(2));
+
+        copy.SetPartMaterial(2, "");
+        Assert.Empty(copy.PartMaterials); // trailing empty slots go
+    }
+
+    [Fact]
+    public void Presets_make_materials_without_textures_so_models_keep_theirs()
+    {
+        Assert.NotEmpty(MaterialPresets.All);
+        Assert.Equal(MaterialPresets.All.Count, MaterialPresets.All.Select(p => p.Name).Distinct().Count());
+        foreach (var preset in MaterialPresets.All)
+        {
+            var m = preset.Create();
+            Assert.Equal("", m.Texture);
+            Assert.NotSame(m, preset.Create());
+        }
+        Assert.Equal(1f, MaterialPresets.Create("metal")!.Metallic);
+        Assert.True(MaterialPresets.Create("Matte")!.Roughness > 0.85f);
+        Assert.Equal(MaterialShading.Toon, MaterialPresets.Create("Toon")!.Shading);
+        Assert.Null(MaterialPresets.Create("Nope"));
+    }
+
+    [Fact]
+    public void A_ray_finds_the_part_of_a_mesh_by_its_triangles()
+    {
+        var scene = new Scene("s");
+        var e = scene.CreateEntity("box");
+        var r = e.AddComponent<MeshRenderer>(); // the built-in cube, 1 m
+        e.Transform.Position = new Vector3(0, 0, -3);
+        var hit = r.RaycastPart(new Ray(new Vector3(0.2f, 0.1f, 2), -Vector3.UnitZ));
+        Assert.NotNull(hit);
+        Assert.Equal(-1, hit.Value.Slot); // no materials of its own
+        Assert.Equal(4.5f, hit.Value.Distance, 3);
+        Assert.Null(r.RaycastPart(new Ray(new Vector3(2, 0, 2), -Vector3.UnitZ)));
+        Assert.Empty(r.Parts);
+    }
+
+    [Fact]
     public void Every_change_is_noticed_and_setting_the_same_value_is_not_one()
     {
         var m = new Material();

@@ -625,6 +625,7 @@ sealed partial class SceneEditor : IDisposable
     {
         if (ctx.IsEditorView && _settings.ShowGrid) DrawGrid(ctx);
         if (_settings.ShowColliders && (ctx.IsEditorView || !IsPlaying)) DrawColliders(ctx);
+        DrawDropHighlight(ctx);
         if (Selected is not { } e || !e.ActiveInHierarchy) return;
         // Also while the game plays, so collider settings can be tuned against the moving game.
         if (!GameGetsInput || _settings.ShowColliders) DrawColliders(ctx, e);

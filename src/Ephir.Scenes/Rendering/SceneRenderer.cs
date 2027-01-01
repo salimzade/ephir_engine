@@ -110,8 +110,9 @@ public sealed class RenderContext
     public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true) =>
         DrawMesh(mesh, world, tint, material, castShadows, default);
 
+    /// <param name="slots">For each of the model's materials, one in its place, or null for <paramref name="material"/>.</param>
     internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose,
-        RenderPart?[]? baked = null)
+        RenderPart?[]? baked = null, Material?[]? slots = null)
     {
         var color = tint ?? Color.White;
         int light = -1;
@@ -120,7 +121,8 @@ public sealed class RenderContext
             var part = baked?[i] ?? mesh.Parts[i];
             if (light < 0 && part.LightKind == 0)
                 light = Baked.Add(pose.FirstJoint > 0 ? (pose.Bounds.Min + pose.Bounds.Max) * 0.5f : Vector3.Transform(mesh.Center, world));
-            var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
+            var chosen = slots is not null && (uint)part.Slot < (uint)slots.Length ? slots[part.Slot] ?? material : material;
+            var look = chosen is null ? part.Material : Materials.ForMesh(chosen, part.Material);
             MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
             feature.Add(part, world, color, look, castShadows, pose, Math.Max(light, 0));
         }

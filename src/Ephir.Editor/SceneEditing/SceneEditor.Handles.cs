@@ -379,7 +379,8 @@ sealed partial class SceneEditor
     public void HandleViewportDrop(Vector2 origin, Vector2 size)
     {
         if (!ImGui.BeginDragDropTarget()) return;
-        if (AcceptPrefab(preview: true) is { } path && ViewCamera is { } cam)
+        if (ViewCamera is { } view && DropMaterial(view, origin, size)) { }
+        else if (AcceptPrefab(preview: true) is { } path && ViewCamera is { } cam)
         {
             var ray = cam.ScreenPointToRay(ImGui.GetMousePos() - origin, (int)size.X, (int)size.Y);
             // On whatever is under the mouse, or else on the ground plane.
