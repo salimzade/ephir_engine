@@ -229,6 +229,10 @@ public sealed unsafe class GraphicsDevice : IDisposable
         if (DepthView is not null) Api.TextureViewRelease(DepthView);
         if (_depthTexture is not null) Api.TextureRelease(_depthTexture);
         if (Queue is not null) Api.QueueRelease(Queue);
+        // Releasing the device waits for the GPU. Right after a present, with another window covering this one, Intel's
+        // Vulkan driver for Windows can deadlock there (its present thread needs a lock the wait holds), and the game
+        // never quits. The process is about to end, which frees everything anyway.
+        if (OperatingSystem.IsWindows()) return;
         if (Device is not null) Api.DeviceRelease(Device);
         if (Adapter is not null) Api.AdapterRelease(Adapter);
         if (Surface is not null) Api.SurfaceRelease(Surface);

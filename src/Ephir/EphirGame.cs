@@ -119,8 +119,11 @@ public abstract class EphirGame : IDisposable
         if (string.IsNullOrEmpty(path)) return;
         int at = int.TryParse(Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_FRAME"), out var n) ? n : 90;
         if (frame == at) Screenshot(path);
-        else if (frame == at + 2 && Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_EXIT") == "1") Exit();
+        else if (frame == at + 2 && ExitsAfterScreenshot) Exit();
     }
+
+    static bool ExitsAfterScreenshot => Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT") is { Length: > 0 }
+        && Environment.GetEnvironmentVariable("EPHIR_SCREENSHOT_EXIT") == "1";
 
     /// <summary>Requests the game to close at the end of the current frame.</summary>
     public void Exit() => Window.Close();
@@ -158,6 +161,8 @@ public abstract class EphirGame : IDisposable
         var splash = Overlay?.SplashSize;
         var settings = ConfigureWindow();
         if (Overlay is not null) settings = settings with { Fullscreen = false }; // the editor needs its window
+        // Nobody is there to bring the window back when another one takes the focus: it would wait for its frame for good.
+        if (ExitsAfterScreenshot) settings = settings with { MinimizeOnFocusLoss = false };
         Window = new EphirWindow(settings, splash);
         Window.Initialize();
         if (Overlay is null) LoadIcon(settings.Icon);
@@ -183,6 +188,7 @@ public abstract class EphirGame : IDisposable
         long frames = 0, shown = 0; // shown: without those of the splash
         int fpsFrames = 0;
         float fps = 0;
+        bool minimized = false;
 
         bool Closing()
         {
@@ -237,7 +243,12 @@ public abstract class EphirGame : IDisposable
                 Update(Time);
             }
 
-            if (Window.IsMinimized)
+            if (Window.IsMinimized != minimized)
+            {
+                minimized = !minimized;
+                Log.Info(minimized ? "Window minimized: drawing is paused" : "Window restored: drawing again");
+            }
+            if (minimized)
             {
                 Thread.Sleep(16); // nothing to draw; don't spin the CPU
                 continue;

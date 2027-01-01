@@ -407,6 +407,8 @@ hp.Value = health / maxHealth;
 
 **Screenshots.** F12 saves `Screenshots/ephir-<time>.png`. `EPHIR_SCREENSHOT=out.png` saves frame 90
 (`EPHIR_SCREENSHOT_FRAME`) and, with `EPHIR_SCREENSHOT_EXIT=1`, quits: handy for checking visuals from scripts.
+Such a run keeps drawing when a full screen game loses the focus; otherwise the game minimizes and waits
+(`WindowSettings.MinimizeOnFocusLoss`).
 
 ### Navigation
 
