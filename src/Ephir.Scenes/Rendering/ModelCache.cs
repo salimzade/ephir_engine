@@ -13,6 +13,7 @@ public sealed class ModelCache : IDisposable
     readonly Dictionary<ModelData, RenderModel> _models = [];
     RenderModel? _primitives;
     double _lastPoll;
+    const long BigLoad = 64 << 20;
 
     internal ModelCache(GraphicsDevice device, TextureCache textures, MaterialCache materials)
     {
@@ -30,7 +31,13 @@ public sealed class ModelCache : IDisposable
     RenderModel For(ModelData data, string name)
     {
         if (!_models.TryGetValue(data, out var model))
-            _models[data] = model = new RenderModel(_device, _materials.MeshProgram, data, _textures.White, AssetDatabase.Split(name).Path);
+        {
+            var path = AssetDatabase.Resolve(name).Replace('\\', '/');
+            long before = GC.GetTotalAllocatedBytes();
+            _models[data] = model = new RenderModel(_device, _materials.MeshProgram, data, _textures.White, path, path);
+            // A big scan leaves up to a gigabyte of decoded images behind, and the game may not allocate enough to clean them up for minutes.
+            if (GC.GetTotalAllocatedBytes() - before > BigLoad) GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
         return model;
     }
 

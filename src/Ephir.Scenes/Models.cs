@@ -101,8 +101,7 @@ public static class Models
         }
         try
         {
-            var folder = Path.GetDirectoryName(key) ?? "";
-            entry.Data = GltfLoader.Load(Assets.ReadBytes(key), uri => Assets.ReadBytes(Path.Combine(folder, uri).Replace('\\', '/')));
+            entry.Data = GltfLoader.Load(Assets.ReadBytes(key), GltfLoader.Neighbors(key));
             entry.Reported = false;
         }
         catch (Exception e) // a broken file can fail in many ways; none of them should stop the game

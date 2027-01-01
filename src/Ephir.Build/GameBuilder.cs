@@ -114,8 +114,8 @@ public static partial class GameBuilder
     }
 
     /// <summary>
-    /// Textures whose import settings change them (smaller, mipmaps, compressed) go into the pack ready for the GPU, so the
-    /// game doesn't import them at start. Uses the editor's cache when it's up to date.
+    /// Textures whose import settings change them (smaller, mipmaps, compressed), and the big ones inside models, go into the
+    /// pack ready for the GPU, so the game doesn't import them at start. Uses the editor's cache when it's up to date.
     /// </summary>
     internal static List<(string Path, string Source)> ImportTextures(GameProject project, IEnumerable<(string Path, string Source)> files,
         string folder, CancellationToken cancel = default)
@@ -126,8 +126,24 @@ public static partial class GameBuilder
         foreach (var (path, _) in files)
         {
             cancel.ThrowIfCancellationRequested();
-            if (Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tga" or ".gif")) continue;
+            var extension = Path.GetExtension(path).ToLowerInvariant();
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tga" or ".gif" or ".glb" or ".gltf")) continue;
             if (AssetDatabase.IdOf(path) is not { } id) continue;
+            if (extension is ".glb" or ".gltf")
+            {
+                try
+                {
+                    foreach (var (packedPath, image) in Graphics.ModelTextures.ForPack(path, id))
+                    {
+                        var imported = Path.Combine(folder, Path.GetFileName(packedPath));
+                        File.WriteAllBytes(imported, image);
+                        result.Add((packedPath, imported));
+                    }
+                }
+                // The editor shows a broken model as a magenta cube; the game does the same instead of not being built.
+                catch (Exception e) when (e is not OperationCanceledException) { Log.Warn($"{path}: its textures could not be imported: {e.Message}"); }
+                continue;
+            }
             byte[]? bytes;
             try { bytes = TextureImporter.ForPack(path); }
             catch (Exception e) when (e is InvalidOperationException or IOException or ArgumentException)

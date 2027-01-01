@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -8,21 +9,33 @@ namespace Ephir.Graphics;
 /// <summary>
 /// Reads glTF 2.0 models: <c>.glb</c> (one binary file, what Blender exports by default) and <c>.gltf</c>
 /// (JSON with embedded or separate buffers and images). Meshes, materials, textures, the node tree, skins and
-/// animations of nodes are read; shape keys (morph targets) are not. Compressed meshes (Draco, meshopt) are refused with a clear message.
+/// animations of nodes are read, also from compressed files (Draco, meshopt); shape keys (morph targets) are not.
 /// </summary>
 public static class GltfLoader
 {
     const uint GlbMagic = 0x46546C67, ChunkJson = 0x4E4F534A, ChunkBin = 0x004E4942;
 
-    static readonly HashSet<string> SupportedRequired = ["KHR_materials_unlit", "KHR_texture_transform", "KHR_materials_emissive_strength"];
+    static readonly HashSet<string> SupportedRequired =
+    [
+        "KHR_materials_unlit", "KHR_texture_transform", "KHR_materials_emissive_strength", "KHR_mesh_quantization",
+        "KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_meshopt_compression",
+    ];
+
+    /// <summary>Reads files next to a model in the Assets folder (or the pack), for <see cref="Load"/>.</summary>
+    public static Func<string, byte[]> Neighbors(string assetPath)
+    {
+        var folder = Path.GetDirectoryName(assetPath) ?? "";
+        return uri => Assets.ReadBytes(Path.Combine(folder, uri).Replace('\\', '/'));
+    }
 
     /// <param name="file">The .glb or .gltf file's bytes.</param>
     /// <param name="readRelative">Reads a file next to the model (a <c>.bin</c> buffer or an image), by its URI.</param>
-    public static ModelData Load(byte[] file, Func<string, byte[]>? readRelative = null)
+    /// <param name="imagesOnly">Read only the materials and textures.</param>
+    public static ModelData Load(byte[] file, Func<string, byte[]>? readRelative = null, bool imagesOnly = false)
     {
         readRelative ??= uri => throw new FileNotFoundException($"'{uri}' is a separate file; this model can't read files next to it.");
         JsonObject root;
-        byte[]? bin = null;
+        Memory<byte>? bin = null;
         if (file.Length >= 12 && BinaryPrimitives.ReadUInt32LittleEndian(file) == GlbMagic)
             (root, bin) = ReadGlb(file);
         else
@@ -34,19 +47,16 @@ public static class GltfLoader
         {
             var name = ext!.GetValue<string>();
             if (!SupportedRequired.Contains(name))
-                throw new NotSupportedException(name switch
-                {
-                    "KHR_draco_mesh_compression" or "EXT_meshopt_compression" or "KHR_meshopt_compression" =>
-                        $"The model uses mesh compression ({name}). Export it again without compression (in Blender: glTF export › Data › Compression off).",
-                    _ => $"The model needs the glTF extension {name}, which Ephir can't read yet.",
-                });
+                throw new NotSupportedException($"The model needs the glTF extension {name}, which Ephir can't read yet.");
         }
 
         var reader = new Reader(root, bin, readRelative);
         var materials = Array(root, "materials").Select(m => Material((JsonObject)m!)).ToList();
+        var textures = Array(root, "textures").Select((t, i) => reader.Texture((JsonObject)t!, i)).ToList();
+        if (imagesOnly) return new ModelData { Textures = textures, Materials = materials };
         var model = new ModelData
         {
-            Textures = Array(root, "textures").Select((t, i) => reader.Texture((JsonObject)t!, i)).ToList(),
+            Textures = textures,
             Materials = materials,
             Meshes = Array(root, "meshes").Select((m, i) => reader.Mesh((JsonObject)m!, i, materials)).ToList(),
             Nodes = Array(root, "nodes").Select((n, i) => Node((JsonObject)n!, i)).ToList(),
@@ -85,13 +95,13 @@ public static class GltfLoader
         }
     }
 
-    static (JsonObject Json, byte[]? Bin) ReadGlb(byte[] file)
+    static (JsonObject Json, Memory<byte>? Bin) ReadGlb(byte[] file)
     {
         uint version = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4));
         if (version != 2) throw new InvalidDataException($"GLB version {version} is not supported, only 2.");
         int length = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)), (uint)file.Length);
         JsonObject? json = null;
-        byte[]? bin = null;
+        Memory<byte>? bin = null;
         int at = 12;
         while (at + 8 <= length)
         {
@@ -100,7 +110,7 @@ public static class GltfLoader
             at += 8;
             if (size < 0 || at + size > length) throw new InvalidDataException("The GLB file is cut short.");
             if (type == ChunkJson && json is null) json = JsonNode.Parse(file.AsSpan(at, size)) as JsonObject;
-            else if (type == ChunkBin && bin is null) bin = file.AsSpan(at, size).ToArray();
+            else if (type == ChunkBin && bin is null) bin = file.AsMemory(at, size);
             at += (size + 3) & ~3;
         }
         return (json ?? throw new InvalidDataException("The GLB file has no JSON chunk."), bin);
@@ -205,11 +215,12 @@ public static class GltfLoader
     }
 
     /// <summary>Reads buffers, accessors and images; keeps the buffers it has loaded.</summary>
-    sealed class Reader(JsonObject root, byte[]? bin, Func<string, byte[]> readRelative)
+    sealed class Reader(JsonObject root, Memory<byte>? bin, Func<string, byte[]> readRelative)
     {
-        readonly Dictionary<int, byte[]> _buffers = [];
+        readonly Dictionary<int, Memory<byte>> _buffers = [];
+        readonly Dictionary<int, byte[]> _unpacked = [];
 
-        byte[] Buffer(int index)
+        Memory<byte> Buffer(int index)
         {
             if (_buffers.TryGetValue(index, out var data)) return data;
             var b = (JsonObject)Array(root, "buffers")[index]!;
@@ -234,12 +245,25 @@ public static class GltfLoader
         ReadOnlySpan<byte> BufferView(int index, out int stride)
         {
             var v = (JsonObject)Array(root, "bufferViews")[index]!;
-            var data = Buffer(v["buffer"]!.GetValue<int>());
+            // A compressed view's own buffer is only for readers that don't know the compression, and is often missing.
+            if ((v["extensions"]?["EXT_meshopt_compression"] ?? v["extensions"]?["KHR_meshopt_compression"]) is JsonObject packed)
+            {
+                stride = v["byteStride"]?.GetValue<int>() ?? 0;
+                if (_unpacked.TryGetValue(index, out var known)) return known;
+                return _unpacked[index] = MeshoptDecoder.Decode(Part(packed, index), packed["count"]!.GetValue<int>(), packed["byteStride"]!.GetValue<int>(),
+                    packed["mode"]!.GetValue<string>(), packed["filter"]?.GetValue<string>() ?? "NONE");
+            }
+            stride = v["byteStride"]?.GetValue<int>() ?? 0;
+            return Part(v, index);
+        }
+
+        ReadOnlySpan<byte> Part(JsonObject v, int index)
+        {
+            var data = Buffer(v["buffer"]!.GetValue<int>()).Span;
             int offset = v["byteOffset"]?.GetValue<int>() ?? 0;
             int length = v["byteLength"]!.GetValue<int>();
-            stride = v["byteStride"]?.GetValue<int>() ?? 0;
-            if (offset < 0 || length < 0 || offset + length > data.Length) throw new InvalidDataException($"Buffer view {index} is outside its buffer.");
-            return data.AsSpan(offset, length);
+            if (offset < 0 || length < 0 || offset > data.Length - length) throw new InvalidDataException($"Buffer view {index} is outside its buffer.");
+            return data.Slice(offset, length);
         }
 
         static int Components(string type) => type switch
@@ -282,9 +306,11 @@ public static class GltfLoader
                 int offset = a["byteOffset"]?.GetValue<int>() ?? 0;
                 if (stride == 0) stride = elementSize;
                 int size = ComponentSize(componentType);
-                if (count > 0 && offset + (count - 1) * stride + elementSize > view.Length)
+                if (count > 0 && offset + (count - 1L) * stride + elementSize > view.Length)
                     throw new InvalidDataException($"Accessor {index} reads past its buffer view.");
-                for (int i = 0; i < count; i++)
+                if (componentType == 5126 && stride == elementSize && BitConverter.IsLittleEndian)
+                    view.Slice(offset, count * elementSize).CopyTo(MemoryMarshal.AsBytes(result.AsSpan()));
+                else for (int i = 0; i < count; i++)
                 for (int c = 0; c < components; c++)
                     result[i * components + c] = ReadComponent(view[(offset + i * stride + c * size)..], componentType, normalized);
             }
@@ -311,10 +337,56 @@ public static class GltfLoader
 
         uint[] Indices(int index)
         {
+            var a = (JsonObject)Array(root, "accessors")[index]!;
+            int componentType = a["componentType"]!.GetValue<int>();
+            if (a["sparse"] is null && a["bufferView"] is { } viewNode && componentType is 5121 or 5123 or 5125)
+            {
+                // Not through floats, which can't hold every index of a mesh with more than 16 million vertices.
+                int count = a["count"]!.GetValue<int>(), size = ComponentSize(componentType), offset = a["byteOffset"]?.GetValue<int>() ?? 0;
+                var view = BufferView(viewNode.GetValue<int>(), out int stride);
+                if (stride == 0) stride = size;
+                if (count > 0 && offset + (count - 1L) * stride + size > view.Length) throw new InvalidDataException($"Accessor {index} reads past its buffer view.");
+                var indices = new uint[count];
+                view = view[offset..];
+                if (size == 4 && stride == 4 && BitConverter.IsLittleEndian) view[..(count * 4)].CopyTo(MemoryMarshal.AsBytes(indices.AsSpan()));
+                else
+                    for (int i = 0; i < count; i++)
+                        indices[i] = size switch
+                        {
+                            1 => view[i * stride],
+                            2 => BinaryPrimitives.ReadUInt16LittleEndian(view[(i * stride)..]),
+                            _ => BinaryPrimitives.ReadUInt32LittleEndian(view[(i * stride)..]),
+                        };
+                return indices;
+            }
             var f = Floats(index, out _);
             var result = new uint[f.Length];
             for (int i = 0; i < f.Length; i++) result[i] = (uint)f[i];
             return result;
+        }
+
+        /// <summary>The triangles and attributes of a part that is compressed with Draco, or null for a plain one.</summary>
+        DracoPart? Draco(JsonObject primitive)
+        {
+            if (primitive["extensions"]?["KHR_draco_mesh_compression"] is not JsonObject packed) return null;
+            var mesh = DracoDecoder.Decode(BufferView(packed["bufferView"]!.GetValue<int>(), out _).ToArray());
+            return new DracoPart(mesh, (JsonObject)packed["attributes"]!);
+        }
+
+        sealed record DracoPart(DracoMesh Mesh, JsonObject Attributes);
+
+        /// <summary>An attribute's values as floats, from the accessor or, when the part is compressed and has it there, from Draco.</summary>
+        float[] Attribute(JsonObject attributes, string name, DracoPart? draco, out int components)
+        {
+            int accessor = attributes[name]!.GetValue<int>();
+            if (draco?.Attributes[name]?.GetValue<int>() is not { } id) return Floats(accessor, out components);
+            if (!draco.Mesh.Attributes.TryGetValue(id, out var found)) throw new InvalidDataException($"The model's Draco data has no {name}.");
+            components = found.Components;
+            var a = (JsonObject)Array(root, "accessors")[accessor]!;
+            if (components != Components(a["type"]!.GetValue<string>())) throw new InvalidDataException($"The model's Draco data has another kind of {name} than the model says.");
+            if (a["normalized"]?.GetValue<bool>() != true) return found.Values;
+            float one = a["componentType"]!.GetValue<int>() switch { 5120 => 127, 5121 => 255, 5122 => 32767, 5123 => 65535, _ => 1 };
+            return one == 1 ? found.Values : System.Array.ConvertAll(found.Values, v => Math.Max(v / one, -1f));
         }
 
         public MeshData Mesh(JsonObject m, int meshIndex, List<ModelMaterial> materials)
@@ -331,34 +403,36 @@ public static class GltfLoader
                 }
                 var attrs = (JsonObject)p["attributes"]!;
                 int material = p["material"]?.GetValue<int>() ?? -1;
-                if (attrs["POSITION"] is not { } posNode) continue;
-                var pos = Floats(posNode.GetValue<int>(), out _);
+                if (attrs["POSITION"] is null) continue;
+                var draco = Draco(p);
+                var pos = Attribute(attrs, "POSITION", draco, out _);
                 int count = pos.Length / 3;
                 var vertices = new MeshVertex[count];
                 for (int i = 0; i < count; i++)
                     vertices[i] = new MeshVertex(new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), Vector3.Zero, Vector2.Zero);
 
                 bool hasNormals = attrs["NORMAL"] is not null;
-                if (attrs["NORMAL"] is { } nNode)
+                if (hasNormals)
                 {
-                    var n = Floats(nNode.GetValue<int>(), out _);
+                    var n = Attribute(attrs, "NORMAL", draco, out _);
                     for (int i = 0; i < count && i * 3 + 2 < n.Length; i++) vertices[i].Normal = new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
                 }
                 int uvSet = material >= 0 && material < materials.Count ? materials[material].UvSet : 0;
-                if ((attrs[$"TEXCOORD_{uvSet}"] ?? attrs["TEXCOORD_0"]) is { } uvNode)
+                var uvName = attrs[$"TEXCOORD_{uvSet}"] is null ? "TEXCOORD_0" : $"TEXCOORD_{uvSet}";
+                if (attrs[uvName] is not null)
                 {
-                    var uv = Floats(uvNode.GetValue<int>(), out _);
+                    var uv = Attribute(attrs, uvName, draco, out _);
                     for (int i = 0; i < count && i * 2 + 1 < uv.Length; i++) vertices[i].Uv = new Vector2(uv[i * 2], uv[i * 2 + 1]);
                 }
-                if (attrs["COLOR_0"] is { } colNode)
+                if (attrs["COLOR_0"] is not null)
                 {
-                    var col = Floats(colNode.GetValue<int>(), out int cc);
+                    var col = Attribute(attrs, "COLOR_0", draco, out int cc);
                     for (int i = 0; i < count && (i + 1) * cc <= col.Length; i++)
                         vertices[i].Color = new Vector4(col[i * cc], col[i * cc + 1], col[i * cc + 2], cc == 4 ? col[i * cc + 3] : 1f);
                 }
 
-                uint[] indices = p["indices"] is { } iNode ? Indices(iNode.GetValue<int>()) : Enumerable.Range(0, count).Select(i => (uint)i).ToArray();
-                indices = mode switch
+                uint[] indices = draco is not null ? draco.Mesh.Indices : p["indices"] is { } iNode ? Indices(iNode.GetValue<int>()) : Enumerable.Range(0, count).Select(i => (uint)i).ToArray();
+                if (draco is null) indices = mode switch // Draco always has separate triangles
                 {
                     5 => FromStrip(indices),
                     6 => FromFan(indices),
@@ -368,18 +442,18 @@ public static class GltfLoader
                 foreach (var i in indices)
                     if (i >= count) throw new InvalidDataException($"Mesh '{name}' has an index past its vertices.");
                 if (!hasNormals) ComputeNormals(vertices, indices);
-                parts.Add(MeshPart.Create(vertices, indices, material, Influences(attrs, count)));
+                parts.Add(MeshPart.Create(vertices, indices, material, Influences(attrs, count, draco)));
             }
             return new MeshData { Name = name.Length > 0 ? name : $"Mesh {meshIndex}", Parts = parts };
         }
 
         /// <summary>Joints and weights, four per set; a file with more sets keeps the strongest four of each vertex.</summary>
-        SkinVertex[]? Influences(JsonObject attrs, int count)
+        SkinVertex[]? Influences(JsonObject attrs, int count, DracoPart? draco)
         {
             var sets = new List<(float[] Joints, float[] Weights)>();
-            while (attrs[$"JOINTS_{sets.Count}"] is { } j && attrs[$"WEIGHTS_{sets.Count}"] is { } w)
+            while (attrs[$"JOINTS_{sets.Count}"] is not null && attrs[$"WEIGHTS_{sets.Count}"] is not null)
             {
-                var set = (Joints: Floats(j.GetValue<int>(), out int jc), Weights: Floats(w.GetValue<int>(), out int wc));
+                var set = (Joints: Attribute(attrs, $"JOINTS_{sets.Count}", draco, out int jc), Weights: Attribute(attrs, $"WEIGHTS_{sets.Count}", draco, out int wc));
                 if (jc != 4 || wc != 4 || set.Joints.Length < count * 4 || set.Weights.Length < count * 4)
                     throw new InvalidDataException("A mesh has fewer joints or weights than vertices.");
                 sets.Add(set);
@@ -471,6 +545,8 @@ public static class GltfLoader
             int wrapS = sampler?["wrapS"]?.GetValue<int>() ?? 10497; // REPEAT
             byte[]? encoded = null;
             string name = $"Texture {index}";
+            if (source is null && t["extensions"] is JsonObject { Count: > 0 } other)
+                Log.Warn($"{name} is only there as {other.First().Key}; only PNG and JPEG images are read.");
             if (source is { } s && s < Array(root, "images").Count)
             {
                 var image = (JsonObject)Array(root, "images")[s]!;

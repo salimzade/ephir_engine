@@ -147,12 +147,12 @@ public sealed class ModelTests : IDisposable
     }
 
     [Fact]
-    public void Refuses_compressed_meshes_with_a_hint()
+    public void Refuses_extensions_it_does_not_know()
     {
         var (json, _) = Triangle();
-        json["extensionsRequired"] = new JsonArray("KHR_draco_mesh_compression");
+        json["extensionsRequired"] = new JsonArray("KHR_texture_basisu");
         var e = Assert.Throws<NotSupportedException>(() => GltfLoader.Load(Encoding.UTF8.GetBytes(json.ToJsonString())));
-        Assert.Contains("without compression", e.Message);
+        Assert.Contains("KHR_texture_basisu", e.Message);
     }
 
     static ModelMaterial TexturedMaterial(JsonObject textureInfo)
