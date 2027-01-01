@@ -61,19 +61,20 @@ sealed class LightSet
 
     /// <summary>Takes the active lights of a scene, or the fixed sun when it has no Light component at all.</summary>
     /// <param name="focus">What the camera looks at.</param>
-    public void Collect(Scene scene, Vector3 focus)
+    /// <param name="baked">There is baked light: the lamps in it are left out.</param>
+    public void Collect(Scene scene, Vector3 focus, bool baked = false)
     {
         _found.Clear();
         var lights = scene.ComponentsOf<Light>();
         foreach (var light in lights)
         {
-            if (!light.IsActive || light.IsRemoved || Convert(light) is not { } gpu) continue;
+            if (!light.IsActive || light.IsRemoved || baked && light.Baking == LightBaking.Baked || Convert(light) is not { } gpu) continue;
             float distance = light.Type == LightType.Directional ? float.NegativeInfinity
                 : Vector3.Distance(light.Transform.Position, focus) - light.Range;
             _found.Add((distance, _found.Count, gpu, light));
         }
         if (lights.Length == 0)
-            _found.Add((0, 0, Directional(Vector3.Transform(-Vector3.UnitZ, Transform.EulerToQuaternion(Light.SunAngles)), Light.SunColor, 1f), null));
+            _found.Add((0, 0, DefaultSun, null));
         if (_found.Count > Max) _found.Sort((a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Order.CompareTo(b.Order));
         Count = Math.Min(_found.Count, Max);
         AnyShadows = false;
@@ -84,6 +85,10 @@ sealed class LightSet
         }
     }
 
+    /// <summary>The light of a scene without any.</summary>
+    internal static GpuLight DefaultSun =>
+        Directional(Vector3.Transform(-Vector3.UnitZ, Transform.EulerToQuaternion(Light.SunAngles)), Light.SunColor, 1f);
+
     static GpuLight Directional(Vector3 direction, Color color, float intensity) => new()
     {
         Direction = new Vector4(direction, (float)LightType.Directional),
@@ -92,7 +97,7 @@ sealed class LightSet
     };
 
     /// <summary>Null for a light that doesn't light anything.</summary>
-    static GpuLight? Convert(Light light)
+    internal static GpuLight? Convert(Light light)
     {
         if (!(light.Intensity > 0)) return null;
         var gpu = Directional(light.Transform.Forward, light.Color, light.Intensity);

@@ -6,7 +6,7 @@ namespace Ephir.Graphics;
 
 public enum BlendMode { Opaque, Alpha, Additive }
 
-public enum BindingKind { Uniform, Texture, Sampler, Depth, DepthArray, CubeArray, ComparisonSampler, ReadOnlyStorage }
+public enum BindingKind { Uniform, Texture, Sampler, Depth, DepthArray, CubeArray, TextureArray, ComparisonSampler, ReadOnlyStorage }
 
 /// <summary>What a shader finds at <c>@binding(Binding)</c> of a group (see <see cref="RenderPipelineSettings.Groups"/>).</summary>
 public readonly record struct GroupBinding(uint Binding, BindingKind Kind);
@@ -195,6 +195,9 @@ public sealed unsafe class RenderPipeline : IDisposable
                         break;
                     case BindingKind.CubeArray:
                         entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.DimensionCubeArray };
+                        break;
+                    case BindingKind.TextureArray:
+                        entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.Dimension2DArray };
                         break;
                     case BindingKind.ComparisonSampler: entry.Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison }; break;
                     default: entry.Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering }; break;

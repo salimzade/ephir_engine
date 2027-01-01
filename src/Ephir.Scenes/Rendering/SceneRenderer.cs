@@ -70,6 +70,7 @@ public sealed class RenderContext
     internal ShadowMaps Shadows => _renderer.Shadows;
     internal JointBuffer Joints => _renderer.Joints;
     internal ReflectionMaps Reflections => _renderer.Reflections;
+    internal BakedMaps Baked => _renderer.Baked;
     /// <summary>What is being drawn is a picture for the <see cref="ReflectionMaps"/>.</summary>
     internal bool IsReflection { get; set; }
 
@@ -109,14 +110,19 @@ public sealed class RenderContext
     public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true) =>
         DrawMesh(mesh, world, tint, material, castShadows, default);
 
-    internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose)
+    internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose,
+        RenderPart?[]? baked = null)
     {
         var color = tint ?? Color.White;
-        foreach (var part in mesh.Parts)
+        int light = -1;
+        for (int i = 0; i < mesh.Parts.Count; i++)
         {
+            var part = baked?[i] ?? mesh.Parts[i];
+            if (light < 0 && part.LightKind == 0)
+                light = Baked.Add(pose.FirstJoint > 0 ? (pose.Bounds.Min + pose.Bounds.Max) * 0.5f : Vector3.Transform(mesh.Center, world));
             var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
             MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
-            feature.Add(part, world, color, look, castShadows, pose);
+            feature.Add(part, world, color, look, castShadows, pose, Math.Max(light, 0));
         }
     }
 
@@ -150,7 +156,8 @@ public sealed class SceneRenderer : IDisposable
         Models = new ModelCache(device, textures, Materials);
         Joints = new JointBuffer(device);
         Reflections = new ReflectionMaps(device);
-        Shadows = new ShadowMaps(device, Joints, Reflections);
+        Baked = new BakedMaps(device);
+        Shadows = new ShadowMaps(device, Joints, Reflections, Baked);
         _post = new PostProcessor(device, Materials, textures);
         _ctx = new RenderContext(this);
     }
@@ -163,6 +170,7 @@ public sealed class SceneRenderer : IDisposable
     internal ShadowMaps Shadows { get; }
     internal JointBuffer Joints { get; }
     internal ReflectionMaps Reflections { get; }
+    internal BakedMaps Baked { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
     /// <summary>Whether the editor's scene view shows <see cref="Components.PostProcessing"/> and screen effects.</summary>
@@ -195,7 +203,7 @@ public sealed class SceneRenderer : IDisposable
         var blended = _active.OfType<TransparentMeshFeature>().FirstOrDefault();
         if (things)
         {
-            _ctx.Lights.Collect(_ctx.Scene, _ctx.Camera.Position);
+            _ctx.Lights.Collect(_ctx.Scene, _ctx.Camera.Position, Baked.IsActive);
             solid?.DrawShadows(_ctx);
         }
         using var pass = _ctx.Frame.BeginPass(clear);
@@ -230,6 +238,7 @@ public sealed class SceneRenderer : IDisposable
     {
         _active.Clear();
         Joints.Begin();
+        Baked.Begin(scene, Time);
         _ctx.Frame = frame;
         _ctx.Camera = camera;
         _ctx.Scene = scene;
@@ -246,10 +255,11 @@ public sealed class SceneRenderer : IDisposable
         if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
 
         Joints.Upload();
+        Baked.Upload();
         _ctx.IsReflection = true;
         try { Reflections.Update(_ctx, scene, clear, things => DrawReflection(clear, things)); }
         finally { _ctx.IsReflection = false; }
-        _ctx.Lights.Collect(scene, camera.Target);
+        _ctx.Lights.Collect(scene, camera.Target, Baked.IsActive);
         foreach (var feature in _active)
             if (feature is MeshFeature solid) solid.DrawShadows(_ctx);
 
@@ -298,6 +308,7 @@ public sealed class SceneRenderer : IDisposable
         Materials.Dispose();
         Shadows.Dispose();
         Reflections.Dispose();
+        Baked.Dispose();
         _post.Dispose();
         Joints.Dispose();
     }

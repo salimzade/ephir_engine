@@ -111,6 +111,7 @@ sealed partial class SceneEditor : IDisposable
     public void PrepareFrame(bool viewportVisible, float dt)
     {
         UpdateScripts();
+        FinishBake();
         EnsureCamera();
         _viewCamera.Yaw += (_targetYaw - _viewCamera.Yaw) * (1f - MathF.Exp(-14f * dt));
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
@@ -786,5 +787,6 @@ sealed partial class SceneEditor : IDisposable
         AssetDatabase.Moved -= OnAssetMoved;
         _game.EditorCamera = null;
         _scripts?.Dispose();
+        StopBake();
     }
 }

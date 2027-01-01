@@ -224,6 +224,20 @@ public sealed class RenderPart : IDisposable
         HalfSize = (part.Max - part.Min) * 0.5f;
     }
 
+    /// <summary>The same part with baked light on its vertices.</summary>
+    /// <param name="own">Keeps its buffers; this one only uses them.</param>
+    internal RenderPart(RenderPart own, GpuBuffer light, int kind)
+    {
+        (Vertices, Indices, Blocks, Joints, IndexCount) = (own.Vertices, own.Indices, own.Blocks, own.Joints, own.IndexCount);
+        (Material, Center, HalfSize, Light, LightKind, _borrows) = (own.Material, own.Center, own.HalfSize, light, kind, true);
+    }
+
+    readonly bool _borrows;
+    /// <summary>A number for each vertex about its baked light, or null.</summary>
+    internal GpuBuffer? Light { get; init; }
+    /// <summary>What the numbers are: <see cref="BakedMaps.InMaps"/> or <see cref="BakedMaps.InVertices"/>; 0 without them.</summary>
+    internal int LightKind { get; init; }
+
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
     internal GpuBuffer Vertices { get; }
     internal GpuBuffer Indices { get; }
@@ -239,6 +253,8 @@ public sealed class RenderPart : IDisposable
 
     public void Dispose()
     {
+        Light?.Dispose();
+        if (_borrows) return;
         Vertices.Dispose();
         Indices.Dispose();
         Joints?.Dispose();
@@ -250,6 +266,7 @@ public sealed class RenderPart : IDisposable
         pass.SetVertexBuffer(0, Vertices);
         // Every mesh goes through one shader. It doesn't look at the joints of a part without bones, so any buffer that is long enough does.
         pass.SetVertexBuffer(2, Joints ?? Vertices);
+        pass.SetVertexBuffer(3, Light ?? Vertices);
         pass.SetIndexBuffer(Indices, IndexFormat.Uint32);
     }
 
@@ -293,10 +310,13 @@ public sealed class RenderMesh
     {
         Source = source;
         Parts = parts;
+        Center = (source.Min + source.Max) * 0.5f;
     }
 
     public MeshData Source { get; }
     public IReadOnlyList<RenderPart> Parts { get; }
+    /// <summary>The middle of its box.</summary>
+    internal Vector3 Center { get; }
 }
 
 /// <summary>A whole model on the GPU: its meshes, materials and textures. Made by <see cref="ModelCache"/>.</summary>

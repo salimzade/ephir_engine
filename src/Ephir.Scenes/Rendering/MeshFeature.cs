@@ -10,7 +10,8 @@ struct MeshInstance
 {
     public Matrix4x4 World;
     /// <summary>Rows of the normal matrix (inverse transpose of the world matrix); N0.W is −1 when the transform mirrors, N1.W is where
-    /// the joints start (see <see cref="JointBuffer.Add"/>).</summary>
+    /// the joints start (see <see cref="JointBuffer.Add"/>), N2.W its baked light: a place in <see cref="BakedMaps.Around"/>, a
+    /// <see cref="RenderPart.LightKind"/>, or 0 for none.</summary>
     public Vector4 N0, N1, N2;
     public Vector4 Tint;
 
@@ -41,6 +42,7 @@ struct MeshGlobals
     public Matrix4x4 ViewProjection;
     /// <summary>w: brightness of its reflection, 0 = none.</summary>
     public Vector4 Sky;
+    /// <summary>w: brightness of baked light.</summary>
     public Vector4 Ground;
     /// <summary>xyz: camera position, w: time.</summary>
     public Vector4 Camera;
@@ -59,7 +61,7 @@ struct MeshGlobals
     {
         ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
         Sky = new Vector4(ctx.Environment.AmbientSky, ctx.Reflections.Sky),
-        Ground = new Vector4(ctx.Environment.AmbientGround, 0),
+        Ground = new Vector4(ctx.Environment.AmbientGround, ctx.Baked.Intensity),
         Camera = new Vector4(ctx.Camera.Position, ctx.Time),
         Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, ctx.Reflections.Count, 0),
         View = new Vector4(-ctx.Camera.Forward, 0),
@@ -123,7 +125,7 @@ public abstract class MeshFeatureBase : RenderFeature
     public void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material = null, bool castShadows = true) =>
         Add(part, world, tint, material, castShadows, default);
 
-    internal void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material, bool castShadows, in SkinnedPose pose)
+    internal void Add(RenderPart part, in Matrix4x4 world, Color tint, RenderMaterial? material, bool castShadows, in SkinnedPose pose, int light = 0)
     {
         material ??= part.Material;
         bool skinned = pose.FirstJoint > 0 && part.Joints is not null;
@@ -145,7 +147,7 @@ public abstract class MeshFeatureBase : RenderFeature
                 World = world,
                 N0 = new Vector4(normal.M11, normal.M12, normal.M13, mirror),
                 N1 = new Vector4(normal.M21, normal.M22, normal.M23, skinned ? pose.FirstJoint : 0),
-                N2 = new Vector4(normal.M31, normal.M32, normal.M33, 0),
+                N2 = new Vector4(normal.M31, normal.M32, normal.M33, part.LightKind != 0 ? part.LightKind : light),
                 Tint = new Vector4(tint.R, tint.G, tint.B, tint.A),
             },
             CastShadows = castShadows,

@@ -128,7 +128,7 @@ sealed class ReflectionMaps(GraphicsDevice device) : IDisposable
             bool settled = true;
             if (ctx.IsEditorView && _probes.Count > 0 && _frame % 30 == 0)
             {
-                ulong around = Signature(scene);
+                ulong around = ShadowCache.Mix(Signature(scene), (ulong)ctx.Baked.Changes);
                 (settled, _around) = (around == _around, around);
             }
             bool tookOne = false;

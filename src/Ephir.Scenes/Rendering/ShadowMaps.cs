@@ -13,6 +13,7 @@ sealed class ShadowMaps : IDisposable
     readonly GraphicsDevice _device;
     readonly JointBuffer _joints;
     readonly ReflectionMaps _reflections;
+    readonly BakedMaps _baked;
     int _jointsVersion;
     /// <summary>Bound while there are no maps, and while the maps themselves are drawn.</summary>
     readonly DepthTextureArray _none;
@@ -33,8 +34,9 @@ sealed class ShadowMaps : IDisposable
     /// <summary>What a pass draws, and where.</summary>
     enum PassKind { All, Still, Moving }
 
-    public ShadowMaps(GraphicsDevice device, JointBuffer joints, ReflectionMaps reflections)
+    public ShadowMaps(GraphicsDevice device, JointBuffer joints, ReflectionMaps reflections, BakedMaps baked)
     {
+        _baked = baked;
         _reflections = reflections;
         _device = device;
         _joints = joints;
@@ -48,7 +50,7 @@ sealed class ShadowMaps : IDisposable
     internal int Passes => _passes.Count;
 
     /// <summary>Goes up when the textures or the joint buffer are replaced: bind groups with them must be made again.</summary>
-    public int Version => _texturesVersion + _joints.Version + _reflections.Version;
+    public int Version => _texturesVersion + _joints.Version + _reflections.Version + _baked.Version;
 
     int _texturesVersion;
 
@@ -58,7 +60,8 @@ sealed class ShadowMaps : IDisposable
     BindGroup Bind(RenderPipeline pipeline, UniformBuffer<MeshGlobals> globals, DepthTextureArray sun, DepthTextureArray local) =>
         BindGroup.Create(_device, pipeline, 0, BindingEntry.Uniform(0, globals), BindingEntry.DepthArray(1, sun),
             BindingEntry.DepthArray(2, local), BindingEntry.ComparisonSampler(3, _none), BindingEntry.Buffer(4, _joints.Buffer),
-            BindingEntry.CubeArray(5, _reflections.Maps), BindingEntry.Sampler(6, _reflections.Maps));
+            BindingEntry.CubeArray(5, _reflections.Maps), BindingEntry.Sampler(6, _reflections.Maps),
+            BindingEntry.Buffer(7, _baked.Around), BindingEntry.TextureArray(8, _baked.Maps));
 
     /// <param name="objects">Everything solid, sorted so that equal parts and materials are next to each other.</param>
     /// <param name="casts">Which of them throw shadows.</param>

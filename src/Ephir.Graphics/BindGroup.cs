@@ -35,6 +35,10 @@ public readonly unsafe struct BindingEntry
     public static BindingEntry CubeArray(uint binding, CubeTextureArray cubes) =>
         new(new BindGroupEntry { Binding = binding, TextureView = cubes.View });
 
+    /// <summary>All images, as a <c>texture_2d_array</c>.</summary>
+    public static BindingEntry TextureArray(uint binding, LightTextureArray array) =>
+        new(new BindGroupEntry { Binding = binding, TextureView = array.View });
+
     /// <summary>One level of one face, as a <c>texture_2d</c>. Faces are counted through all cubes, six for each.</summary>
     public static BindingEntry Face(uint binding, CubeTextureArray cubes, int face, int level) =>
         new(new BindGroupEntry { Binding = binding, TextureView = cubes.Face(face, level) });
