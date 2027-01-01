@@ -119,8 +119,11 @@ public sealed unsafe class Texture2D : IDisposable
     /// Creates a texture from an imported one (all of its mip levels, RGBA8 or block-compressed). Compressed data needs
     /// <see cref="GraphicsDevice.SupportsBlockCompression"/>.
     /// </summary>
-    public static Texture2D FromImported(GraphicsDevice device, ImportedTexture image, TextureFilter filter, bool repeat, string name)
+    /// <param name="linear">The pixels are numbers (normals, roughness), not sRGB colors. RGBA8 only.</param>
+    public static Texture2D FromImported(GraphicsDevice device, ImportedTexture image, TextureFilter filter, bool repeat, string name,
+        bool linear = false)
     {
+        if (image.IsCompressed && linear) throw new ArgumentException("Compressed textures hold sRGB colors.", nameof(linear));
         if (image.IsCompressed && !device.SupportsBlockCompression)
             throw new InvalidOperationException("This GPU can't read block-compressed textures.");
         var api = device.Api;
@@ -138,7 +141,7 @@ public sealed unsafe class Texture2D : IDisposable
                 {
                     TexturePixelFormat.Bc1 => TextureFormat.BC1RgbaUnormSrgb,
                     TexturePixelFormat.Bc3 => TextureFormat.BC3RgbaUnormSrgb,
-                    _ => TextureFormat.Rgba8UnormSrgb,
+                    _ => linear ? TextureFormat.Rgba8Unorm : TextureFormat.Rgba8UnormSrgb,
                 },
                 MipLevelCount = (uint)image.Levels.Length,
                 SampleCount = 1,

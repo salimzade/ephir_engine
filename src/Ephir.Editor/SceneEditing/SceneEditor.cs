@@ -29,7 +29,7 @@ sealed partial class SceneEditor : IDisposable
     float _targetYaw;
 
     // Viewport mouse interaction.
-    bool _pressed, _dragging, _pressHitSelected;
+    bool _pressed, _dragging, _pressHitSelected, _pressedLight;
     Vector2 _pressPos;
     Vector3 _dragOffset;
     Vector3 _dragFrom;
@@ -315,6 +315,7 @@ sealed partial class SceneEditor : IDisposable
             var scene = new Scene(name) { Path = path };
             var cam = scene.CreateEntity("Main Camera");
             cam.AddComponent<SceneCamera>().ApplyStyle(style ?? GameSettings.Current.Style);
+            if ((style ?? GameSettings.Current.Style) == GameStyle.ThreeD) Light.CreateSun(scene);
             Replace(scene);
             Scene.Name = name;
             _game.SaveScene(path);
@@ -421,6 +422,25 @@ sealed partial class SceneEditor : IDisposable
         Select(e);
     }
 
+    public void CreateLight(LightType type, Entity? parent)
+    {
+        RecordChange();
+        Entity e;
+        if (type == LightType.Directional)
+        {
+            e = Light.CreateSun(Scene).Entity;
+            e.SetParent(parent, keepWorldPosition: parent is null);
+        }
+        else
+        {
+            e = Scene.CreateEntity($"{type} Light", parent);
+            e.AddComponent<Light>().Type = type;
+            if (type == LightType.Spot) e.Transform.LocalEulerAngles = new Vector3(-90, 0, 0); // down
+        }
+        if (parent is null) e.Transform.Position = SpawnPoint + new Vector3(0, LooksAtXY(_viewCamera) ? 0 : type == LightType.Point ? 2 : 4, 0);
+        Select(e);
+    }
+
     public void Duplicate(Entity e)
     {
         RecordChange();
@@ -496,6 +516,14 @@ sealed partial class SceneEditor : IDisposable
             _pressed = true;
             _dragging = false;
             _pressPos = io.MousePos;
+            var lamp = PickLight(cam, origin, size, io.MousePos);
+            _pressedLight = lamp is not null;
+            if (_pressedLight)
+            {
+                _pressHitSelected = false;
+                Select(lamp);
+                return;
+            }
             var hit = Scene.Raycast(ray);
             _pressHitSelected = hit is { } h && Selected is { } sel && (h.Entity == sel || h.Entity.IsSelfOrDescendantOf(sel));
             if (_pressHitSelected)
@@ -524,7 +552,7 @@ sealed partial class SceneEditor : IDisposable
 
         if (_pressed && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
         {
-            if (!_dragging && hovered && Scene.Raycast(ray) is null) Select(null);
+            if (!_dragging && hovered && !_pressedLight && Scene.Raycast(ray) is null) Select(null);
             _pressed = _dragging = false;
         }
 
@@ -600,6 +628,9 @@ sealed partial class SceneEditor : IDisposable
         if (GameGetsInput) return;
         DrawJoints(ctx, e);
         if (ctx.IsEditorView && e.GetComponent<SceneCamera>() is { Enabled: true } camera) DrawCameraView(ctx, camera.Camera);
+        if (ctx.IsEditorView)
+            foreach (var light in e.GetComponents<Light>())
+                if (light.Enabled) DrawLightShape(ctx, light);
 
         var accent = Linear(Theme.Accent, 1f);
         if (BoundsOf(e) is { } b)

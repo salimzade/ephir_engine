@@ -262,7 +262,8 @@
             "Enabled": true,
             "Model": "",
             "Mesh": "Sphere",
-            "Tint": [0.26225072, 0.26225072, 0.3515327, 1]
+            "Material": "Materials/Gold.mat#7a2c6a35476443c1bc7563d7524c3f16",
+            "Tint": [1, 1, 1, 1]
           }
         }
       ]
@@ -287,7 +288,8 @@
             "Enabled": true,
             "Model": "",
             "Mesh": "Cylinder",
-            "Tint": [0.5775805, 0.26225072, 0.1274377, 1]
+            "Material": "Materials/Toon.mat#c4c24fa1f7fc490aba0e8a4af5afb8b4",
+            "Tint": [1, 1, 1, 1]
           }
         }
       ]
@@ -386,6 +388,70 @@
             "Enabled": true,
             "Texture": "Sprites/hero.png#2016213883144fdaa094f46d63771d48",
             "Material": "Materials/Dissolve.mat#c6aed3a258c2dffc68f5324856565378"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3467dd6d00b44236984575e39eec2639",
+      "name": "Sun",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 5, 0],
+            "LocalEulerAngles": [-38, 62, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.Light",
+          "data": {
+            "Enabled": true,
+            "Type": "Directional",
+            "Color": [1, 0.72, 0.45, 1],
+            "Intensity": 0.75,
+            "Range": 8,
+            "SpotAngle": 50,
+            "Softness": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "7f48e9a0641546f1902ba30a395c0f04",
+      "name": "Lantern",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [1.6, 1.1, 1.7],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [0.25, 0.3, 0.25]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Sphere",
+            "Material": "Materials/Lantern.mat#852b0cfb88434d80846cb6318e10122b",
+            "Tint": [1, 1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.Light",
+          "data": {
+            "Enabled": true,
+            "Type": "Point",
+            "Color": [1, 0.6, 0.25, 1],
+            "Intensity": 3,
+            "Range": 5,
+            "SpotAngle": 50,
+            "Softness": 0.3
           }
         }
       ]

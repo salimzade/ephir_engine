@@ -9,8 +9,10 @@ struct MaterialUniform
 {
     public Vector4 BaseColor;
     public Vector4 Emissive;
-    /// <summary>x: alpha cutoff, y: 1 = cut out below it, z: 1 = unlit, w: 1 = double-sided.</summary>
+    /// <summary>x: alpha cutoff, y: 1 = cut out below it, z: a <see cref="MaterialShading"/>, w: 1 = double-sided.</summary>
     public Vector4 Params;
+    /// <summary>x: metallic, y: roughness, z: toon steps, w: strength of the normal map (0 = none).</summary>
+    public Vector4 Surface;
     /// <summary>Texture coordinate transform: U and V are each (x, y, 1) · row.xyz.</summary>
     public Vector4 UvU, UvV;
 }
@@ -24,7 +26,7 @@ public sealed class RenderMaterial : IDisposable
     readonly GraphicsDevice _device;
     readonly UniformBuffer<MaterialUniform> _uniform;
     readonly RenderMaterial? _own;
-    readonly Texture2D _texture, _white;
+    readonly Texture2D _texture, _white, _surfaceMap, _normalMap;
     readonly BindGroupCache _groups = new();
     readonly ShaderProgram _program;
     readonly MaterialBindings? _bindings;
@@ -32,11 +34,15 @@ public sealed class RenderMaterial : IDisposable
     readonly MaterialUniform _values;
 
     /// <summary>A model's own material.</summary>
-    internal RenderMaterial(GraphicsDevice device, ShaderProgram program, ModelMaterial material, Texture2D texture)
+    internal RenderMaterial(GraphicsDevice device, ShaderProgram program, ModelMaterial material, Texture2D texture, Texture2D white,
+        Texture2D? surfaceMap = null, Texture2D? normalMap = null)
     {
         _device = device;
         _program = program;
-        _texture = _white = texture;
+        _texture = texture;
+        _white = white;
+        _surfaceMap = surfaceMap ?? white;
+        _normalMap = normalMap ?? white;
         _blend = material.AlphaMode == MaterialAlphaMode.Blend ? BlendMode.Alpha : BlendMode.Opaque;
         Source = material;
         DoubleSided = material.DoubleSided;
@@ -46,7 +52,8 @@ public sealed class RenderMaterial : IDisposable
             BaseColor = material.BaseColor,
             Emissive = new Vector4(material.Emissive, 0),
             Params = new Vector4(material.AlphaCutoff, material.AlphaMode == MaterialAlphaMode.Mask ? 1 : 0,
-                material.Unlit ? 1 : 0, material.DoubleSided ? 1 : 0),
+                (float)(material.Unlit ? MaterialShading.Unlit : MaterialShading.Pbr), material.DoubleSided ? 1 : 0),
+            Surface = new Vector4(material.Metallic, material.Roughness, 1, normalMap is null ? 0 : material.NormalScale),
             UvU = new Vector4(uv.M11, uv.M21, uv.M31, 0),
             UvV = new Vector4(uv.M12, uv.M22, uv.M32, 0),
         };
@@ -56,7 +63,7 @@ public sealed class RenderMaterial : IDisposable
 
     /// <summary>
     /// <paramref name="material"/> in the place of a model's <paramref name="own"/> one. Without a texture of its own it
-    /// keeps the model's texture, color and glow.
+    /// keeps the model's texture, color, glow and normal map.
     /// </summary>
     internal RenderMaterial(GraphicsDevice device, RenderMaterial own, Material material, ShaderProgram program, Texture2D? texture,
         MaterialBindings? bindings, bool failed, Texture2D white)
@@ -66,6 +73,8 @@ public sealed class RenderMaterial : IDisposable
         _program = failed ? own._program : program;
         _white = white;
         _texture = failed ? white : texture ?? own._texture;
+        _surfaceMap = white; // metallic and roughness are the material's
+        _normalMap = failed || texture is not null ? white : own._normalMap;
         _bindings = failed ? null : bindings;
         _blend = BlendOf(material, failed);
         Source = own.Source;
@@ -102,7 +111,7 @@ public sealed class RenderMaterial : IDisposable
     {
         if (failed)
         {
-            _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, 1, DoubleSided ? 1 : 0) });
+            _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, (float)MaterialShading.Unlit, DoubleSided ? 1 : 0) });
             return;
         }
         var look = texture is null ? _own!._values : new MaterialUniform { BaseColor = Vector4.One, UvU = Vector4.UnitX, UvV = Vector4.UnitY };
@@ -111,7 +120,8 @@ public sealed class RenderMaterial : IDisposable
         {
             BaseColor = look.BaseColor * new Vector4(c.R, c.G, c.B, c.A),
             Emissive = look.Emissive + new Vector4(e.R, e.G, e.B, 0),
-            Params = new Vector4(material.AlphaCutoff, material.Blend == MaterialBlend.Cutout ? 1 : 0, material.Unlit ? 1 : 0, DoubleSided ? 1 : 0),
+            Params = new Vector4(material.AlphaCutoff, material.Blend == MaterialBlend.Cutout ? 1 : 0, (float)material.Shading, DoubleSided ? 1 : 0),
+            Surface = new Vector4(Math.Clamp(material.Metallic, 0, 1), Math.Clamp(material.Roughness, 0, 1), Math.Max(material.ToonSteps, 1), look.Surface.W),
             UvU = look.UvU * material.Tiling.X + new Vector4(0, 0, material.Offset.X, 0),
             UvV = look.UvV * material.Tiling.Y + new Vector4(0, 0, material.Offset.Y, 0),
         });
@@ -126,7 +136,8 @@ public sealed class RenderMaterial : IDisposable
     internal void Bind(RenderPass pass, RenderPipeline pipeline)
     {
         pass.SetBindGroup(1, _groups.For(pipeline, p => BindGroup.Create(_device, p, 1,
-            BindingEntry.Uniform(0, _uniform), BindingEntry.Texture(1, _texture), BindingEntry.Sampler(2, _texture))));
+            BindingEntry.Uniform(0, _uniform), BindingEntry.Texture(1, _texture), BindingEntry.Sampler(2, _texture),
+            BindingEntry.Texture(3, _surfaceMap), BindingEntry.Texture(4, _normalMap))));
         if (_bindings is not null) pass.SetBindGroup(2, _bindings.For(pipeline));
     }
 
@@ -190,14 +201,19 @@ public sealed class RenderModel : IDisposable
     internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name)
     {
         Data = data;
-        var textures = data.Textures.Select(t => LoadTexture(device, t, name)).ToList();
-        _textures.AddRange(textures.OfType<Texture2D>());
-        foreach (var m in data.Materials)
+        var loaded = new Dictionary<(int, bool), Texture2D?>();
+        Texture2D? Texture(int index, bool linear = false)
         {
-            var texture = m.BaseColorTexture >= 0 && m.BaseColorTexture < textures.Count ? textures[m.BaseColorTexture] ?? white : white;
-            _materials.Add(new RenderMaterial(device, program, m, texture));
+            if (index < 0 || index >= data.Textures.Count) return null;
+            if (loaded.TryGetValue((index, linear), out var texture)) return texture;
+            loaded[(index, linear)] = texture = LoadTexture(device, data.Textures[index], name, linear);
+            if (texture is not null) _textures.Add(texture);
+            return texture;
         }
-        var fallback = new RenderMaterial(device, program, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = 0.8f }, white);
+        foreach (var m in data.Materials)
+            _materials.Add(new RenderMaterial(device, program, m, Texture(m.BaseColorTexture) ?? white, white,
+                Texture(m.MetallicRoughnessTexture, linear: true), Texture(m.NormalTexture, linear: true)));
+        var fallback = new RenderMaterial(device, program, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = Material.DefaultRoughness }, white, white);
         _materials.Add(fallback);
 
         foreach (var mesh in data.Meshes)
@@ -224,14 +240,14 @@ public sealed class RenderModel : IDisposable
         return i >= 0 ? Meshes[i] : Meshes.Count > 0 ? Meshes[0] : null;
     }
 
-    static Texture2D? LoadTexture(GraphicsDevice device, ModelTexture t, string model)
+    static Texture2D? LoadTexture(GraphicsDevice device, ModelTexture t, string model, bool linear)
     {
         if (t.Encoded is null) return null;
         try
         {
             var settings = new TextureImportSettings { Smooth = t.Smooth, Mipmaps = t.Smooth, Repeat = t.Repeat };
             var imported = TextureImporter.Import(t.Encoded, settings, canCompress: false);
-            return Texture2D.FromImported(device, imported, t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest, t.Repeat, $"{model} › {t.Name}");
+            return Texture2D.FromImported(device, imported, t.Smooth ? TextureFilter.Linear : TextureFilter.Nearest, t.Repeat, $"{model} › {t.Name}", linear);
         }
         catch (Exception e)
         {

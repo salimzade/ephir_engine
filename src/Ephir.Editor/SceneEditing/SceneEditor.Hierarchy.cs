@@ -197,6 +197,7 @@ sealed partial class SceneEditor
         if (e.PrefabRoot is not null) textColor = Theme.Mix(textColor, PrefabColor, e.ActiveInHierarchy ? 0.75f : 0.35f);
         var icon = Prefabs.PathOf(e) is not null ? Icon.Prefab
             : e.GetComponent<SceneCamera>() is not null ? Icon.Monitor
+            : e.GetComponent<Light>() is not null ? Icon.Light
             : e.GetComponent<SpriteRenderer>() is not null ? Icon.Image
             : e.Components.Count > 1 ? Icon.Cube
             : hasChildren ? Icon.Folder : Icon.Cube;
@@ -235,6 +236,12 @@ sealed partial class SceneEditor
         if (MenuRow(Icon.Cube, parent is null ? "Empty entity" : "Empty child")) CreateEntity("empty", parent);
         if (MenuRow(Icon.Image, "Sprite")) CreateEntity("sprite", parent);
         if (MenuRow(Icon.Monitor, "Camera")) CreateEntity("camera", parent);
+        if (ImGui.BeginMenu("Light"))
+        {
+            foreach (var type in Enum.GetValues<LightType>())
+                if (MenuRow(Icon.Light, type.ToString())) CreateLight(type, parent);
+            ImGui.EndMenu();
+        }
         if (ImGui.BeginMenu("3D shape"))
         {
             foreach (var shape in Ephir.Graphics.PrimitiveMeshes.Names)

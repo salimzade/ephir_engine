@@ -8,12 +8,12 @@ namespace Ephir.Editor.Ui;
 
 public enum Icon
 {
-    /// <summary>Ephir's own mark; the others are from the Solar set.</summary>
+    /// <summary>Ephir's own mark. The others, except Light, are from the Solar set.</summary>
     Logo,
     Plus, Gear, Play, Pause, Step, Stop, Grid, Tiles, List, Tree, Terminal, Chart, Folder, Image, File, Script,
     Shader, Scene, Prefab, Cube, Search, Close, ChevronRight, ChevronDown, Up, Import, Trash, Pencil, External, Bell,
     Keyboard, Palette, Layout, Compact, Maximize, Info, Sliders, Monitor, More, Move, Rotate, Scale, Magnet,
-    Globe, Pivot, Collider, Sound, Timeline, Animation, Build,
+    Globe, Pivot, Collider, Sound, Timeline, Animation, Build, Light,
 }
 
 /// <summary>
@@ -79,6 +79,7 @@ static partial class Icons
         [Icon.Timeline] = "stopwatch-linear",
         [Icon.Animation] = "running-2-linear",
         [Icon.Build] = "sledgehammer-linear",
+        [Icon.Light] = "ephir-light",
     };
 
     static readonly Dictionary<Icon, Shape[]> Loaded = [];

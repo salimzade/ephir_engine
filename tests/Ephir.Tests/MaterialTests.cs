@@ -158,7 +158,7 @@ public sealed class MaterialTests : IDisposable
     {
         var m = new Material
         {
-            Shader = "Shaders/a.wgsl", Blend = MaterialBlend.Cutout, AlphaCutoff = 0.25f, DoubleSided = true, Unlit = true,
+            Shader = "Shaders/a.wgsl", Blend = MaterialBlend.Cutout, AlphaCutoff = 0.25f, DoubleSided = true, Shading = MaterialShading.Unlit,
             Color = new Color(0.1f, 0.2f, 0.3f, 0.4f), Texture = "a.png", Tiling = new Vector2(2, 3), Offset = new Vector2(0.5f, 0), Emissive = new Color(1, 0, 0),
         };
         m.Set("speed", 2.5f);
@@ -167,7 +167,7 @@ public sealed class MaterialTests : IDisposable
         var read = Material.Parse(m.ToJson());
         Assert.Equal(m.ToJson(), read.ToJson());
         Assert.Equal((m.Blend, m.AlphaCutoff, m.Color, m.Tiling, m.Emissive), (read.Blend, read.AlphaCutoff, read.Color, read.Tiling, read.Emissive));
-        Assert.True(read is { DoubleSided: true, Unlit: true, Shader: "Shaders/a.wgsl", Texture: "a.png" });
+        Assert.True(read is { DoubleSided: true, Shading: MaterialShading.Unlit, Shader: "Shaders/a.wgsl", Texture: "a.png" });
         Assert.Equal([2.5f], read.Numbers["speed"]);
         Assert.Equal("n.png", read.Textures["noise"]);
         Assert.Equal("{\n  \"ephirMaterial\": 1\n}", new Material().ToJson().Replace("\r\n", "\n")); // only what differs
@@ -300,7 +300,7 @@ public sealed class MaterialTests : IDisposable
         Assert.False(doc.CanUndo);
         doc.Redo();
         Assert.Equal([5f], doc.Material.Numbers["speed"]);
-        doc.Edit(m => m.Unlit = true);
+        doc.Edit(m => m.Shading = MaterialShading.Unlit);
         doc.Commit();
         Assert.False(doc.CanRedo);
     }
