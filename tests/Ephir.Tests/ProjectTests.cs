@@ -6,6 +6,7 @@ using Ephir.Cli;
 namespace Ephir.Tests;
 
 /// <summary>Projects outside the engine: `ephir new`, the template, the Project Hub's list and opening a project.</summary>
+[Collection("ComponentTypes")] // reading a project's settings changes Assets.Root
 public sealed class ProjectTests : IDisposable
 {
     readonly string _root = Directory.CreateTempSubdirectory("ephir-projects-").FullName;

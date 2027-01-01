@@ -202,6 +202,11 @@ layer masks in queries). The editor's **Physics** panel names the layers, picks 
 (`Assets/Physics.json`). The scene view draws colliders (toggle next to the grid button); a new collider fits the entity's
 sprite or block, and the collider tool (**C**) resizes it with handles.
 
+A **Mesh Collider** has the shape of a model: houses, ramps, terrain. By default it takes the mesh that the entity's Mesh
+Renderer draws; **Model** and **Mesh** pick another one, such as a simpler mesh made for collisions. Standing still it uses
+the exact triangles, so characters walk through doorways; the triangles are solid from their front side only. Under a
+Rigidbody, as a trigger, or with **Convex** on, it is the mesh's convex hull, without holes and dents.
+
 A collider's **Bounciness** makes things bounce. Joints connect a body to another one or to the world: **Fixed**, **Ball**,
 **Hinge** and **Slider** (with limits and a motor) and **Distance** (a rod, rope or spring). A **Character Controller** walks
 without being a rigidbody: `Move(motion)` slides along walls, climbs steps up to **Step Height** and slopes up to

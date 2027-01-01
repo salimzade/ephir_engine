@@ -155,6 +155,62 @@ public sealed class ModelTests : IDisposable
         Assert.Contains("without compression", e.Message);
     }
 
+    static ModelMaterial TexturedMaterial(JsonObject textureInfo)
+    {
+        var (json, bin) = Triangle();
+        json["buffers"]![0]!["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(bin);
+        json["materials"]![0]!["pbrMetallicRoughness"]!["baseColorTexture"] = textureInfo;
+        return GltfLoader.Load(Encoding.UTF8.GetBytes(json.ToJsonString())).Materials[0];
+    }
+
+    [Fact]
+    public void Texture_transforms_follow_the_extensions_examples()
+    {
+        static Vector2 Map(ModelMaterial m, float u, float v) => Vector2.Transform(new Vector2(u, v), m.UvTransform);
+        static JsonObject Info(JsonObject transform) => new() { ["index"] = 0, ["extensions"] = new JsonObject { ["KHR_texture_transform"] = transform } };
+        static void Near(Vector2 expected, Vector2 actual) => Assert.True(Vector2.Distance(expected, actual) < 1e-5f, $"{expected} / {actual}");
+
+        Assert.Equal(Matrix3x2.Identity, TexturedMaterial(new JsonObject { ["index"] = 0 }).UvTransform);
+
+        // "Utilizes only the lower left quadrant of the source image, rotated clockwise 90 degrees." V points down.
+        var quadrant = TexturedMaterial(Info(new JsonObject { ["offset"] = new JsonArray(0, 1), ["rotation"] = 1.57079632679, ["scale"] = new JsonArray(0.5, 0.5) }));
+        Near(new Vector2(0, 1), Map(quadrant, 0, 0));
+        Near(new Vector2(0, 0.5f), Map(quadrant, 1, 0));
+        Near(new Vector2(0.5f, 1), Map(quadrant, 0, 1));
+        Near(new Vector2(0.5f, 0.5f), Map(quadrant, 1, 1));
+
+        // "Inverts the T axis."
+        var flipped = TexturedMaterial(Info(new JsonObject { ["offset"] = new JsonArray(0, 1), ["scale"] = new JsonArray(1, -1) }));
+        Near(new Vector2(0.25f, 0.75f), Map(flipped, 0.25f, 0.25f));
+    }
+
+    [Theory]
+    [InlineData(1, null, 0.75f)]
+    [InlineData(0, 1, 0.75f)] // the extension's set wins
+    [InlineData(1, 0, 0.25f)]
+    [InlineData(5, null, 0.25f)] // not in the file: the first one
+    public void Texture_coordinates_come_from_the_set_the_material_names(int set, int? extensionSet, float expected)
+    {
+        var (json, bin) = Triangle();
+        var all = bin.ToList();
+        foreach (var value in (float[])[0.25f, 0.75f])
+            for (int i = 0; i < 6; i++) all.AddRange(BitConverter.GetBytes(value));
+        for (int i = 0; i < 2; i++)
+        {
+            ((JsonArray)json["bufferViews"]!).Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = bin.Length + i * 24, ["byteLength"] = 24 });
+            ((JsonArray)json["accessors"]!).Add(new JsonObject { ["bufferView"] = 2 + i, ["componentType"] = 5126, ["count"] = 3, ["type"] = "VEC2" });
+            json["meshes"]![0]!["primitives"]![0]!["attributes"]![$"TEXCOORD_{i}"] = 2 + i;
+        }
+        json["buffers"]![0]!["byteLength"] = all.Count;
+        json["buffers"]![0]!["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(all.ToArray());
+        var info = new JsonObject { ["index"] = 0, ["texCoord"] = set };
+        if (extensionSet is { } e) info["extensions"] = new JsonObject { ["KHR_texture_transform"] = new JsonObject { ["texCoord"] = e } };
+        json["materials"]![0]!["pbrMetallicRoughness"]!["baseColorTexture"] = info;
+
+        var part = GltfLoader.Load(Encoding.UTF8.GetBytes(json.ToJsonString())).Meshes[0].Parts[0];
+        Assert.All(part.Vertices, v => Assert.Equal(new Vector2(expected), v.Uv));
+    }
+
     [Fact]
     public void Triangle_strips_become_lists_facing_the_same_way()
     {

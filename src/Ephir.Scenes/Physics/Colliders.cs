@@ -60,6 +60,9 @@ public abstract class Collider : Component
     /// <summary>Sets the shape to cover the local-space box <paramref name="min"/>..<paramref name="max"/>.</summary>
     protected abstract void Fit(Vector3 min, Vector3 max);
 
+    /// <summary>False while there is nothing to collide with (a mesh collider without a mesh): physics skips it.</summary>
+    internal virtual bool HasShape => true;
+
     /// <summary>The shape in world units for an entity of the given world <paramref name="scale"/>.</summary>
     internal abstract ShapeSpec WorldShape(Vector3 scale);
 
@@ -69,6 +72,7 @@ public abstract class Collider : Component
     /// <summary>Calls <paramref name="line"/> for each segment of a wireframe of the shape (editor drawing).</summary>
     public void DrawOutline(Action<Vector3, Vector3> line)
     {
+        if (!HasShape) return;
         var shape = WorldShape(Vector3.Abs(Transform.LossyScale));
         var center = WorldCenter;
         var rotation = Transform.Rotation;
@@ -110,6 +114,9 @@ public abstract class Collider : Component
                 Arc(line, W, -top, r, Vector3.UnitZ, -Vector3.UnitY);
                 break;
             }
+            case ShapeType.Mesh or ShapeType.Hull:
+                foreach (var (a, b) in shape.Mesh!.Edges(shape.Type == ShapeType.Hull)) line(W(a * shape.Size), W(b * shape.Size));
+                break;
         }
     }
 
@@ -135,15 +142,23 @@ public abstract class Collider : Component
     }
 }
 
-internal enum ShapeType { Box, Sphere, Capsule }
+/// <summary>Mesh: a surface of triangles, only for things that don't move. Hull: the solid convex shape around a mesh.</summary>
+internal enum ShapeType { Box, Sphere, Capsule, Mesh, Hull }
 
-/// <summary>Box: full size. Sphere: (radius). Capsule: (radius, length of the straight part).</summary>
-internal readonly record struct ShapeSpec(ShapeType Type, Vector3 Size)
+/// <summary>
+/// Box: full size. Sphere: (radius). Capsule: (radius, length of the straight part). Mesh and hull: the scale of
+/// <paramref name="Mesh"/>, negative where it is mirrored.
+/// </summary>
+internal readonly record struct ShapeSpec(ShapeType Type, Vector3 Size, CollisionMesh? Mesh = null)
 {
+    /// <summary>The box around a mesh or hull, relative to the collider's center.</summary>
+    public (Vector3 Center, Vector3 Size) MeshBox => ((Mesh!.Min + Mesh.Max) / 2 * Size, (Mesh.Max - Mesh.Min) * Vector3.Abs(Size));
+
     public float Volume => Type switch
     {
         ShapeType.Box => Size.X * Size.Y * Size.Z,
         ShapeType.Sphere => 4f / 3f * MathF.PI * Size.X * Size.X * Size.X,
+        ShapeType.Mesh or ShapeType.Hull => MeshBox.Size.X * MeshBox.Size.Y * MeshBox.Size.Z, // only to share out a body's mass
         _ => MathF.PI * Size.X * Size.X * (Size.Y + 4f / 3f * Size.X),
     };
 }

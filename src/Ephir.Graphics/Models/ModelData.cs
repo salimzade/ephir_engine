@@ -84,6 +84,10 @@ public sealed class ModelMaterial
     public Vector4 BaseColor { get; init; } = Vector4.One;
     /// <summary>Index into <see cref="ModelData.Textures"/>, or -1.</summary>
     public int BaseColorTexture { get; init; } = -1;
+    /// <summary>Applied to texture coordinates before sampling (KHR_texture_transform): tiling, offset and rotation.</summary>
+    public Matrix3x2 UvTransform { get; init; } = Matrix3x2.Identity;
+    /// <summary>Which of the file's texture coordinate sets the base color texture uses; the loader puts it in <see cref="MeshVertex.Uv"/>.</summary>
+    public int UvSet { get; init; }
     public Vector3 Emissive { get; init; }
     public float Metallic { get; init; } = 1f;
     public float Roughness { get; init; } = 1f;
