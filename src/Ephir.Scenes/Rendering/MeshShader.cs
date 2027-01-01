@@ -13,6 +13,7 @@ static class MeshShader
 
         struct EphirLight { position: vec4<f32>, direction: vec4<f32>, color: vec4<f32>, cone: vec4<f32>, shadow: vec4<f32> };
         struct EphirShadowView { view_proj: mat4x4<f32>, texel: vec4<f32> };
+        struct EphirProbe { center: vec4<f32>, half_size: vec4<f32>, eye: vec4<f32> };
         struct EphirGlobals {
             view_proj: mat4x4<f32>,
             sky: vec4<f32>,
@@ -24,12 +25,15 @@ static class MeshShader
             fog: vec4<f32>,
             lights: array<EphirLight, EPHIR_MAX_LIGHTS>,
             shadows: array<EphirShadowView, EPHIR_MAX_SHADOWS>,
+            probes: array<EphirProbe, EPHIR_MAX_PROBES>,
         };
         @group(0) @binding(0) var<uniform> ephir_g: EphirGlobals;
         @group(0) @binding(1) var ephir_sun_shadows: texture_depth_2d_array;
         @group(0) @binding(2) var ephir_lamp_shadows: texture_depth_2d_array;
         @group(0) @binding(3) var ephir_shadow_smp: sampler_comparison;
         @group(0) @binding(4) var<storage, read> ephir_joints: array<mat4x4<f32>>;
+        @group(0) @binding(5) var ephir_reflections: texture_cube_array<f32>;
+        @group(0) @binding(6) var ephir_reflection_smp: sampler;
 
         struct EphirMaterial { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, surface: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32>, extra: vec4<f32> };
         @group(1) @binding(0) var<uniform> ephir_mat: EphirMaterial;
@@ -210,6 +214,34 @@ static class MeshShader
         }
         fn ephir_ambient(up: f32) -> vec3<f32> { return mix(ephir_g.ground.rgb, ephir_g.sky.rgb, up * 0.5 + 0.5); }
 
+        fn ephir_in_cube(way: vec3<f32>, cube: f32, rough: f32) -> vec3<f32> {
+            return textureSampleLevel(ephir_reflections, ephir_reflection_smp, vec3<f32>(way.xy, -way.z), i32(cube), rough * EPHIR_ROUGHEST).rgb;
+        }
+        // What comes from a direction to a surface this rough: from the room around the point, or else from the sky.
+        fn ephir_reflected(world: vec3<f32>, way: vec3<f32>, rough: f32) -> vec3<f32> {
+            var sum = vec3<f32>(0.0);
+            var rest = 1.0;
+            for (var k = 0u; k < u32(ephir_g.counts.z); k++) {
+                let probe = ephir_g.probes[k];
+                let away = world - probe.center.xyz;
+                let room = probe.half_size.xyz - abs(away);
+                let share = rest * clamp(min(room.x, min(room.y, room.z)) / probe.half_size.w + 1.0, 0.0, 1.0);
+                if (share <= 0.0) { continue; }
+                var from_eye = way;
+                if (probe.eye.w < 0.0) {
+                    // Where the ray meets the walls of the box, seen from where the picture was taken.
+                    let bend = select(way, vec3<f32>(0.00001), abs(way) < vec3<f32>(0.00001));
+                    let wall = (sign(bend) * probe.half_size.xyz - away) / bend;
+                    from_eye = world + way * max(min(wall.x, min(wall.y, wall.z)), 0.0) - probe.eye.xyz;
+                }
+                sum += share * abs(probe.eye.w) * ephir_in_cube(from_eye, probe.center.w, rough);
+                rest -= share;
+                if (rest <= 0.0) { return sum; }
+            }
+            if (ephir_g.sky.w > 0.0) { return sum + rest * ephir_g.sky.w * ephir_in_cube(way, 0.0, rough); }
+            return sum + rest * ephir_ambient(way.y);
+        }
+
         fn ephir_pbr(i: FsIn, color: vec3<f32>) -> vec3<f32> {
             let map = textureSample(ephir_surface_map, ephir_map_smp, i.uv);
             let open = mix(1.0, textureSample(ephir_occlusion_map, ephir_map_smp, i.uv).r, ephir_mat.extra.x);
@@ -226,7 +258,7 @@ static class MeshShader
             let r = vec4<f32>(-1.0, -0.0275, -0.572, 0.022) * rough + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
             let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
             let env = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
-            var lit = (diffuse * ephir_ambient(n.y) + ephir_ambient(reflect(-v, n).y) * (f0 * env.x + env.y)) * open;
+            var lit = (diffuse * ephir_ambient(n.y) + ephir_reflected(i.world, reflect(-v, n), rough) * (f0 * env.x + env.y)) * open;
 
             for (var k = 0u; k < u32(ephir_g.counts.x); k++) {
                 let light = ephir_g.lights[k];
@@ -285,12 +317,13 @@ static class MeshShader
         }
 
         """).Replace("EPHIR_MAX_LIGHTS", LightSet.Max.ToString())
-        .Replace("EPHIR_MAX_SHADOWS", ShadowPlan.MaxViews.ToString()).Replace("EPHIR_CASCADES", ShadowPlan.MaxCascades.ToString());
+        .Replace("EPHIR_MAX_SHADOWS", ShadowPlan.MaxViews.ToString()).Replace("EPHIR_CASCADES", ShadowPlan.MaxCascades.ToString())
+        .Replace("EPHIR_MAX_PROBES", Components.ReflectionProbe.Max.ToString()).Replace("EPHIR_ROUGHEST", $"{ReflectionMaps.Levels - 1}.0");
 
     static readonly GroupBinding[][] Groups =
     [
         [new(0, BindingKind.Uniform), new(1, BindingKind.DepthArray), new(2, BindingKind.DepthArray), new(3, BindingKind.ComparisonSampler),
-            new(4, BindingKind.ReadOnlyStorage)],
+            new(4, BindingKind.ReadOnlyStorage), new(5, BindingKind.CubeArray), new(6, BindingKind.Sampler)],
         [new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler),
             new(3, BindingKind.Texture), new(4, BindingKind.Texture), new(5, BindingKind.Texture), new(6, BindingKind.Sampler)],
     ];

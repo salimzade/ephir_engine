@@ -52,7 +52,7 @@ public sealed class SceneEnvironment : Component
     [VisibleIf(nameof(Sky), SkyType.Gradient), Range(0, 20), Tooltip("Width of the sun, in degrees. It stands where the brightest directional light comes from. 0 = no sun.")]
     public float SunSize = 3f;
 
-    [VisibleIf(nameof(Sky), SkyType.Panorama), Asset(".png", ".jpg", ".jpeg", ".bmp", ".tga"), Tooltip("An equirectangular image, twice as wide as high: the horizon in the middle, straight up at the top edge.")]
+    [VisibleIf(nameof(Sky), SkyType.Panorama), Asset(".hdr", ".png", ".jpg", ".jpeg", ".bmp", ".tga"), Tooltip("An equirectangular image, twice as wide as high: the horizon in the middle, straight up at the top edge. A .hdr file has the true brightness of its lamps and its sun.")]
     public string Panorama = "";
 
     [VisibleIf(nameof(Sky), SkyType.Panorama), Range(0, 360), Tooltip("Turns the image around the vertical axis, in degrees.")]
@@ -72,6 +72,12 @@ public sealed class SceneEnvironment : Component
 
     [Range(0, 4), Tooltip("Strength of the soft light. 0 = the shade is black.")]
     public float AmbientIntensity = 1f;
+
+    [VisibleIf(nameof(Sky), SkyType.Gradient, SkyType.Panorama), Tooltip("Metal and smooth surfaces reflect the sky. Inside rooms, add a Reflection Probe. Only materials with PBR shading.")]
+    public bool Reflections;
+
+    [VisibleIf(nameof(Sky), SkyType.Gradient, SkyType.Panorama), VisibleIf(nameof(Reflections), true), Range(0, 4)]
+    public float ReflectionIntensity = 1f;
 
     [Tooltip("Hides what is far away. Linear: between two distances. Exponential: thicker and thicker.")]
     public FogMode Fog = FogMode.None;

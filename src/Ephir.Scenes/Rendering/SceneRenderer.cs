@@ -69,6 +69,9 @@ public sealed class RenderContext
     internal PostState Post { get; } = new();
     internal ShadowMaps Shadows => _renderer.Shadows;
     internal JointBuffer Joints => _renderer.Joints;
+    internal ReflectionMaps Reflections => _renderer.Reflections;
+    /// <summary>What is being drawn is a picture for the <see cref="ReflectionMaps"/>.</summary>
+    internal bool IsReflection { get; set; }
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
@@ -146,7 +149,8 @@ public sealed class SceneRenderer : IDisposable
         Materials = new MaterialCache(device, textures);
         Models = new ModelCache(device, textures, Materials);
         Joints = new JointBuffer(device);
-        Shadows = new ShadowMaps(device, Joints);
+        Reflections = new ReflectionMaps(device);
+        Shadows = new ShadowMaps(device, Joints, Reflections);
         _post = new PostProcessor(device, Materials, textures);
         _ctx = new RenderContext(this);
     }
@@ -158,6 +162,7 @@ public sealed class SceneRenderer : IDisposable
     public MaterialCache Materials { get; }
     internal ShadowMaps Shadows { get; }
     internal JointBuffer Joints { get; }
+    internal ReflectionMaps Reflections { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
     /// <summary>Whether the editor's scene view shows <see cref="Components.PostProcessing"/> and screen effects.</summary>
@@ -165,18 +170,38 @@ public sealed class SceneRenderer : IDisposable
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
-        if (!_features.TryGetValue(typeof(T), out var feature))
-        {
-            feature = new T();
-            feature.Initialize(Device);
-            _features[typeof(T)] = feature;
-        }
+        var feature = Find<T>();
         if (!_active.Contains(feature))
         {
             _active.Add(feature);
             feature.Begin(ctx);
         }
-        return (T)feature;
+        return feature;
+    }
+
+    T Find<T>() where T : RenderFeature, new()
+    {
+        if (_features.TryGetValue(typeof(T), out var feature)) return (T)feature;
+        var made = new T();
+        made.Initialize(Device);
+        _features[typeof(T)] = made;
+        return made;
+    }
+
+    /// <summary>Draws the sky and, with <paramref name="things"/>, the meshes of this frame as the context's camera sees them.</summary>
+    void DrawReflection(Color clear, bool things)
+    {
+        var solid = _active.OfType<MeshFeature>().FirstOrDefault();
+        var blended = _active.OfType<TransparentMeshFeature>().FirstOrDefault();
+        if (things)
+        {
+            _ctx.Lights.Collect(_ctx.Scene, _ctx.Camera.Position);
+            solid?.DrawShadows(_ctx);
+        }
+        using var pass = _ctx.Frame.BeginPass(clear);
+        if (things) solid?.Draw(pass, _ctx);
+        if (_ctx.Environment.DrawsSky) Find<SkyFeature>().Draw(pass, _ctx);
+        if (things) blended?.Draw(pass, _ctx);
     }
 
     /// <param name="extra">Called after the scene's renderers, e.g. for editor grids and outlines.</param>
@@ -219,9 +244,12 @@ public sealed class SceneRenderer : IDisposable
         }
         extra?.Invoke(_ctx);
         if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
-        _ctx.Lights.Collect(scene, camera.Target);
 
         Joints.Upload();
+        _ctx.IsReflection = true;
+        try { Reflections.Update(_ctx, scene, clear, things => DrawReflection(clear, things)); }
+        finally { _ctx.IsReflection = false; }
+        _ctx.Lights.Collect(scene, camera.Target);
         foreach (var feature in _active)
             if (feature is MeshFeature solid) solid.DrawShadows(_ctx);
 
@@ -269,6 +297,7 @@ public sealed class SceneRenderer : IDisposable
         Models.Dispose();
         Materials.Dispose();
         Shadows.Dispose();
+        Reflections.Dispose();
         _post.Dispose();
         Joints.Dispose();
     }

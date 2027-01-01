@@ -144,7 +144,7 @@ public sealed class EnvironmentTests
         Assert.Equal((SkyType.Panorama, "sky.png", 90f, FogMode.Linear, 77f), (read.Sky, read.Panorama, read.SkyRotation, read.Fog, read.FogEnd));
 
         string[] Shown() => Members.Of(typeof(SceneEnvironment)).Where(m => m.IsVisible(e)).Select(m => m.Name).ToArray();
-        Assert.Equal(["Sky", "Panorama", "SkyRotation", "SkyBrightness", "Ambient", "AmbientIntensity", "Fog", "FogColor", "FogStart", "FogEnd", "FogOnSky"], Shown());
+        Assert.Equal(["Sky", "Panorama", "SkyRotation", "SkyBrightness", "Ambient", "AmbientIntensity", "Reflections", "Fog", "FogColor", "FogStart", "FogEnd", "FogOnSky"], Shown());
         (e.Sky, e.Fog) = (SkyType.Background, FogMode.None);
         Assert.Equal(["Sky", "Ambient", "AmbientIntensity", "Fog"], Shown());
     }

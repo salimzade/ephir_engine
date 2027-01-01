@@ -53,12 +53,17 @@ sealed class EnvironmentState
     public float PanoramaRotation { get; private set; }
     public float Brightness { get; private set; }
 
+    /// <summary>Smooth surfaces show the sky. Also set with a camera that doesn't.</summary>
+    public bool ReflectsSky { get; private set; }
+    public float ReflectionIntensity { get; private set; }
+
     /// <param name="background">The camera's background.</param>
     /// <param name="textures">For panoramas; null leaves them out.</param>
     public void Collect(Scene scene, Color background, bool perspective, TextureCache? textures)
     {
         (AmbientSky, AmbientGround) = (DefaultSky, DefaultGround);
         (Fog, FogOnSky, DrawsSky, SunSize, Panorama, PanoramaRotation, Brightness) = (default, 0, false, 0, null, 0, 1);
+        (ReflectsSky, ReflectionIntensity) = (false, 0);
         var behind = Rgb(background);
         Gradient = new SkyGradient(behind, behind, behind);
 
@@ -82,6 +87,8 @@ sealed class EnvironmentState
         }
         bool hasSky = Panorama is not null || e.Sky == SkyType.Gradient;
         if (hasSky) Brightness = MathF.Max(e.SkyBrightness, 0);
+        ReflectionIntensity = MathF.Max(e.ReflectionIntensity, 0);
+        ReflectsSky = hasSky && e.Reflections && ReflectionIntensity > 0;
 
         float intensity = MathF.Max(e.AmbientIntensity, 0);
         (AmbientSky, AmbientGround) = e.Ambient == AmbientType.Colors
@@ -104,7 +111,19 @@ sealed class EnvironmentState
 
     /// <summary>The light from a panorama on a surface facing up, and one facing down.</summary>
     /// <param name="rgba">Its pixels (sRGB), top row first.</param>
-    internal static (Vector3 Sky, Vector3 Ground) LightOf(byte[] rgba, int width, int height)
+    internal static (Vector3 Sky, Vector3 Ground) LightOf(byte[] rgba, int width, int height) =>
+        LightOf(width, height, i => Rgb(Color.FromSrgb(rgba[i], rgba[i + 1], rgba[i + 2])));
+
+    internal static (Vector3 Sky, Vector3 Ground) LightOf(HdrImage image)
+    {
+        int level = 0;
+        while (level < image.Levels.Length - 1 && image.Height >> level > 64) level++;
+        var p = image.Levels[level];
+        return LightOf(Math.Max(image.Width >> level, 1), Math.Max(image.Height >> level, 1), i => new Vector3((float)p[i], (float)p[i + 1], (float)p[i + 2]));
+    }
+
+    /// <param name="pixel">The light of a pixel, by four times its index.</param>
+    static (Vector3 Sky, Vector3 Ground) LightOf(int width, int height, Func<int, Vector3> pixel)
     {
         Vector3 sky = default, ground = default;
         float skyWeight = 0, groundWeight = 0;
@@ -115,7 +134,7 @@ sealed class EnvironmentState
             for (int x = 0; x < width; x++)
             {
                 int i = (row * width + x) * 4;
-                sum += Rgb(Color.FromSrgb(rgba[i], rgba[i + 1], rgba[i + 2]));
+                sum += pixel(i);
             }
             float weight = MathF.Abs(cos) * sin;
             if (cos > 0) (sky, skyWeight) = (sky + sum / width * weight, skyWeight + weight);

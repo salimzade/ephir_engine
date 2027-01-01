@@ -113,7 +113,11 @@ public sealed class TextureCache : IDisposable
             entry.MetaStamp = AssetDatabase.MetaStamp(key);
             var settings = TextureImportSettings.For(key);
             var filter = settings.Smooth ? TextureFilter.Linear : TextureFilter.Nearest;
-            var texture = use == Use.Table
+            HdrImage? hdr = use != Use.Table && key.EndsWith(HdrImage.Extension, StringComparison.OrdinalIgnoreCase)
+                ? HdrImage.Parse(Assets.ReadBytes(key), Math.Min(settings.MaxSize > 0 ? settings.MaxSize : 4096, _device.MaxTextureSize)) : null;
+            var texture = hdr is not null
+                ? Texture2D.FromHdr(_device, hdr, key)
+                : use == Use.Table
                 ? Table(ColorTable.Parse(Assets.ReadBytes(key), key), key)
                 : use == Use.Numbers
                 ? Texture2D.FromImported(_device, TextureImporter.LoadEmbedded(AssetDatabase.IdOf(key), 0, Assets.ReadBytes(key),
@@ -123,7 +127,7 @@ public sealed class TextureCache : IDisposable
                 : Texture2D.Load(_device, key, filter, settings.Repeat);
             entry.Texture?.Dispose();
             entry.Texture = texture;
-            entry.Light = null;
+            entry.Light = hdr is null ? null : EnvironmentState.LightOf(hdr);
             entry.Reported = false;
         }
         catch (Exception e)

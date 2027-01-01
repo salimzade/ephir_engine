@@ -32,7 +32,7 @@ sealed partial class AssetBrowser : IDisposable
         public bool Failed;
     }
 
-    static readonly HashSet<string> ImageExt = [".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif"];
+    static readonly HashSet<string> ImageExt = [".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif", ".hdr"];
     static readonly HashSet<string> SoundExt = [".wav", ".ogg", ".mp3", ".flac"];
     static readonly HashSet<string> TextExt = [".txt", ".json", ".anim", ".md", ".cs", ".xml", ".ini", ".csv", ".yaml", ".yml", ".glsl", ".hlsl", ".slang"];
     const long MaxPreviewTextBytes = 512 * 1024;

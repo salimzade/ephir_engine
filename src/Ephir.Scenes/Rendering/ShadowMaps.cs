@@ -12,6 +12,7 @@ sealed class ShadowMaps : IDisposable
 {
     readonly GraphicsDevice _device;
     readonly JointBuffer _joints;
+    readonly ReflectionMaps _reflections;
     int _jointsVersion;
     /// <summary>Bound while there are no maps, and while the maps themselves are drawn.</summary>
     readonly DepthTextureArray _none;
@@ -32,8 +33,9 @@ sealed class ShadowMaps : IDisposable
     /// <summary>What a pass draws, and where.</summary>
     enum PassKind { All, Still, Moving }
 
-    public ShadowMaps(GraphicsDevice device, JointBuffer joints)
+    public ShadowMaps(GraphicsDevice device, JointBuffer joints, ReflectionMaps reflections)
     {
+        _reflections = reflections;
         _device = device;
         _joints = joints;
         _copy = new DepthCopy(device);
@@ -46,7 +48,7 @@ sealed class ShadowMaps : IDisposable
     internal int Passes => _passes.Count;
 
     /// <summary>Goes up when the textures or the joint buffer are replaced: bind groups with them must be made again.</summary>
-    public int Version => _texturesVersion + _joints.Version;
+    public int Version => _texturesVersion + _joints.Version + _reflections.Version;
 
     int _texturesVersion;
 
@@ -55,7 +57,8 @@ sealed class ShadowMaps : IDisposable
 
     BindGroup Bind(RenderPipeline pipeline, UniformBuffer<MeshGlobals> globals, DepthTextureArray sun, DepthTextureArray local) =>
         BindGroup.Create(_device, pipeline, 0, BindingEntry.Uniform(0, globals), BindingEntry.DepthArray(1, sun),
-            BindingEntry.DepthArray(2, local), BindingEntry.ComparisonSampler(3, _none), BindingEntry.Buffer(4, _joints.Buffer));
+            BindingEntry.DepthArray(2, local), BindingEntry.ComparisonSampler(3, _none), BindingEntry.Buffer(4, _joints.Buffer),
+            BindingEntry.CubeArray(5, _reflections.Maps), BindingEntry.Sampler(6, _reflections.Maps));
 
     /// <param name="objects">Everything solid, sorted so that equal parts and materials are next to each other.</param>
     /// <param name="casts">Which of them throw shadows.</param>
@@ -146,9 +149,9 @@ sealed class ShadowMaps : IDisposable
         }
         if (count > 0) _instanceBuffer.Write<MeshInstance>(_instances.AsSpan(0, count));
 
-        if (_jointsVersion != _joints.Version)
+        if (_jointsVersion != Version)
         {
-            _jointsVersion = _joints.Version;
+            _jointsVersion = Version;
             foreach (var view in _views) view.Groups.Clear();
         }
         var globals = MeshGlobals.For(ctx);

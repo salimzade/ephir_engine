@@ -33,7 +33,7 @@ struct LensGlobals
 /// The steps of a <see cref="PostState"/> that work like an eye or a lens, on the scene's light and depth: soft shade in
 /// corners (SSAO), smooth edges from several frames (TAA), depth of field, and exposure that adapts.
 /// </summary>
-sealed class LensEffects(GraphicsDevice device, Texture2D white) : IDisposable
+sealed class LensEffects(GraphicsDevice device, Texture2D none) : IDisposable
 {
     static readonly string Wgsl = FogSettings.Wgsl + """
         struct Globals {
@@ -329,7 +329,8 @@ sealed class LensEffects(GraphicsDevice device, Texture2D white) : IDisposable
     readonly Stopwatch _clock = new();
 
     /// <summary>What the light is multiplied with (red), as one pixel; white without auto exposure.</summary>
-    public Texture2D Exposure { get; private set; } = white;
+    public Texture2D Exposure { get; private set; } = none;
+    readonly Texture2D white = none;
 
     /// <summary>Where the picture is shifted to in this frame, in parts of a pixel from the middle: 8 places around it.</summary>
     internal static Vector2 Shift(int frame)

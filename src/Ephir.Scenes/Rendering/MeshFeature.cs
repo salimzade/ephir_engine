@@ -39,11 +39,12 @@ readonly record struct SkinnedPose(int FirstJoint, bool Mirrored, Bounds Bounds)
 struct MeshGlobals
 {
     public Matrix4x4 ViewProjection;
+    /// <summary>w: brightness of its reflection, 0 = none.</summary>
     public Vector4 Sky;
     public Vector4 Ground;
     /// <summary>xyz: camera position, w: time.</summary>
     public Vector4 Camera;
-    /// <summary>x: how many of the lights are used, y: 1 = the camera is orthographic.</summary>
+    /// <summary>x: how many of the lights are used, y: 1 = the camera is orthographic, z: how many of the probes.</summary>
     public Vector4 Counts;
     /// <summary>xyz: the way to an orthographic camera.</summary>
     public Vector4 View;
@@ -51,20 +52,22 @@ struct MeshGlobals
     public Vector4 FogColor, Fog;
     public GpuLights Lights;
     public GpuShadowViews Shadows;
+    public GpuProbes Probes;
 
     /// <summary>What the context's camera, lights and surroundings give.</summary>
     public static MeshGlobals For(RenderContext ctx) => new()
     {
         ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
-        Sky = new Vector4(ctx.Environment.AmbientSky, 0),
+        Sky = new Vector4(ctx.Environment.AmbientSky, ctx.Reflections.Sky),
         Ground = new Vector4(ctx.Environment.AmbientGround, 0),
         Camera = new Vector4(ctx.Camera.Position, ctx.Time),
-        Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, 0, 0),
+        Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, ctx.Reflections.Count, 0),
         View = new Vector4(-ctx.Camera.Forward, 0),
         FogColor = ctx.Environment.Fog.Color,
         Fog = ctx.Environment.Fog.Params,
         Lights = ctx.Lights.Lights,
         Shadows = ctx.Shadows.Plan.Views,
+        Probes = ctx.Reflections.Probes,
     };
 }
 
@@ -79,6 +82,7 @@ public abstract class MeshFeatureBase : RenderFeature
         public RenderPart Part;
         public RenderMaterial Material;
         public RenderPipeline Pipeline;
+        public bool Mirrored, Skinned;
         public MeshInstance Instance;
         public float Distance;
         public bool CastShadows;
@@ -133,6 +137,8 @@ public abstract class MeshFeatureBase : RenderFeature
         {
             Part = part,
             Material = material,
+            Mirrored = det < 0,
+            Skinned = skinned,
             Pipeline = material.Pipeline(mirrored: det < 0, _format),
             Instance = new MeshInstance
             {
@@ -162,7 +168,7 @@ public abstract class MeshFeatureBase : RenderFeature
             for (int i = 0; i < count; i++)
             {
                 var item = _items[i];
-                (_casters[i], _casts[i]) = (new ShadowCaster(item.Part, item.Material, item.Instance, item.Bounds), item.CastShadows);
+                (_casters[i], _casts[i]) = (new ShadowCaster(item.Part, item.Material, item.Instance, item.Bounds), item.CastShadows && !(ctx.IsReflection && item.Skinned));
             }
         }
         else count = 0;
@@ -197,6 +203,7 @@ public abstract class MeshFeatureBase : RenderFeature
         for (int i = 0; i < items.Length; i++)
         {
             ref readonly var item = ref items[i];
+            if (ctx.IsReflection && item.Skinned) continue; // it won't stay where it is
             if (!item.Material.MovesVertices && !frustum.Intersects(item.Bounds)) continue;
             _instances[count] = item.Instance;
             _inSight[count++] = i;
@@ -228,9 +235,11 @@ public abstract class MeshFeatureBase : RenderFeature
                 ref readonly var next = ref items[_inSight[end]];
                 if (next.Part != first.Part || next.Material != first.Material || next.Pipeline != first.Pipeline) break;
             }
-            if (first.Pipeline != current)
+            // Reflections are drawn in another format than the frame.
+            var pipeline = pass.ColorFormat == _format ? first.Pipeline : first.Material.Pipeline(first.Mirrored, pass.ColorFormat);
+            if (pipeline != current)
             {
-                current = first.Pipeline;
+                current = pipeline;
                 pass.SetPipeline(current);
                 pass.SetBindGroup(0, _globalGroups.For(current, p => ctx.Shadows.Bind(p, _globals)));
             }
