@@ -27,7 +27,12 @@ public sealed class Entity
     public string Name
     {
         get => _name;
-        set => _name = string.IsNullOrWhiteSpace(value) ? "Entity" : value;
+        set
+        {
+            if (value == _name) return;
+            _name = string.IsNullOrWhiteSpace(value) ? "Entity" : value;
+            Scene.Touch(); // animated bones are found by name
+        }
     }
 
     /// <summary>Inactive entities (and their children) don't update or render.</summary>

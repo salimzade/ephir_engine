@@ -4,7 +4,7 @@ namespace Ephir.Graphics;
 
 // Ephir's own names for GPU options, so game code never needs to import the WebGPU bindings.
 
-public enum VertexFormat { Float32, Float32x2, Float32x3, Float32x4, Unorm8x4, Uint32, Sint32 }
+public enum VertexFormat { Float32, Float32x2, Float32x3, Float32x4, Unorm8x4, Uint32, Sint32, Uint16x4, Unorm16x4 }
 
 public enum VertexStepMode
 {
@@ -31,6 +31,8 @@ internal static class GraphicsEnumExtensions
         VertexFormat.Unorm8x4 => Wgpu.VertexFormat.Unorm8x4,
         VertexFormat.Uint32 => Wgpu.VertexFormat.Uint32,
         VertexFormat.Sint32 => Wgpu.VertexFormat.Sint32,
+        VertexFormat.Uint16x4 => Wgpu.VertexFormat.Uint16x4,
+        VertexFormat.Unorm16x4 => Wgpu.VertexFormat.Unorm16x4,
         _ => throw new ArgumentOutOfRangeException(nameof(f)),
     };
 

@@ -1,12 +1,14 @@
 using System.Numerics;
 using Ephir.Graphics;
+using Ephir.Scenes.Animation;
 using Ephir.Scenes.Rendering;
 
 namespace Ephir.Scenes.Components;
 
 /// <summary>
 /// Draws a mesh at the entity's transform: one from a model file (glTF/GLB, e.g. exported from Blender),
-/// or a built-in shape (Cube, Sphere, Cylinder, Plane) when no model is set.
+/// or a built-in shape (Cube, Sphere, Cylinder, Plane) when no model is set. A mesh with bones follows the entities that
+/// stand for them, which a <see cref="ModelAnimator"/> moves.
 /// </summary>
 [ComponentMenu("Rendering/Mesh Renderer")]
 public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoices
@@ -32,9 +34,28 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     public void Render(RenderContext ctx)
     {
         var model = string.IsNullOrEmpty(Model) ? ctx.Models.Primitives : ctx.Models.Get(Model);
-        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint, Materials.Pick(_own, Material), CastShadows);
+        if (model?.Mesh(Mesh) is { } mesh)
+        {
+            var world = Transform.WorldMatrix;
+            SkinnedPose pose = default;
+            if (Skeleton(model.Data, mesh.Source) is { } skeleton) pose = skeleton.Pose(ctx.Joints, ref world);
+            ctx.DrawMesh(mesh, world, Tint, Materials.Pick(_own, Material), CastShadows, pose);
+        }
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));
+    }
+
+    Skeleton? _skeleton;
+    (MeshData Mesh, int Version) _noSkeleton;
+
+    /// <summary>The bones that move the mesh, or null when it has none or they aren't in the scene.</summary>
+    Skeleton? Skeleton(ModelData model, MeshData mesh)
+    {
+        if (_skeleton?.IsCurrent(Entity, model, mesh) == true) return _skeleton;
+        if (_noSkeleton == (mesh, Scene.Version)) return null;
+        _skeleton = Animation.Skeleton.Find(Entity, model, mesh);
+        if (_skeleton is null) _noSkeleton = (mesh, Scene.Version);
+        return _skeleton;
     }
 
     Material? _own;
@@ -53,6 +74,7 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
         Vector3 min = new(-0.5f), max = new(0.5f); // the magenta cube of a missing model
         if (data is not null && index >= 0)
         {
+            if (Skeleton(data, data.Meshes[index]) is { } skeleton) return skeleton.WorldBounds();
             min = data.Meshes[index].Min;
             max = data.Meshes[index].Max;
         }

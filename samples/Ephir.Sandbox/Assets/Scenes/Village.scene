@@ -501,6 +501,356 @@
           }
         }
       ]
+    },
+    {
+      "id": "c58a4e05b9da4e3086ec9012dc3d16ca",
+      "name": "Villager",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.9, 0, 1.2],
+            "LocalEulerAngles": [0, 180, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.ModelAnimator",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Villager.glb#787c8d77727f49edb3e3c82544abc770",
+            "Clip": "Idle",
+            "Loop": true,
+            "Speed": 1,
+            "FadeTime": 0.2
+          }
+        },
+        {
+          "type": "Ephir.Sandbox.Stroller",
+          "data": {
+            "Enabled": true,
+            "Route": "bb459c3c34c745a2921b6a2adfc7ba23",
+            "WalkSpeed": 1.35,
+            "RunSpeed": 3.2,
+            "TurnSpeed": 260
+          }
+        }
+      ]
+    },
+    {
+      "id": "43d931f5a98c4d8d9a126940c1468904",
+      "name": "Villager",
+      "parent": "c58a4e05b9da4e3086ec9012dc3d16ca",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b8af91d9099a4861a172917bfb16229c",
+      "name": "Body",
+      "parent": "43d931f5a98c4d8d9a126940c1468904",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "Models/Villager.glb#787c8d77727f49edb3e3c82544abc770",
+            "Mesh": "Villager Body",
+            "Material": "",
+            "Tint": [1, 1, 1, 1],
+            "CastShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "3083cd569ad64845bf4b5e7e79930742",
+      "name": "Hips",
+      "parent": "43d931f5a98c4d8d9a126940c1468904",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.86, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "31fa4e97bb2b4babadc58c972f90816d",
+      "name": "LegL",
+      "parent": "3083cd569ad64845bf4b5e7e79930742",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.1, 0, 0],
+            "LocalEulerAngles": [0, -179.99998, 180],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "96909eb68884403ca4ac1b71cf8ce38d",
+      "name": "ShinL",
+      "parent": "31fa4e97bb2b4babadc58c972f90816d",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.38, 0],
+            "LocalEulerAngles": [0, 5.0089557e-06, 0],
+            "LocalScale": [1, 0.99999994, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "79bc4042d9cc4c3db772c9ab0d79f8fa",
+      "name": "LegR",
+      "parent": "3083cd569ad64845bf4b5e7e79930742",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.1, 0, 0],
+            "LocalEulerAngles": [0, -179.99998, 180],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "9a4332a992d4466099e8003081882a16",
+      "name": "ShinR",
+      "parent": "79bc4042d9cc4c3db772c9ab0d79f8fa",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.38, 0],
+            "LocalEulerAngles": [0, 5.0089557e-06, 0],
+            "LocalScale": [1, 0.99999994, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "2fa0256e57544a849dbd0f41357031a9",
+      "name": "Spine",
+      "parent": "3083cd569ad64845bf4b5e7e79930742",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.13999999, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "e36147bda1184d42af1b294e75102cfb",
+      "name": "ArmL",
+      "parent": "2fa0256e57544a849dbd0f41357031a9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-0.2, 0.29999995, 0],
+            "LocalEulerAngles": [-1.5487187, -170.66414, -170.66418],
+            "LocalScale": [0.99999094, 0.9999997, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "27166e161a7442f198a5bc1449699f38",
+      "name": "ForearmL",
+      "parent": "e36147bda1184d42af1b294e75102cfb",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-2.9727817e-08, 0.24331045, 2.30968e-09],
+            "LocalEulerAngles": [-0.38785502, 5.0807147, -5.0488186],
+            "LocalScale": [0.99999994, 0.99999994, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0fc588faeba44d7917fee64b3f7a9d6",
+      "name": "ArmR",
+      "parent": "2fa0256e57544a849dbd0f41357031a9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.2, 0.29999995, 0],
+            "LocalEulerAngles": [-1.5487187, 170.66414, 170.66418],
+            "LocalScale": [0.99999094, 0.9999997, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "166dddae8a02482ab72d89394aa6afa8",
+      "name": "ForearmR",
+      "parent": "a0fc588faeba44d7917fee64b3f7a9d6",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [2.9727817e-08, 0.24331045, 2.30968e-09],
+            "LocalEulerAngles": [-0.38785502, -5.0807147, 5.0488186],
+            "LocalScale": [0.99999994, 0.99999994, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "9be6ebe08d7b4d818fb8ad180486f66a",
+      "name": "Head",
+      "parent": "2fa0256e57544a849dbd0f41357031a9",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0.38, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "name": "Route",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0, 0, 0],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7019440ee7e344658ff818a4074aaed7",
+      "name": "Wave",
+      "parent": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.5, 0, 2.3],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f099ce318b3d46ca97262f241138b9c0",
+      "name": "Corner",
+      "parent": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.5, 0, 2.5],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a63f9939f5da47fe819cb794df9fd85b",
+      "name": "Side",
+      "parent": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [2, 0, 0.3],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6c1429a2a2cc4efebd92bc8bcb70002c",
+      "name": "Side Run",
+      "parent": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [2, 0, -1.9],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6919a2cbf11a41c18522126dfdb2b50b",
+      "name": "Back Run",
+      "parent": "bb459c3c34c745a2921b6a2adfc7ba23",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-2, 0, -2.1],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        }
+      ]
     }
   ]
 }

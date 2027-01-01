@@ -115,7 +115,8 @@ public static class Models
 
     /// <summary>
     /// Places a model in <paramref name="scene"/> as entities: a root named after the file, with one child per node of the model,
-    /// each node with a mesh getting a <see cref="MeshRenderer"/>. The entities are ordinary ones: move, delete or add to them freely.
+    /// each node with a mesh getting a <see cref="MeshRenderer"/>, and the root a <see cref="ModelAnimator"/> when the model
+    /// has animations. The entities are ordinary ones: move, delete or add to them freely.
     /// </summary>
     /// <param name="position">The root's position, relative to <paramref name="parent"/>.</param>
     public static Entity Instantiate(Scene scene, string assetPath, Entity? parent = null, Vector3 position = default)
@@ -127,6 +128,13 @@ public static class Models
         root.Transform.LocalPosition = position;
         var visiting = new HashSet<int>();
         foreach (int r in data.Roots) AddNode(scene, data, r, root, reference, visiting);
+        if (data.Clips.Count > 0)
+        {
+            var animator = root.AddComponent<ModelAnimator>();
+            animator.Model = reference;
+            int idle = data.Clips.FindIndex(c => c.Name.Contains("idle", StringComparison.OrdinalIgnoreCase));
+            animator.Clip = data.ClipKey(Math.Max(0, idle));
+        }
         return root;
     }
 

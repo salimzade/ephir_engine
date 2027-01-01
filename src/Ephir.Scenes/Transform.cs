@@ -1,4 +1,5 @@
 using System.Numerics;
+using Ephir.Graphics;
 
 namespace Ephir.Scenes;
 
@@ -11,6 +12,7 @@ public sealed class Transform : Component
 {
     Vector3 _position, _euler, _scale = Vector3.One;
     Quaternion _rotation = Quaternion.Identity;
+    bool _eulerChanged; // the angles are worked out when asked for: animated bones turn every frame
 
     // The matrices are kept until something they are made of changes. A parent's version tells its children that it moved.
     Matrix4x4 _local, _world;
@@ -19,6 +21,21 @@ public sealed class Transform : Component
     int _worldParentVersion, _worldVersion;
 
     void Changed() => _localChanged = _worldChanged = true;
+
+    /// <summary>
+    /// Where the editor shows the entity while it previews an animation, instead of where it is. The values that are
+    /// edited and saved stay as they are.
+    /// </summary>
+    internal NodePose? Preview
+    {
+        get;
+        set
+        {
+            if (field is null && value is null) return;
+            field = value;
+            Changed();
+        }
+    }
 
     [Label("Position")]
     public Vector3 LocalPosition
@@ -34,10 +51,16 @@ public sealed class Transform : Component
     [Label("Rotation"), Tooltip("Degrees around Y (turn), X (tilt) and Z (roll).")]
     public Vector3 LocalEulerAngles
     {
-        get => _euler;
+        get
+        {
+            if (_eulerChanged) _euler = QuaternionToEuler(_rotation);
+            _eulerChanged = false;
+            return _euler;
+        }
         set
         {
             _euler = value;
+            _eulerChanged = false;
             _rotation = EulerToQuaternion(value);
             Changed();
         }
@@ -61,7 +84,7 @@ public sealed class Transform : Component
         set
         {
             _rotation = Quaternion.Normalize(value);
-            _euler = QuaternionToEuler(_rotation);
+            _eulerChanged = true;
             Changed();
         }
     }
@@ -71,7 +94,7 @@ public sealed class Transform : Component
         get
         {
             if (!_localChanged) return _local;
-            _local = Matrix4x4.CreateScale(_scale) * Matrix4x4.CreateFromQuaternion(_rotation) * Matrix4x4.CreateTranslation(_position);
+            _local = (Preview ?? new NodePose(_position, _rotation, _scale)).Matrix;
             _localChanged = false;
             return _local;
         }

@@ -60,6 +60,7 @@ public sealed class RenderContext
     internal LightSet Lights { get; } = new();
     internal EnvironmentState Environment { get; } = new();
     internal ShadowMaps Shadows => _renderer.Shadows;
+    internal JointBuffer Joints => _renderer.Joints;
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
@@ -94,14 +95,17 @@ public sealed class RenderContext
     /// <summary>A mesh at a world transform. Its blended parts are drawn after solid things, far to near.</summary>
     /// <param name="material">Takes the place of the materials of all parts (see <see cref="Material.Texture"/>).</param>
     /// <param name="castShadows">Blended parts never do.</param>
-    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true)
+    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null, bool castShadows = true) =>
+        DrawMesh(mesh, world, tint, material, castShadows, default);
+
+    internal void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint, Material? material, bool castShadows, in SkinnedPose pose)
     {
         var color = tint ?? Color.White;
         foreach (var part in mesh.Parts)
         {
             var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
             MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
-            feature.Add(part, world, color, look, castShadows);
+            feature.Add(part, world, color, look, castShadows, pose);
         }
     }
 
@@ -132,7 +136,8 @@ public sealed class SceneRenderer : IDisposable
         Fonts = new FontCache(device);
         Materials = new MaterialCache(device, textures);
         Models = new ModelCache(device, textures, Materials);
-        Shadows = new ShadowMaps(device);
+        Joints = new JointBuffer(device);
+        Shadows = new ShadowMaps(device, Joints);
         _ctx = new RenderContext(this);
     }
 
@@ -142,6 +147,7 @@ public sealed class SceneRenderer : IDisposable
     public ModelCache Models { get; }
     public MaterialCache Materials { get; }
     internal ShadowMaps Shadows { get; }
+    internal JointBuffer Joints { get; }
     /// <summary>Game time in seconds, for shaders that move.</summary>
     public double Time { get; set; }
 
@@ -165,6 +171,7 @@ public sealed class SceneRenderer : IDisposable
     public void Render(Frame frame, Scene scene, Camera camera, Color clear, bool editorView = false, Action<RenderContext>? extra = null)
     {
         _active.Clear();
+        Joints.Begin();
         _ctx.Frame = frame;
         _ctx.Camera = camera;
         _ctx.Scene = scene;
@@ -181,6 +188,7 @@ public sealed class SceneRenderer : IDisposable
         if (_ctx.Environment.DrawsSky) _ctx.Feature<SkyFeature>();
         _ctx.Lights.Collect(scene, camera.Target);
 
+        Joints.Upload();
         foreach (var feature in _active)
             if (feature is MeshFeature solid) solid.DrawShadows(_ctx);
 
@@ -212,5 +220,6 @@ public sealed class SceneRenderer : IDisposable
         Models.Dispose();
         Materials.Dispose();
         Shadows.Dispose();
+        Joints.Dispose();
     }
 }

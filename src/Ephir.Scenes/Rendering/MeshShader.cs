@@ -29,6 +29,7 @@ static class MeshShader
         @group(0) @binding(1) var ephir_sun_shadows: texture_depth_2d_array;
         @group(0) @binding(2) var ephir_lamp_shadows: texture_depth_2d_array;
         @group(0) @binding(3) var ephir_shadow_smp: sampler_comparison;
+        @group(0) @binding(4) var<storage, read> ephir_joints: array<mat4x4<f32>>;
 
         struct EphirMaterial { base_color: vec4<f32>, emissive: vec4<f32>, params: vec4<f32>, surface: vec4<f32>, uv_u: vec4<f32>, uv_v: vec4<f32> };
         @group(1) @binding(0) var<uniform> ephir_mat: EphirMaterial;
@@ -50,6 +51,8 @@ static class MeshShader
             @location(9) n1: vec4<f32>,
             @location(10) n2: vec4<f32>,
             @location(11) tint: vec4<f32>,
+            @location(12) joints: vec4<u32>,
+            @location(13) weights: vec4<f32>,
         };
         struct VsOut {
             @builtin(position) position: vec4<f32>,
@@ -71,7 +74,22 @@ static class MeshShader
 
         fn time() -> f32 { return ephir_g.camera.w; }
         fn camera_position() -> vec3<f32> { return ephir_g.camera.xyz; }
-        fn project(v: VsIn) -> VsOut {
+        // The vertex where the bones put it, still in the model; the same vertex for a mesh without bones.
+        fn ephir_skinned(v: VsIn) -> VsIn {
+            if (v.n1.w < 0.5) { return v; }
+            let first = u32(v.n1.w) - 1u;
+            let m = ephir_joints[first + v.joints.x] * v.weights.x + ephir_joints[first + v.joints.y] * v.weights.y
+                + ephir_joints[first + v.joints.z] * v.weights.z + ephir_joints[first + v.joints.w] * v.weights.w;
+            var o = v;
+            o.position = (m * vec4<f32>(v.position, 1.0)).xyz;
+            // Normals turn with the inverse transpose, which is this up to its length.
+            let side = cross(m[1].xyz, m[2].xyz);
+            o.normal = (side * v.normal.x + cross(m[2].xyz, m[0].xyz) * v.normal.y + cross(m[0].xyz, m[1].xyz) * v.normal.z)
+                * sign(dot(m[0].xyz, side));
+            return o;
+        }
+        fn project(vertex: VsIn) -> VsOut {
+            let v = ephir_skinned(vertex);
             let world = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3) * vec4<f32>(v.position, 1.0);
             let uv1 = vec3<f32>(v.uv, 1.0);
             var o: VsOut;
@@ -268,13 +286,14 @@ static class MeshShader
 
     static readonly GroupBinding[][] Groups =
     [
-        [new(0, BindingKind.Uniform), new(1, BindingKind.DepthArray), new(2, BindingKind.DepthArray), new(3, BindingKind.ComparisonSampler)],
+        [new(0, BindingKind.Uniform), new(1, BindingKind.DepthArray), new(2, BindingKind.DepthArray), new(3, BindingKind.ComparisonSampler),
+            new(4, BindingKind.ReadOnlyStorage)],
         [new(0, BindingKind.Uniform), new(1, BindingKind.Texture), new(2, BindingKind.Sampler),
             new(3, BindingKind.Texture), new(4, BindingKind.Texture)],
     ];
 
     /// <summary>Compiles a shader for meshes; what <paramref name="wgsl"/> leaves out is filled in.</summary>
     public static ShaderProgram? Compile(GraphicsDevice device, string wgsl, string name, GroupBinding[] parameters, out string? error) =>
-        ShaderProgram.Create(device, SpriteShader.Complete(wgsl, Library), name, [MeshVertex.Layout, MeshInstance.Layout],
+        ShaderProgram.Create(device, SpriteShader.Complete(wgsl, Library), name, [MeshVertex.Layout, MeshInstance.Layout, SkinVertex.Layout],
             parameters.Length == 0 ? Groups : [.. Groups, parameters], out error, SpriteShader.Discards(wgsl));
 }
