@@ -92,6 +92,7 @@ sealed partial class SceneEditor : IDisposable
     public void Select(Entity? entity)
     {
         SelectedId = entity?.Id;
+        _alsoSelected.Clear();
         if (entity is not null) Reveal(entity);
         SelectionChanged?.Invoke();
     }
@@ -335,6 +336,7 @@ sealed partial class SceneEditor : IDisposable
         _undo.Clear();
         Dirty = false;
         SelectedId = null;
+        _alsoSelected.Clear();
         _expanded.Clear();
         _cameraReady = false;
     }
@@ -538,6 +540,8 @@ sealed partial class SceneEditor : IDisposable
 
     // ---------------------------------------------------------------- viewport
 
+    Entity? _pressEntity;
+
     Camera? ViewCamera => SceneView ? _viewCamera : Scene.MainCamera?.Camera;
 
     /// <summary>Mouse handling over the game image: camera navigation (scene view), picking and drag-to-move.</summary>
@@ -574,7 +578,8 @@ sealed partial class SceneEditor : IDisposable
                 return;
             }
             var hit = Scene.Raycast(ray);
-            _pressHitSelected = hit is { } h && Selected is { } sel && (h.Entity == sel || h.Entity.IsSelfOrDescendantOf(sel));
+            _pressEntity = hit?.Entity;
+            _pressHitSelected = hit is { } h && Selection.Any(sel => h.Entity == sel || h.Entity.IsSelfOrDescendantOf(sel));
             if (_pressHitSelected)
             {
                 var sel2 = Selected!;
@@ -582,7 +587,7 @@ sealed partial class SceneEditor : IDisposable
                 if (DragPoint(cam, ray, _dragFrom) is { } p) _dragOffset = _dragFrom - p;
             }
             else if (SceneView) _pendingPick = (true, hit?.Entity); // a click selects it; a drag moves the camera instead
-            else if (hit is { } h2) Select(h2.Entity);
+            else if (hit is { } h2) { if (io.KeyCtrl) ToggleSelect(h2.Entity); else Select(h2.Entity); }
         }
 
         // As in Unreal: dragging with the left button away from the selection flies the camera.
@@ -600,18 +605,26 @@ sealed partial class SceneEditor : IDisposable
             {
                 _dragging = true;
                 RecordChange();
+                BeginFollowing(target);
             }
             if (_dragging && DragPoint(cam, ray, _dragFrom) is { } p)
             {
                 var pos = p + _dragOffset;
                 if (Snapping) pos = MathUtil.Snap(pos, _settings.MoveSnap);
                 target.Transform.Position = LooksAtXY(cam) ? pos with { Z = _dragFrom.Z } : pos with { Y = _dragFrom.Y };
+                Follow(_dragFrom, target.Transform.Rotation, target.Transform.LocalScale, target.Transform);
             }
         }
 
         if (_pressed && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
         {
-            if (_pendingPick.Active) Select(_pendingPick.Entity);
+            if (_pendingPick.Active)
+            {
+                if (io.KeyCtrl) { if (_pendingPick.Entity is { } picked) ToggleSelect(picked); }
+                else Select(_pendingPick.Entity);
+            }
+            else if (!_dragging && _pressHitSelected && io.KeyCtrl && _pressEntity is { } pressed)
+                ToggleSelect(Selection.FirstOrDefault(sel => pressed == sel || pressed.IsSelfOrDescendantOf(sel)) ?? pressed);
             else if (!_dragging && hovered && !_pressedLight && Scene.Raycast(ray) is null) Select(null);
             _pressed = _dragging = false;
             _pendingPick = default;
@@ -645,6 +658,10 @@ sealed partial class SceneEditor : IDisposable
         if (ctx.IsEditorView && _settings.ShowGrid) DrawGrid(ctx);
         if (_settings.ShowColliders && (ctx.IsEditorView || !IsPlaying)) DrawColliders(ctx);
         DrawDropHighlight(ctx);
+        if (!GameGetsInput)
+            foreach (var other in Selection.Skip(1))
+                if (other.ActiveInHierarchy && BoundsOf(other) is { } ob)
+                    ctx.DrawBox(new Bounds(ob.Min - new Vector3(0.02f), ob.Max + new Vector3(0.02f)), Linear(Theme.Accent, 0.55f), overlay: true);
         if (Selected is not { } e || !e.ActiveInHierarchy) return;
         // Also while the game plays, so collider settings can be tuned against the moving game.
         if (!GameGetsInput || _settings.ShowColliders) DrawColliders(ctx, e);

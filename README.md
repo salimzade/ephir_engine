@@ -58,7 +58,7 @@ remembered, and Settings › General resets it. For scene games (`SceneGame`) it
 
 | Area | What it does |
 |---|---|
-| Hierarchy | The scene's entities as a tree. Drag to re-parent, right-click for create, duplicate, move and delete; **+** creates entities |
+| Hierarchy | The scene's entities as a tree. Drag to re-parent, right-click for create, duplicate, copy, paste, align, move and delete; **+** creates entities. Ctrl+click adds to the selection, Shift+click selects a range |
 | Viewport | **Scene** view has its own camera, moved as in Unreal Engine (right-drag look and WASD/QE fly while held, wheel while held sets the speed; left-drag moves forward and turns, a click still selects; left+right or middle-drag pan; Alt+left orbit, Alt+right dolly, Alt+middle pan; wheel zooms towards the cursor; F focus; in orthographic views every drag pans; numpad 1/3/7/5 and the axes in the corner snap views, grid). **Game** view shows the main camera. Click to select |
 | Gizmos | Move (W), rotate (E) and scale (R) handles on the selection: arrows and plane squares, rotation rings, scale boxes. X switches local/world axes. Snapping (magnet button, or hold Ctrl) uses steps you set by right-clicking the magnet. Dragging the selected entity itself slides it across the ground |
 | Inspector | The selected entity's components, generated from their public fields: numbers, vectors, colors, enums, asset pickers and entity references (drag from the hierarchy). **Add component** lists every component class |
@@ -73,6 +73,8 @@ Scene edits are undoable (Ctrl+Z / Ctrl+Y) and saved with Ctrl+S. Settings (Ctrl
 | Ctrl+P · Ctrl+Shift+P | Play / stop · pause |
 | Ctrl+S · Ctrl+Z · Ctrl+Y | Save scene · undo · redo |
 | Ctrl+D · Del · F | Duplicate · delete · frame selected |
+| Ctrl+C · Ctrl+V | Copy the selection (with children) to the clipboard · paste it, in this scene or another |
+| Ctrl+click | Add to the selection or take out, in the hierarchy and the viewport. The last one picked is active: the Inspector and handles show it, the others move, turn and scale with it, and Inspector edits go to all of them that have the same component. Right-click a selection to align, distribute evenly or drop to ground |
 | W · E · R · X | Move · rotate · scale tool · local/world axes |
 | Ctrl (while dragging) · Shift+Q/E | Snap · turn the scene camera |
 | Ctrl+1–9 · Ctrl+Shift+M | Show or hide a panel (its number is in the icon's tooltip) · hide or bring back all panels |

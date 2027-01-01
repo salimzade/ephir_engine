@@ -248,6 +248,7 @@ sealed partial class SceneEditor
         }
 
         DragGizmo(g, e, ray, io.MousePos);
+        Follow(_gStartPos, _gStartRot, _gStartScale, e.Transform);
         if (hovered) W.Tooltip(GizmoReadout(e));
         return true;
     }
@@ -262,6 +263,7 @@ sealed partial class SceneEditor
         _gStartScale = t.LocalScale;
         _gStartEuler = t.LocalEulerAngles;
         _gStartMouse = mouse;
+        BeginFollowing(e);
 
         if (_activeHandle is >= Handle.X and <= Handle.Z)
         {

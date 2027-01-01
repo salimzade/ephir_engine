@@ -454,7 +454,9 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             }
             if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) { if (io.KeyShift) se.Redo(); else se.Undo(); }
             if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) se.Redo();
-            if (ImGui.IsKeyPressed(ImGuiKey.D, false) && sceneKeys && se.Selected is { } d) se.Duplicate(d);
+            if (ImGui.IsKeyPressed(ImGuiKey.D, false) && sceneKeys && se.Selected is not null) se.DuplicateSelection();
+            if (ImGui.IsKeyPressed(ImGuiKey.C, false) && sceneKeys && se.Selected is not null && !ImGui.GetIO().WantTextInput) se.CopySelection();
+            if (ImGui.IsKeyPressed(ImGuiKey.V, false) && sceneKeys && !ImGui.GetIO().WantTextInput) se.Paste();
             return;
         }
         if (_focus == TimelineTool && ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.DeleteTimelineKey();
@@ -468,7 +470,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             if (ImGui.IsKeyPressed(ImGuiKey.X, false)) { _settings.GizmoLocal = !_settings.GizmoLocal; _settings.Save(); }
         }
         if (se.Selected is not { } e) return;
-        if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.Delete(e);
+        if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) se.DeleteSelection();
         if (ImGui.IsKeyPressed(ImGuiKey.F, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadDecimal, false)) se.Frame(e);
     }
 

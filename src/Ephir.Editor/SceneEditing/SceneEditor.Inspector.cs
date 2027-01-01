@@ -37,7 +37,7 @@ sealed partial class SceneEditor
         {
             e.Active = !active; // revert so the snapshot sees the old value
             RecordChange();
-            e.Active = active;
+            foreach (var each in Selection) each.Active = active;
         }
         if (ImGui.IsItemHovered()) W.Tooltip(e.Active ? "Active: updates and renders" : "Inactive: hidden, no updates");
         ImGui.SameLine(0, Theme.S(10));
@@ -52,6 +52,9 @@ sealed partial class SceneEditor
         }
         ImGui.PopFont();
         W.Text(e.Parent is { } p ? $"Child of {p.Name}" : "Scene root", Theme.TextMuted, Theme.Small);
+        if (Selection.Count > 1)
+            W.Wrapped($"{Selection.Count} selected. This is the active one; changes here go to all of them that have the same component, " +
+                "and they move, turn and scale with it.", Theme.Accent, ImGui.GetContentRegionAvail().X, Theme.Small);
         W.Spacing(6);
         DrawPrefabBar(e);
 
@@ -334,8 +337,10 @@ sealed partial class SceneEditor
             return;
         }
         RecordChange(); // the component still holds the old value here, so the snapshot is the "before"
+        var before = m.GetValue(c);
         m.SetValue(c, result);
         Scene.SafeCall(c, c.OnValidate, "OnValidate");
+        if (c.Entity == Selected) EditOthers(c, m, before, result);
     }
 
     /// <summary>

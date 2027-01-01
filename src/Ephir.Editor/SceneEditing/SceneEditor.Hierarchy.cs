@@ -104,6 +104,9 @@ sealed partial class SceneEditor
         W.Spacing(4);
 
         // Tree.
+        _rowOrder.Clear();
+        _rowOrder.AddRange(_rowsDrawn);
+        _rowsDrawn.Clear();
         ImGui.BeginChild("##tree", Vector2.Zero);
         bool filtering = _hierarchySearch.Length > 0;
         foreach (var root in Scene.Roots.ToArray())
@@ -155,7 +158,8 @@ sealed partial class SceneEditor
         var pos = ImGui.GetCursorScreenPos();
         var size = new Vector2(ImGui.GetContentRegionAvail().X, Theme.D(26));
         float indent = Theme.S(6) + depth * Theme.S(14);
-        bool selected = SelectedId == e.Id;
+        bool selected = IsSelected(e);
+        _rowsDrawn.Add(e.Id);
 
         ImGui.PushID(e.Id.ToString());
         bool clicked = ImGui.InvisibleButton("##row", size);
@@ -169,12 +173,14 @@ sealed partial class SceneEditor
             {
                 if (!_expanded.Remove(e.Id)) _expanded.Add(e.Id);
             }
+            else if (ImGui.GetIO().KeyCtrl) ToggleSelect(e);
+            else if (ImGui.GetIO().KeyShift) SelectRange(e);
             else Select(e);
         }
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !onChevron) Frame(e);
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
-            Select(e);
+            if (!IsSelected(e)) Select(e);
             _menuEntity = e;
             _openEntityMenu = true;
         }
@@ -332,7 +338,19 @@ sealed partial class SceneEditor
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Theme.S(6), Theme.S(6)));
         if (ImGui.BeginPopup("##entitymenu"))
         {
-            if (_menuEntity is { IsDestroyed: false } e)
+            if (_menuEntity is { IsDestroyed: false } many && Selection.Count > 1 && IsSelected(many))
+            {
+                W.Caption($"{Selection.Count} selected");
+                if (MenuRow(Icon.Search, "Frame in scene view", "F")) Frame(many);
+                if (MenuRow(Icon.File, "Copy", "Ctrl+C")) CopySelection();
+                if (MenuRow(Icon.File, "Paste", "Ctrl+V")) Paste();
+                if (MenuRow(Icon.Plus, "Duplicate", "Ctrl+D")) DuplicateSelection();
+                ImGui.Separator();
+                AlignMenu();
+                ImGui.Separator();
+                if (MenuRow(Icon.Trash, "Delete", "Del", Theme.Danger)) DeleteSelection();
+            }
+            else if (_menuEntity is { IsDestroyed: false } e)
             {
                 W.Caption(e.Name);
                 CreateMenuItems(e);
@@ -341,6 +359,9 @@ sealed partial class SceneEditor
                 ImGui.Separator();
                 if (MenuRow(Icon.Search, "Frame in scene view", "F")) Frame(e);
                 if (MenuRow(Icon.Plus, "Duplicate", "Ctrl+D")) Duplicate(e);
+                if (MenuRow(Icon.File, "Copy", "Ctrl+C")) CopySelection();
+                if (MenuRow(Icon.File, "Paste", "Ctrl+V")) Paste();
+                if (MenuRow(Icon.ChevronDown, "Drop to ground")) DropToGround();
                 if (MenuRow(Icon.Up, "Move up") && e.SiblingIndex > 0) Reparent(e, e.Parent, e.SiblingIndex - 1);
                 if (MenuRow(Icon.ChevronDown, "Move down")) Reparent(e, e.Parent, e.SiblingIndex + 2);
                 if (e.Parent is not null && MenuRow(Icon.External, "Move to root")) Reparent(e, null);
