@@ -17,6 +17,9 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     [Tooltip("Which mesh of the model to draw, by name (or #index when names repeat). Without a model: Cube, Sphere, Cylinder or Plane.")]
     public string Mesh = "Cube";
 
+    [Asset(Scenes.Material.Extension), Tooltip("Replaces the model's own materials. One without a texture keeps the model's texture and colors. Empty: the model as it is.")]
+    public string Material = "";
+
     [Tooltip("Multiplies the material's color.")]
     public Color Tint = Color.White;
 
@@ -26,10 +29,18 @@ public sealed class MeshRenderer : Component, IRenderer, IHasBounds, IMemberChoi
     public void Render(RenderContext ctx)
     {
         var model = string.IsNullOrEmpty(Model) ? ctx.Models.Primitives : ctx.Models.Get(Model);
-        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint);
+        if (model?.Mesh(Mesh) is { } mesh) ctx.DrawMesh(mesh, Transform.WorldMatrix, Tint, Materials.Pick(_own, Material));
         else if (ctx.IsEditorView || model is null) // magenta = missing model, as for textures
             ctx.DrawMesh(ctx.Models.Primitives.Mesh("Cube")!, Transform.WorldMatrix, new Color(1f, 0f, 1f, 1f));
     }
+
+    Material? _own;
+
+    /// <summary>
+    /// A copy of the material for this renderer alone, made on the first call: change it to flash, dissolve or recolor one
+    /// object. It isn't saved with the scene.
+    /// </summary>
+    public Material OwnMaterial() => _own ??= (Materials.Get(Material) ?? new Material()).Clone();
 
     public Bounds? GetBounds()
     {

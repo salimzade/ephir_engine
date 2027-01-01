@@ -139,6 +139,10 @@ sealed partial class SceneEditor
                 if (c is SpriteAnimator { Asset: not null } sprites &&
                     W.OutlineButton("##editanimation", Icon.Animation, "Edit clips and transitions", width - Theme.S(24)))
                     AnimationRequested?.Invoke(sprites.Animation);
+                var material = (c as MeshRenderer)?.Material ?? (c as SpriteRenderer)?.Material;
+                if (!string.IsNullOrEmpty(material) && File.Exists(Assets.Path(material)) &&
+                    W.OutlineButton("##editmaterial", Icon.Palette, "Edit material", width - Theme.S(24)))
+                    MaterialRequested?.Invoke(material);
             }
             ImGui.PopItemWidth();
             ImGui.Unindent(Theme.S(12));
@@ -467,8 +471,8 @@ sealed partial class SceneEditor
     static ImGuiSliderFlags SliderFlags(RangeAttribute range) =>
         range.Min > 0 && range.Max / range.Min >= 500 ? ImGuiSliderFlags.Logarithmic : ImGuiSliderFlags.None;
 
-    static Vector4 ToSrgb(Color c) => new(Encode(c.R), Encode(c.G), Encode(c.B), c.A);
-    static Color FromSrgb(Vector4 v) => new(Decode(v.X), Decode(v.Y), Decode(v.Z), v.W);
+    internal static Vector4 ToSrgb(Color c) => new(Encode(c.R), Encode(c.G), Encode(c.B), c.A);
+    internal static Color FromSrgb(Vector4 v) => new(Decode(v.X), Decode(v.Y), Decode(v.Z), v.W);
     static float Encode(float c) => c <= 0.0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1f / 2.4f) - 0.055f;
     static float Decode(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
 
@@ -611,7 +615,7 @@ sealed partial class SceneEditor
         return changed;
     }
 
-    bool AssetPicker(string id, AssetAttribute asset, ref string path)
+    internal bool AssetPicker(string id, AssetAttribute asset, ref string path)
     {
         bool changed = false;
         var label = path.Length == 0 ? "None" : Path.GetFileName(path);

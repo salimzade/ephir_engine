@@ -1,0 +1,69 @@
+namespace Ephir.Graphics;
+
+/// <summary>
+/// A shader with the vertex format and bindings it is drawn with, and a pipeline for every combination of blending,
+/// culling and depth it has been used with so far.
+/// </summary>
+public sealed class ShaderProgram : IDisposable
+{
+    readonly GraphicsDevice _device;
+    readonly Shader _shader;
+    readonly VertexLayout[] _vertexBuffers;
+    readonly GroupBinding[][] _groups;
+    readonly Dictionary<(BlendMode, CullMode, bool, bool), RenderPipeline?> _pipelines = [];
+
+    ShaderProgram(GraphicsDevice device, Shader shader, VertexLayout[] vertexBuffers, GroupBinding[][] groups)
+    {
+        _device = device;
+        _shader = shader;
+        _vertexBuffers = vertexBuffers;
+        _groups = groups;
+    }
+
+    /// <summary>
+    /// Compiles WGSL with <c>vs_main</c> and <c>fs_main</c>. Returns null, with the reason in <paramref name="error"/>
+    /// (also logged), when it doesn't compile or doesn't fit the vertex format and bindings.
+    /// </summary>
+    public static ShaderProgram? Create(GraphicsDevice device, string wgsl, string name, VertexLayout[] vertexBuffers,
+        GroupBinding[][] groups, out string? error)
+    {
+        int before = device.ErrorCount;
+        error = null;
+        if (Shader.FromWgsl(device, wgsl, name) is { } shader)
+        {
+            var program = new ShaderProgram(device, shader, vertexBuffers, groups);
+            // Mistakes such as a missing binding only show when a pipeline is made: find them now, not in the middle of a frame.
+            if (program.Pipeline(BlendMode.Opaque) is not null) return program;
+            program.Dispose();
+        }
+        error = device.ErrorCount != before ? device.LastError : "The shader could not be compiled.";
+        return null;
+    }
+
+    public string Name => _shader.Name;
+
+    /// <summary>The pipeline for these settings, made on first use; null when the GPU rejects it (logged once).</summary>
+    public RenderPipeline? Pipeline(BlendMode blend, CullMode cull = CullMode.None, bool depthTest = true, bool depthWrite = true)
+    {
+        var key = (blend, cull, depthTest, depthWrite);
+        if (_pipelines.TryGetValue(key, out var pipeline)) return pipeline;
+        return _pipelines[key] = RenderPipeline.Create(_device, new RenderPipelineSettings
+        {
+            Shader = _shader,
+            Label = $"{_shader.Name} ({blend}, cull {cull})",
+            Blend = blend,
+            Cull = cull,
+            DepthTest = depthTest,
+            DepthWrite = depthWrite,
+            VertexBuffers = _vertexBuffers,
+            Groups = _groups,
+        });
+    }
+
+    public void Dispose()
+    {
+        foreach (var p in _pipelines.Values) p?.Dispose();
+        _pipelines.Clear();
+        _shader.Dispose();
+    }
+}

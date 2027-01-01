@@ -34,6 +34,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>Total GPU validation errors so far. Used to detect failed resource creation.</summary>
     public int ErrorCount => _errorCount;
 
+    /// <summary>The message of the latest GPU validation error, e.g. why a shader didn't compile.</summary>
+    public string? LastError { get; private set; }
+
     readonly PfnErrorCallback _errorCallback; // kept in a field so the GC never frees it
     readonly Frame _frame;
     int _errorCount;
@@ -140,8 +143,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     void OnUncapturedError(ErrorType type, byte* message, void* userData)
     {
+        LastError = SilkMarshal.PtrToString((nint)message, NativeStringEncoding.UTF8);
         Interlocked.Increment(ref _errorCount);
-        Log.Error($"GPU {type}: {SilkMarshal.PtrToString((nint)message)}");
+        Log.Error($"GPU {type}: {LastError}");
     }
 
     static TextureFormat PickFormat(SurfaceCapabilities caps)

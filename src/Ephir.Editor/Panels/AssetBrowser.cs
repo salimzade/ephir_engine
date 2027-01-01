@@ -13,7 +13,7 @@ namespace Ephir.Editor.Panels;
 /// an inspector with previews, drag-and-drop import, creating new assets (right-click › New), rename and move-to-trash.
 /// Follows changes on disk.
 /// </summary>
-sealed class AssetBrowser : IDisposable
+sealed partial class AssetBrowser : IDisposable
 {
     /// <summary>
     /// A kind of asset the "New" menu can create. <see cref="Create"/> gets the target folder (full path) and the
@@ -22,7 +22,7 @@ sealed class AssetBrowser : IDisposable
     public sealed record CreateItem(string Label, Icon Icon, Vector4 Tint, string DefaultName, Func<string, string> Description,
         Func<string, string, string?> Create);
 
-    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Model, Sound, Text, Other }
+    enum AssetKind { Folder, Image, Shader, Script, Scene, Prefab, Model, Material, Sound, Text, Other }
 
     sealed class Thumbnail
     {
@@ -117,8 +117,9 @@ sealed class AssetBrowser : IDisposable
         _watcher.Renamed += (_, _) => Touch();
         RefreshDatabase();
 
+        CreateMaterialItem();
         CreateItems.Add(new CreateItem("Shader", Icon.Shader, TintOf(AssetKind.Shader), "NewShader",
-            f => $"A WGSL shader (vs_main / fs_main) in {Relative(f)}.", (folder, name) =>
+            f => $"A WGSL shader for materials in {Relative(f)}.", (folder, name) =>
             {
                 var path = Path.Combine(folder, Path.HasExtension(name) ? name : name + ".wgsl");
                 if (File.Exists(path)) throw new IOException("A file with that name already exists.");
@@ -140,26 +141,32 @@ sealed class AssetBrowser : IDisposable
     }
 
     static string ShaderTemplate(string name) => $$"""
-        // {{name}}.wgsl — a starting point. Entry points are vs_main and fs_main.
+        // {{name}}.wgsl: a shader for materials. Works on meshes and sprites; pick it in a material (.mat).
+        //
+        // fs_main gives the color of a pixel, vs_main moves vertices. Leave one out and the usual one is used:
+        //   @vertex fn vs_main(v: VsIn) -> VsOut { var moved = v; moved.position.y += sin(time()); return project(moved); }
+        //
+        // In i: uv, color, normal, world (position in the world), position (in pixels), front.
+        // Functions: base_color(i), base_color_at(i, uv), shade(i, color), surface_normal(i), clip_alpha(alpha),
+        // time() in seconds, camera_position().
 
-        struct VsOut {
-            @builtin(position) position: vec4<f32>,
-            @location(0) uv: vec2<f32>,
+        // What the material can set. Notes after a field: @color, @toggle, @range(min, max), @default(value), then a tooltip.
+        struct Params {
+            glow: vec4<f32>,  // @color @default(#4f8ef7) The color of the pulse
+            speed: f32,       // @range(0, 10) @default(2) How fast it pulses
         };
+        @group(2) @binding(0) var<uniform> params: Params;
 
-        // A full-screen triangle; replace with your own vertex input.
-        @vertex
-        fn vs_main(@builtin(vertex_index) index: u32) -> VsOut {
-            let uv = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
-            var out: VsOut;
-            out.position = vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
-            out.uv = vec2<f32>(uv.x, 1.0 - uv.y);
-            return out;
-        }
+        // Textures go here too:
+        // @group(2) @binding(1) var noise: texture_2d<f32>;
+        // @group(2) @binding(2) var noise_sampler: sampler;
 
         @fragment
-        fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-            return vec4<f32>(in.uv, 0.5, 1.0);
+        fn fs_main(i: FsIn) -> @location(0) vec4<f32> {
+            let color = base_color(i);
+            clip_alpha(color.a);
+            let pulse = 0.5 + 0.5 * sin(time() * params.speed);
+            return shade(i, vec4<f32>(mix(color.rgb, params.glow.rgb, pulse * 0.6), color.a));
         }
 
         """;
@@ -177,6 +184,7 @@ sealed class AssetBrowser : IDisposable
         if (ext == ".scene") return AssetKind.Scene;
         if (ext == ".prefab") return AssetKind.Prefab;
         if (Models.IsModel(path)) return AssetKind.Model;
+        if (ext == Material.Extension) return AssetKind.Material;
         if (TextExt.Contains(ext)) return AssetKind.Text;
         return AssetKind.Other;
     }
@@ -190,6 +198,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Scene => Icon.Scene,
         AssetKind.Prefab => Icon.Prefab,
         AssetKind.Model => Icon.Cube,
+        AssetKind.Material => Icon.Palette,
         AssetKind.Sound => Icon.Sound,
         _ => Icon.File,
     };
@@ -203,6 +212,7 @@ sealed class AssetBrowser : IDisposable
         AssetKind.Scene => Theme.Hex(0x4f8ef7),
         AssetKind.Prefab => Theme.Hex(0x6aa6ff),
         AssetKind.Model => Theme.Hex(0xe8a25c),
+        AssetKind.Material => Theme.Hex(0xd77ad0),
         AssetKind.Text => Theme.Hex(0x5b9bd5),
         AssetKind.Sound => Theme.Hex(0xe0798a),
         _ => Theme.TextSecondary,
@@ -218,6 +228,7 @@ sealed class AssetBrowser : IDisposable
             RefreshDatabase();
         Refresh();
         LoadQueuedThumbnails();
+        UpdateMaterial();
     }
 
     volatile bool _databaseDirty;
@@ -354,6 +365,7 @@ sealed class AssetBrowser : IDisposable
             return kind switch
             {
                 AssetKind.Shader => $"WGSL shader · {size}",
+                AssetKind.Material => $"Material · {size}",
                 AssetKind.Script => $"C# script · {size} · double-click to edit",
                 AssetKind.Scene => $"Scene · {size} · double-click to open",
                 AssetKind.Prefab => $"Prefab · {size} · double-click to edit",
@@ -777,6 +789,13 @@ sealed class AssetBrowser : IDisposable
         }
         ImGui.SetCursorScreenPos(head + new Vector2(0, badge + Theme.S(14)));
 
+        if (kind == AssetKind.Material) // what it's selected for comes before the details of the file
+        {
+            DrawMaterial(path);
+            W.SectionTitle("File");
+            W.Spacing(4);
+        }
+
         W.BeginRows();
         var info = kind == AssetKind.Folder ? null : new FileInfo(path);
         W.Row("Location", Relative(Path.GetDirectoryName(path)!), Vector2.Zero, () => { });
@@ -849,6 +868,7 @@ sealed class AssetBrowser : IDisposable
                 _ => null,
             });
             W.Spacing(4);
+            if (kind == AssetKind.Shader) DrawShaderError(AssetPath(path));
             if (_textPath != path)
             {
                 _textPath = path;

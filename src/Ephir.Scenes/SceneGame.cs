@@ -157,6 +157,8 @@ public abstract class SceneGame : EphirGame
     {
         Textures.Poll(time.TotalTime);
         Renderer.Models.Poll(time.TotalTime);
+        Renderer.Materials.Poll(time.TotalTime);
+        Renderer.Time = time.TotalTime;
         Scenes.Update(time.UnscaledDeltaTime);
         _scene.Update(time);
         if (time.TotalTime >= _settingsFlushAt)

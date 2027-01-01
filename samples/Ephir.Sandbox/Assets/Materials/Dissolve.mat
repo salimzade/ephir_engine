@@ -1,0 +1,9 @@
+{
+  "ephirMaterial": 1,
+  "shader": "Shaders/dissolve.wgsl#bed87df468f2e1e5f2af66768e726c01",
+  "blend": "Cutout",
+  "doubleSided": true,
+  "parameters": {
+    "amount": 0.45
+  }
+}

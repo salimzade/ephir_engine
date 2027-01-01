@@ -196,6 +196,7 @@
             "Enabled": true,
             "Model": "Models/Village.glb#426b8bcc147a444f8ae1339c8c0e31ea",
             "Mesh": "Crown",
+            "Material": "Materials/Leaves.mat#b88d80d454658f2ef0fc8c463a2543a6",
             "Tint": [1, 1, 1, 1]
           }
         }
@@ -312,6 +313,79 @@
             "Model": "",
             "Mesh": "Cube",
             "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "21f47e1590dca0ee1278351fcab9f32a",
+      "name": "Pond",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [3.2, 0.03, 2.6],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [3, 1, 2.4]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Plane",
+            "Material": "Materials/Water.mat#6c4e92b6ad4fbffb9ac97678fb322bca",
+            "Tint": [1, 1, 1, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "715e1962e25ba4c5698315e94d85672c",
+      "name": "Dissolving sphere",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [-1.2, 0.5, 3.8],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1, 1, 1]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.MeshRenderer",
+          "data": {
+            "Enabled": true,
+            "Model": "",
+            "Mesh": "Sphere",
+            "Material": "Materials/Dissolve.mat#c6aed3a258c2dffc68f5324856565378",
+            "Tint": [0.35, 0.6, 0.95, 1]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ebcc295bcc25be5cdb9a8a271b07672b",
+      "name": "Dissolving hero",
+      "components": [
+        {
+          "type": "Ephir.Scenes.Transform",
+          "data": {
+            "Enabled": true,
+            "LocalPosition": [0.4, 0, 4],
+            "LocalEulerAngles": [0, 0, 0],
+            "LocalScale": [1.2, 1.2, 1.2]
+          }
+        },
+        {
+          "type": "Ephir.Scenes.Components.SpriteRenderer",
+          "data": {
+            "Enabled": true,
+            "Texture": "Sprites/hero.png#2016213883144fdaa094f46d63771d48",
+            "Material": "Materials/Dissolve.mat#c6aed3a258c2dffc68f5324856565378"
           }
         }
       ]

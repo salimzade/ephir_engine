@@ -18,53 +18,20 @@ namespace Ephir.Render2D;
 /// </example>
 public sealed class SpriteBatch : IDisposable
 {
-    const string ShaderSource = """
-        struct Globals {
-            view_proj: mat4x4<f32>,
-            params: vec4<f32>, // x = alpha cutoff
-        };
-        @group(0) @binding(0) var<uniform> globals: Globals;
-        @group(1) @binding(0) var sprite_texture: texture_2d<f32>;
-        @group(1) @binding(1) var sprite_sampler: sampler;
-
-        struct VsIn {
-            @location(0) position: vec3<f32>,
-            @location(1) uv: vec2<f32>,
-            @location(2) color: vec4<f32>,
-        };
-        struct VsOut {
-            @builtin(position) position: vec4<f32>,
-            @location(0) uv: vec2<f32>,
-            @location(1) color: vec4<f32>,
-        };
-
-        @vertex
-        fn vs_main(v: VsIn) -> VsOut {
-            var o: VsOut;
-            o.position = globals.view_proj * vec4<f32>(v.position, 1.0);
-            o.uv = v.uv;
-            o.color = v.color;
-            return o;
-        }
-
-        @fragment
-        fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-            let c = textureSample(sprite_texture, sprite_sampler, i.uv) * i.color;
-            if (c.a < globals.params.x) { discard; }
-            return c;
-        }
-        """;
-
     [StructLayout(LayoutKind.Sequential)]
     struct Globals
     {
         public Matrix4x4 ViewProjection;
+        /// <summary>xyz: camera position, w: time.</summary>
+        public Vector4 Camera;
+        /// <summary>x: alpha cutoff.</summary>
         public Vector4 Params;
     }
 
     struct Item
     {
         public Texture2D Texture;
+        public SpriteEffect? Effect;
         public Vector3 P0, P1, P2, P3; // top-left, top-right, bottom-right, bottom-left
         public Vector2 UvMin, UvMax;
         public Vector4 Color;
@@ -72,34 +39,27 @@ public sealed class SpriteBatch : IDisposable
         public int Order;
     }
 
-    /// <summary>Per-settings GPU state: pipelines are tied to blend/depth options, and bind groups to pipelines.</summary>
-    sealed class PipelineState(RenderPipeline pipeline) : IDisposable
-    {
-        public readonly RenderPipeline Pipeline = pipeline;
-        public readonly Dictionary<Texture2D, BindGroup> TextureGroups = [];
-        public void Dispose()
-        {
-            foreach (var g in TextureGroups.Values) g.Dispose();
-            Pipeline.Dispose();
-        }
-    }
-
-    /// <summary>A camera uniform slot. Each Begin in a frame needs its own, since uploads land before the frame runs.</summary>
+    /// <summary>
+    /// A camera uniform slot. Each Begin in a frame, and each alpha cutoff in it, needs its own, since uploads land
+    /// before the frame runs.
+    /// </summary>
     sealed class UniformSlot(UniformBuffer<Globals> buffer) : IDisposable
     {
         public readonly UniformBuffer<Globals> Buffer = buffer;
-        public readonly Dictionary<RenderPipeline, BindGroup> Groups = [];
+        public readonly BindGroupCache Groups = new();
         public void Dispose()
         {
-            foreach (var g in Groups.Values) g.Dispose();
+            Groups.Dispose();
             Buffer.Dispose();
         }
     }
 
     readonly GraphicsDevice _device;
-    readonly Shader _shader;
-    readonly Dictionary<(BlendMode, bool, bool), PipelineState> _pipelines = [];
+    readonly ShaderProgram _program;
+    readonly Dictionary<Texture2D, BindGroupCache> _textureGroups = [];
     readonly List<UniformSlot> _uniformSlots = [];
+    readonly Dictionary<float, UniformSlot> _slotsByCutoff = [];
+    Globals _globals;
     readonly List<Item> _items = [];
     SpriteVertex[] _vertices = new SpriteVertex[4 * 1024];
 
@@ -121,8 +81,8 @@ public sealed class SpriteBatch : IDisposable
     public SpriteBatch(GraphicsDevice device)
     {
         _device = device;
-        _shader = Shader.FromWgsl(device, ShaderSource, "Ephir.SpriteBatch")
-                  ?? throw new InvalidOperationException("SpriteBatch shader failed to compile.");
+        _program = SpriteShader.Compile(device, "", "Ephir.SpriteBatch", [], out var error)
+                   ?? throw new InvalidOperationException($"SpriteBatch shader failed to compile: {error}");
         _vertexBuffer = new GpuBuffer(device, BufferKind.Vertex, 1 << 20, "sprite vertices");
         _indexBuffer = CreateIndexBuffer(1024);
     }
@@ -157,12 +117,11 @@ public sealed class SpriteBatch : IDisposable
             _slotIndex = 0;
         }
 
-        var slot = GetUniformSlot();
-        slot.Buffer.Write(new Globals
+        _globals = new Globals
         {
             ViewProjection = camera.ViewProjection(frame.AspectRatio),
-            Params = new Vector4(_settings.AlphaCutoff, 0, 0, 0),
-        });
+            Camera = new Vector4(_cameraPosition, _settings.Time),
+        };
     }
 
     /// <summary>
@@ -172,8 +131,10 @@ public sealed class SpriteBatch : IDisposable
     /// <param name="size">Size in world units.</param>
     /// <param name="origin">Pivot inside the sprite, 0..1. (0.5, 0.5) is the center, (0.5, 0) the bottom middle (feet).</param>
     /// <param name="rotation">Rotation in radians within the sprite's plane.</param>
+    /// <param name="effect">A shader and blending of its own; null for the batch's.</param>
     public void Draw(Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
-        Color? tint = null, SourceRect? source = null, Vector2? origin = null, float rotation = 0f, bool flipX = false)
+        Color? tint = null, SourceRect? source = null, Vector2? origin = null, float rotation = 0f, bool flipX = false,
+        SpriteEffect? effect = null)
     {
         if (!_begun) throw new InvalidOperationException("Call Begin before Draw.");
 
@@ -206,6 +167,7 @@ public sealed class SpriteBatch : IDisposable
         _items.Add(new Item
         {
             Texture = texture,
+            Effect = effect,
             P0 = position + right * x0 + up * y1,
             P1 = position + right * x1 + up * y1,
             P2 = position + right * x1 + up * y0,
@@ -235,6 +197,8 @@ public sealed class SpriteBatch : IDisposable
             case SpriteSortMode.Texture:
                 span.Sort(static (a, b) =>
                 {
+                    int e = (a.Effect?.Id ?? 0).CompareTo(b.Effect?.Id ?? 0);
+                    if (e != 0) return e;
                     int t = a.Texture.GetHashCode().CompareTo(b.Texture.GetHashCode());
                     return t != 0 ? t : a.Order.CompareTo(b.Order);
                 });
@@ -269,25 +233,20 @@ public sealed class SpriteBatch : IDisposable
             _indexBuffer = CreateIndexBuffer(Math.Max(count, _indexCapacitySprites * 2));
         }
 
-        var state = GetPipeline();
-        var slot = _uniformSlots[_slotIndex++];
-        if (!slot.Groups.TryGetValue(state.Pipeline, out var globalsGroup))
-            slot.Groups[state.Pipeline] = globalsGroup = BindGroup.ForUniform(_device, state.Pipeline, slot.Buffer);
-
-        pass.SetPipeline(state.Pipeline);
-        pass.SetBindGroup(0, globalsGroup);
         pass.SetVertexBuffer(0, _vertexBuffer, _vertexOffset, bytes);
         pass.SetIndexBuffer(_indexBuffer, IndexFormat.Uint32);
 
-        // One draw call per run of sprites sharing a texture.
+        // One draw call per run of sprites sharing an effect and a texture.
+        _slotsByCutoff.Clear();
+        RenderPipeline pipeline = null!;
         int start = 0;
         for (int i = 1; i <= count; i++)
         {
-            if (i < count && ReferenceEquals(span[i].Texture, span[start].Texture)) continue;
+            if (i < count && ReferenceEquals(span[i].Texture, span[start].Texture) && ReferenceEquals(span[i].Effect, span[start].Effect)) continue;
+            if (start == 0 || !ReferenceEquals(span[start].Effect, span[start - 1].Effect)) pipeline = Use(pass, span[start].Effect);
             var texture = span[start].Texture;
-            if (!state.TextureGroups.TryGetValue(texture, out var texGroup))
-                state.TextureGroups[texture] = texGroup = BindGroup.ForTexture(_device, state.Pipeline, texture, group: 1);
-            pass.SetBindGroup(1, texGroup);
+            if (!_textureGroups.TryGetValue(texture, out var groups)) _textureGroups[texture] = groups = new BindGroupCache();
+            pass.SetBindGroup(1, groups.For(pipeline, p => BindGroup.ForTexture(_device, p, texture, group: 1)));
             pass.DrawIndexed((uint)((i - start) * 6), 1, (uint)(start * 6));
             LastDrawCalls++;
             start = i;
@@ -297,35 +256,37 @@ public sealed class SpriteBatch : IDisposable
         _items.Clear();
     }
 
-    UniformSlot GetUniformSlot()
+    /// <summary>Sets the pipeline, camera and parameters of an effect, or of the batch itself.</summary>
+    RenderPipeline Use(RenderPass pass, SpriteEffect? effect)
     {
-        if (_slotIndex == _uniformSlots.Count)
-            _uniformSlots.Add(new UniformSlot(new UniformBuffer<Globals>(_device)));
-        return _uniformSlots[_slotIndex];
+        var pipeline = effect?.Program?.Pipeline(effect.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite);
+        bool custom = pipeline is not null;
+        pipeline ??= _program.Pipeline(effect?.Blend ?? _settings.Blend, depthTest: _settings.DepthTest, depthWrite: _settings.DepthWrite)
+                     ?? throw new InvalidOperationException("SpriteBatch pipeline could not be created.");
+        pass.SetPipeline(pipeline);
+        var slot = SlotFor(effect?.AlphaCutoff ?? _settings.AlphaCutoff);
+        pass.SetBindGroup(0, slot.Groups.For(pipeline, p => BindGroup.ForUniform(_device, p, slot.Buffer)));
+        if (custom && effect!.Parameters?.Invoke(pipeline) is { } parameters) pass.SetBindGroup(2, parameters);
+        return pipeline;
     }
 
-    PipelineState GetPipeline()
+    UniformSlot SlotFor(float cutoff)
     {
-        var key = (_settings.Blend, _settings.DepthTest, _settings.DepthWrite);
-        if (_pipelines.TryGetValue(key, out var state)) return state;
-        var pipeline = RenderPipeline.Create(_device, new RenderPipelineSettings
-        {
-            Shader = _shader,
-            Label = "Ephir.SpriteBatch",
-            Blend = _settings.Blend,
-            VertexBuffers = [SpriteVertex.Layout],
-            DepthTest = _settings.DepthTest,
-            DepthWrite = _settings.DepthWrite,
-        }) ?? throw new InvalidOperationException("SpriteBatch pipeline could not be created.");
-        return _pipelines[key] = new PipelineState(pipeline);
+        if (_slotsByCutoff.TryGetValue(cutoff, out var slot)) return slot;
+        if (_slotIndex == _uniformSlots.Count)
+            _uniformSlots.Add(new UniformSlot(new UniformBuffer<Globals>(_device)));
+        slot = _uniformSlots[_slotIndex++];
+        _globals.Params = new Vector4(cutoff, 0, 0, 0);
+        slot.Buffer.Write(_globals);
+        return _slotsByCutoff[cutoff] = slot;
     }
 
     public void Dispose()
     {
-        foreach (var p in _pipelines.Values) p.Dispose();
+        foreach (var g in _textureGroups.Values) g.Dispose();
         foreach (var s in _uniformSlots) s.Dispose();
         _vertexBuffer.Dispose();
         _indexBuffer.Dispose();
-        _shader.Dispose();
+        _program.Dispose();
     }
 }

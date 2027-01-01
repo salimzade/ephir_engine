@@ -15,24 +15,33 @@ struct MaterialUniform
     public Vector4 UvU, UvV;
 }
 
-/// <summary>A material on the GPU: its colors in a uniform buffer and its base color texture.</summary>
+/// <summary>
+/// A material on the GPU, ready to draw meshes with: a model's own, or a <see cref="Scenes.Material"/> in the place of one.
+/// </summary>
 public sealed class RenderMaterial : IDisposable
 {
     static int _nextId;
     readonly GraphicsDevice _device;
     readonly UniformBuffer<MaterialUniform> _uniform;
-    readonly Texture2D _texture;
-    // Pipelines infer their bind group layouts from the shader, so each pipeline needs a group of its own.
-    readonly Dictionary<RenderPipeline, BindGroup> _groups = [];
+    readonly RenderMaterial? _own;
+    readonly Texture2D _texture, _white;
+    readonly BindGroupCache _groups = new();
+    readonly ShaderProgram _program;
+    readonly MaterialBindings? _bindings;
+    readonly BlendMode _blend;
+    readonly MaterialUniform _values;
 
-    internal RenderMaterial(GraphicsDevice device, ModelMaterial material, Texture2D texture)
+    /// <summary>A model's own material.</summary>
+    internal RenderMaterial(GraphicsDevice device, ShaderProgram program, ModelMaterial material, Texture2D texture)
     {
         _device = device;
-        _texture = texture;
+        _program = program;
+        _texture = _white = texture;
+        _blend = material.AlphaMode == MaterialAlphaMode.Blend ? BlendMode.Alpha : BlendMode.Opaque;
         Source = material;
-        _uniform = new UniformBuffer<MaterialUniform>(device);
+        DoubleSided = material.DoubleSided;
         var uv = material.UvTransform;
-        _uniform.Write(new MaterialUniform
+        _values = new MaterialUniform
         {
             BaseColor = material.BaseColor,
             Emissive = new Vector4(material.Emissive, 0),
@@ -40,26 +49,91 @@ public sealed class RenderMaterial : IDisposable
                 material.Unlit ? 1 : 0, material.DoubleSided ? 1 : 0),
             UvU = new Vector4(uv.M11, uv.M21, uv.M31, 0),
             UvV = new Vector4(uv.M12, uv.M22, uv.M32, 0),
-        });
+        };
+        _uniform = new UniformBuffer<MaterialUniform>(device);
+        _uniform.Write(_values);
+    }
+
+    /// <summary>
+    /// <paramref name="material"/> in the place of a model's <paramref name="own"/> one. Without a texture of its own it
+    /// keeps the model's texture, color and glow.
+    /// </summary>
+    internal RenderMaterial(GraphicsDevice device, RenderMaterial own, Material material, ShaderProgram program, Texture2D? texture,
+        MaterialBindings? bindings, bool failed, Texture2D white)
+    {
+        _device = device;
+        _own = own;
+        _program = failed ? own._program : program;
+        _white = white;
+        _texture = failed ? white : texture ?? own._texture;
+        _bindings = failed ? null : bindings;
+        _blend = BlendOf(material, failed);
+        Source = own.Source;
+        DoubleSided = BothSides(material, own, texture);
+        _uniform = new UniformBuffer<MaterialUniform>(device);
+        Write(material, texture, failed);
     }
 
     internal int Id { get; } = Interlocked.Increment(ref _nextId);
     public ModelMaterial Source { get; }
-    public bool Transparent => Source.AlphaMode == MaterialAlphaMode.Blend;
-    public bool DoubleSided => Source.DoubleSided;
+    public bool Transparent => _blend != BlendMode.Opaque;
+    public bool DoubleSided { get; }
+    internal bool IsDisposed { get; private set; }
 
-    internal BindGroup For(RenderPipeline pipeline)
+    static BlendMode BlendOf(Material material, bool failed) => failed ? BlendMode.Opaque : material.Blend switch
     {
-        if (!_groups.TryGetValue(pipeline, out var group))
-            _groups[pipeline] = group = BindGroup.Create(_device, pipeline, 1,
-                BindingEntry.Uniform(0, _uniform), BindingEntry.Texture(1, _texture), BindingEntry.Sampler(2, _texture));
-        return group;
+        MaterialBlend.Transparent => BlendMode.Alpha,
+        MaterialBlend.Additive => BlendMode.Additive,
+        _ => BlendMode.Opaque,
+    };
+
+    static bool BothSides(Material material, RenderMaterial own, Texture2D? texture) => material.DoubleSided || texture is null && own.DoubleSided;
+
+    /// <summary>Uploads a changed material. False when the change needs a new object (another shader, texture, blending…).</summary>
+    internal bool Update(Material material, ShaderProgram program, Texture2D? texture, MaterialBindings? bindings, bool failed)
+    {
+        if (_own is not { } own || _program != (failed ? own._program : program) || _texture != (failed ? _white : texture ?? own._texture) ||
+            _bindings != (failed ? null : bindings) || _blend != BlendOf(material, failed) || DoubleSided != BothSides(material, own, texture)) return false;
+        Write(material, texture, failed);
+        return true;
+    }
+
+    void Write(Material material, Texture2D? texture, bool failed)
+    {
+        if (failed)
+        {
+            _uniform.Write(new MaterialUniform { BaseColor = new Vector4(1, 0, 1, 1), Params = new Vector4(0, 0, 1, DoubleSided ? 1 : 0) });
+            return;
+        }
+        var look = texture is null ? _own!._values : new MaterialUniform { BaseColor = Vector4.One, UvU = Vector4.UnitX, UvV = Vector4.UnitY };
+        Color c = material.Color, e = material.Emissive;
+        _uniform.Write(new MaterialUniform
+        {
+            BaseColor = look.BaseColor * new Vector4(c.R, c.G, c.B, c.A),
+            Emissive = look.Emissive + new Vector4(e.R, e.G, e.B, 0),
+            Params = new Vector4(material.AlphaCutoff, material.Blend == MaterialBlend.Cutout ? 1 : 0, material.Unlit ? 1 : 0, DoubleSided ? 1 : 0),
+            UvU = look.UvU * material.Tiling.X + new Vector4(0, 0, material.Offset.X, 0),
+            UvV = look.UvV * material.Tiling.Y + new Vector4(0, 0, material.Offset.Y, 0),
+        });
+    }
+
+    /// <summary>The pipeline to draw with; <paramref name="mirrored"/> when the transform turns the faces around.</summary>
+    internal RenderPipeline Pipeline(bool mirrored) =>
+        _program.Pipeline(_blend, DoubleSided ? CullMode.None : mirrored ? CullMode.Front : CullMode.Back, depthWrite: !Transparent)
+        ?? throw new InvalidOperationException($"The pipeline of '{_program.Name}' failed to build.");
+
+    /// <summary>Binds the material's groups for one of its pipelines.</summary>
+    internal void Bind(RenderPass pass, RenderPipeline pipeline)
+    {
+        pass.SetBindGroup(1, _groups.For(pipeline, p => BindGroup.Create(_device, p, 1,
+            BindingEntry.Uniform(0, _uniform), BindingEntry.Texture(1, _texture), BindingEntry.Sampler(2, _texture))));
+        if (_bindings is not null) pass.SetBindGroup(2, _bindings.For(pipeline));
     }
 
     public void Dispose()
     {
-        foreach (var g in _groups.Values) g.Dispose();
-        _groups.Clear();
+        IsDisposed = true;
+        _groups.Dispose();
         _uniform.Dispose();
     }
 }
@@ -113,7 +187,7 @@ public sealed class RenderModel : IDisposable
     readonly List<RenderMaterial> _materials = [];
     readonly List<RenderPart> _parts = [];
 
-    internal RenderModel(GraphicsDevice device, ModelData data, Texture2D white, string name)
+    internal RenderModel(GraphicsDevice device, ShaderProgram program, ModelData data, Texture2D white, string name)
     {
         Data = data;
         var textures = data.Textures.Select(t => LoadTexture(device, t, name)).ToList();
@@ -121,9 +195,9 @@ public sealed class RenderModel : IDisposable
         foreach (var m in data.Materials)
         {
             var texture = m.BaseColorTexture >= 0 && m.BaseColorTexture < textures.Count ? textures[m.BaseColorTexture] ?? white : white;
-            _materials.Add(new RenderMaterial(device, m, texture));
+            _materials.Add(new RenderMaterial(device, program, m, texture));
         }
-        var fallback = new RenderMaterial(device, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = 0.8f }, white);
+        var fallback = new RenderMaterial(device, program, new ModelMaterial { Name = "Default", Metallic = 0, Roughness = 0.8f }, white);
         _materials.Add(fallback);
 
         foreach (var mesh in data.Meshes)

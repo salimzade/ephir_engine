@@ -1,0 +1,9 @@
+{
+  "ephirMaterial": 1,
+  "shader": "Shaders/water.wgsl#c3188105bf44f082c0741d5ff6187bf7",
+  "blend": "Transparent",
+  "color": [1, 1, 1, 0.85],
+  "parameters": {
+    "wave_scale": 3
+  }
+}
