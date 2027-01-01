@@ -1,39 +1,38 @@
 using System.Numerics;
 using Ephir.Editor.Ui;
 using Ephir.Graphics;
+using Ephir.Scenes;
 using ImGuiNET;
 
 namespace Ephir.Editor.SceneEditing;
 
 /// <summary>
-/// Moving the scene view's camera, as in Blender:
+/// Moving the scene view's camera, as in Unreal Engine:
 /// <list type="bullet">
-/// <item>Middle drag: orbit around the point the view looks at (a flat 2D view pans instead). Shift + middle drag: pan.
-/// Ctrl + middle drag: zoom.</item>
-/// <item>Wheel: zoom towards the cursor. Ctrl + wheel pans sideways, Shift + wheel up and down.</item>
-/// <item>Without a middle button: Alt + left drag orbits, Shift + Alt + left drag pans, Ctrl + Alt + left drag zooms.</item>
-/// <item>Right drag: pan. While it is held, WASD flies, Q/E go down/up, Shift is faster and the wheel sets the speed.</item>
-/// <item>Numpad: 1 front, 3 right, 7 top (Ctrl: the opposite side), 5 perspective/orthographic, 4/6/8/2 turn by 15°,
-/// . frames the selection (as F does).</item>
-/// <item>The axes in the corner: click one to look along it, click the middle to switch perspective/orthographic.</item>
+/// <item>Right drag: look around. While it is held, WASD flies, Q/E go down/up, Shift is faster and the wheel sets
+/// the speed.</item>
+/// <item>Left drag (not on the selection or a handle): move forward/back and turn. A click still selects.</item>
+/// <item>Left + right drag, or middle drag: pan up/down and sideways.</item>
+/// <item>Alt + left drag: orbit around the point the view looks at. Alt + right drag: dolly. Alt + middle drag: pan.</item>
+/// <item>Wheel: zoom towards the cursor. F: focus the selection.</item>
+/// <item>Orthographic views: left, right and middle drag all pan.</item>
+/// <item>Numpad 1/3/7 (Ctrl: opposite side), 5 perspective/orthographic, and the axes in the corner pick a view.</item>
 /// </list>
 /// </summary>
 sealed partial class SceneEditor
 {
-    enum NavMode { None, Orbit, Pan, Zoom, FlyPan }
+    enum NavMode { None, Look, Move, Orbit, Pan, Dolly }
 
+    bool _navigating;
     NavMode _nav;
-    ImGuiMouseButton _navButton;
     float? _targetPitch;
     float _flySpeed = 8f;
     double _speedShownUntil;
     int _axesHot = -1;
+    (bool Active, Entity? Entity) _pendingPick;
 
-    /// <summary>The right mouse button is held over the scene view: WASD flies the camera instead of picking tools.</summary>
-    public bool Flying => _nav == NavMode.FlyPan;
-
-    /// <summary>A flat 2D view: orthographic and seen from the front, where orbiting with the middle button would lose it.</summary>
-    bool FlatView => _viewCamera.Projection == CameraProjection.Orthographic && LooksAtXY(_viewCamera);
+    /// <summary>The right mouse button steers the camera: WASD flies it instead of picking tools.</summary>
+    public bool Flying => _navigating && ImGui.IsMouseDown(ImGuiMouseButton.Right);
 
     /// <summary>Eases the camera towards a view picked with the axes widget or the numpad.</summary>
     void EaseView(float dt)
@@ -47,24 +46,42 @@ sealed partial class SceneEditor
         }
     }
 
+    void StartNavigating() => _navigating = true;
+
     void Navigate(ImGuiIOPtr io, Vector2 origin, Vector2 size, bool hovered)
     {
         var cam = _viewCamera;
+        bool left = ImGui.IsMouseDown(ImGuiMouseButton.Left), right = ImGui.IsMouseDown(ImGuiMouseButton.Right),
+             middle = ImGui.IsMouseDown(ImGuiMouseButton.Middle);
 
-        // Which drag is steering the camera; it keeps going when the cursor leaves the view, until its button is let go.
-        if (_nav == NavMode.None && hovered && !_pressed)
-        {
-            NavMode Modified(NavMode plain) => io.KeyShift ? NavMode.Pan : io.KeyCtrl ? NavMode.Zoom : plain;
-            if (ImGui.IsMouseClicked(ImGuiMouseButton.Middle)) (_nav, _navButton) = (Modified(FlatView ? NavMode.Pan : NavMode.Orbit), ImGuiMouseButton.Middle);
-            else if (io.KeyAlt && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (_nav, _navButton) = (Modified(NavMode.Orbit), ImGuiMouseButton.Left);
-            else if (ImGui.IsMouseClicked(ImGuiMouseButton.Right)) (_nav, _navButton) = (NavMode.FlyPan, ImGuiMouseButton.Right);
-        }
-        else if (_nav != NavMode.None && !ImGui.IsMouseDown(_navButton))
-            _nav = NavMode.None;
+        // Starting: right or middle press, or Alt + left. A plain left drag starts from the picking code.
+        if (!_navigating && hovered && !_pressed &&
+            (ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle) ||
+             io.KeyAlt && ImGui.IsMouseClicked(ImGuiMouseButton.Left)))
+            _navigating = true;
+        if (_navigating && !left && !right && !middle) _navigating = false;
+
+        // The buttons held right now decide what the mouse does, so pressing the other one mid-drag switches.
+        bool ortho = cam.Projection == CameraProjection.Orthographic;
+        _nav = !_navigating ? NavMode.None
+            : io.KeyAlt ? (left ? NavMode.Orbit : right ? NavMode.Dolly : NavMode.Pan)
+            : ortho || middle || left && right ? NavMode.Pan
+            : right ? NavMode.Look
+            : NavMode.Move;
 
         var delta = io.MouseDelta;
         switch (_nav)
         {
+            case NavMode.Look:
+                Look(cam, delta);
+                break;
+            case NavMode.Move:
+                // Left drag: up/down goes forward/back along the ground, sideways turns.
+                Turn(cam, delta.X, 0);
+                var ahead = cam.Forward with { Y = 0 };
+                if (ahead.LengthSquared() < 1e-6f) ahead = cam.Up with { Y = 0 };
+                cam.Target += Vector3.Normalize(ahead) * (-delta.Y * MoveScale(cam));
+                break;
             case NavMode.Orbit:
                 _targetPitch = null;
                 _targetYaw -= delta.X * 0.3f;
@@ -74,32 +91,39 @@ sealed partial class SceneEditor
             case NavMode.Pan:
                 Pan(cam, delta, size);
                 break;
-            case NavMode.FlyPan:
-                Pan(cam, delta, size);
-                Fly(cam, io);
-                break;
-            case NavMode.Zoom:
-                ZoomBy(cam, MathF.Exp(delta.Y * 0.01f), null);
+            case NavMode.Dolly:
+                ZoomBy(cam, MathF.Exp((delta.Y - delta.X) * 0.01f), null);
                 break;
         }
+        if (right && _navigating) Fly(cam, io);
 
-        if (hovered && io.MouseWheel != 0 && _nav != NavMode.FlyPan)
+        if (hovered && io.MouseWheel != 0 && !(right && _navigating))
         {
-            // As in Blender: Ctrl + wheel pans sideways, Shift + wheel up and down.
-            float step = Theme.S(40) * io.MouseWheel;
-            if (io.KeyCtrl) Pan(cam, new Vector2(step, 0), size);
-            else if (io.KeyShift) Pan(cam, new Vector2(0, step), size);
-            else
-            {
-                var ray = cam.ScreenPointToRay(io.MousePos - origin, (int)size.X, (int)size.Y);
-                ZoomBy(cam, MathF.Pow(0.88f, io.MouseWheel), PointUnder(cam, ray));
-            }
+            var ray = cam.ScreenPointToRay(io.MousePos - origin, (int)size.X, (int)size.Y);
+            ZoomBy(cam, MathF.Pow(0.88f, io.MouseWheel), PointUnder(cam, ray));
         }
 
-        if (hovered && !io.WantTextInput && _nav == NavMode.None) ViewKeys(io);
+        if (hovered && !io.WantTextInput && !_navigating) ViewKeys(io);
     }
 
-    /// <summary>Blender's numpad views, and Shift+Q / Shift+E to turn by 90° (plain E is the rotate tool).</summary>
+    /// <summary>World units a pixel of left drag moves the camera: more when it looks from further away.</summary>
+    static float MoveScale(Camera cam) => MathF.Max(0.02f, cam.Distance * 0.004f);
+
+    /// <summary>Turns the camera where it stands, as a head turns.</summary>
+    void Look(Camera cam, Vector2 delta) => Turn(cam, delta.X, delta.Y);
+
+    void Turn(Camera cam, float dx, float dy)
+    {
+        if (dx == 0 && dy == 0) return;
+        var eye = cam.Position;
+        _targetPitch = null;
+        _targetYaw -= 0.25f * dx;
+        cam.Yaw = _targetYaw;
+        cam.Pitch = Math.Clamp(cam.Pitch + dy * 0.25f, -89f, 89f);
+        cam.Target = eye + cam.Forward * cam.Distance;
+    }
+
+    /// <summary>Numpad views, and Shift+Q / Shift+E to turn by 90° (plain E is the rotate tool).</summary>
     void ViewKeys(ImGuiIOPtr io)
     {
         if (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Q, false)) _targetYaw -= 90f;
@@ -108,12 +132,7 @@ sealed partial class SceneEditor
         if (ImGui.IsKeyPressed(ImGuiKey.Keypad1, false)) LookAlong(-Vector3.UnitZ * side);
         if (ImGui.IsKeyPressed(ImGuiKey.Keypad3, false)) LookAlong(-Vector3.UnitX * side);
         if (ImGui.IsKeyPressed(ImGuiKey.Keypad7, false)) LookAlong(-Vector3.UnitY * side);
-        if (ImGui.IsKeyPressed(ImGuiKey.Keypad9, false)) _targetYaw += 180f; // the other side
         if (ImGui.IsKeyPressed(ImGuiKey.Keypad5, false)) ToggleProjection();
-        if (ImGui.IsKeyPressed(ImGuiKey.Keypad4)) _targetYaw += 15f;
-        if (ImGui.IsKeyPressed(ImGuiKey.Keypad6)) _targetYaw -= 15f;
-        if (ImGui.IsKeyPressed(ImGuiKey.Keypad8)) _targetPitch = Math.Clamp((_targetPitch ?? _viewCamera.Pitch) - 15f, -89.9f, 89.9f);
-        if (ImGui.IsKeyPressed(ImGuiKey.Keypad2)) _targetPitch = Math.Clamp((_targetPitch ?? _viewCamera.Pitch) + 15f, -89.9f, 89.9f);
     }
 
     /// <summary>WASD while the right button is held: fly through the scene.</summary>
@@ -201,7 +220,7 @@ sealed partial class SceneEditor
     bool UpdateViewAxes(Vector2 origin, Vector2 size, bool hovered)
     {
         _axesHot = -1;
-        if (!hovered || _nav != NavMode.None || _pressed || size.X < Theme.S(200) || size.Y < Theme.S(140)) return false;
+        if (!hovered || _navigating || _pressed || size.X < Theme.S(200) || size.Y < Theme.S(140)) return false;
         var (center, radius) = AxesRect(origin, size);
         var mouse = ImGui.GetIO().MousePos;
         if (Vector2.Distance(mouse, center) > radius + Theme.S(12)) return false;

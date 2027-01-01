@@ -533,7 +533,7 @@ sealed partial class SceneEditor : IDisposable
         if (SceneView)
         {
             Navigate(io, origin, size, hovered);
-            if (_nav != NavMode.None) return; // the mouse steers the camera
+            if (_navigating) return; // the mouse steers the camera
             if (UpdateViewAxes(origin, size, hovered)) return;
         }
 
@@ -562,7 +562,17 @@ sealed partial class SceneEditor : IDisposable
                 _dragFrom = sel2.Transform.Position;
                 if (DragPoint(cam, ray, _dragFrom) is { } p) _dragOffset = _dragFrom - p;
             }
+            else if (SceneView) _pendingPick = (true, hit?.Entity); // a click selects it; a drag moves the camera instead
             else if (hit is { } h2) Select(h2.Entity);
+        }
+
+        // As in Unreal: dragging with the left button away from the selection flies the camera.
+        if (_pressed && _pendingPick.Active && ImGui.IsMouseDown(ImGuiMouseButton.Left) && Vector2.Distance(io.MousePos, _pressPos) > 4f)
+        {
+            _pressed = false;
+            _pendingPick = default;
+            StartNavigating();
+            return;
         }
 
         if (_pressed && ImGui.IsMouseDown(ImGuiMouseButton.Left) && _pressHitSelected && Selected is { } target)
@@ -582,8 +592,10 @@ sealed partial class SceneEditor : IDisposable
 
         if (_pressed && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
         {
-            if (!_dragging && hovered && !_pressedLight && Scene.Raycast(ray) is null) Select(null);
+            if (_pendingPick.Active) Select(_pendingPick.Entity);
+            else if (!_dragging && hovered && !_pressedLight && Scene.Raycast(ray) is null) Select(null);
             _pressed = _dragging = false;
+            _pendingPick = default;
         }
 
         if (hovered && _dragging && Selected is { } moved) W.Tooltip(GizmoReadout(moved));

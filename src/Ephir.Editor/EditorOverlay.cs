@@ -631,7 +631,7 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
         string hint;
         if (_scene is { } se && !se.GameGetsInput)
             hint = se.SceneView
-                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · C colliders · middle-drag orbit · Shift+middle or right-drag pan · wheel zoom · numpad 1/3/7 views · F frame"
+                ? $"{res}  ·  Scene view  ·  W move · E rotate · R scale · C colliders · right-drag look + WASD fly · left-drag move · left+right or middle-drag pan · Alt-drag orbit · wheel zoom · F focus"
                 : $"{res}  ·  Game view  ·  {(se.IsPlaying ? "switch to Game to play" : "press Play to run")}";
         else hint = gameInput ? $"{res}  ·  game has input" : $"{res}  ·  click to control the game";
         if (ImGui.CalcTextSize(hint).X > avail.X - Theme.S(48)) hint = res;
