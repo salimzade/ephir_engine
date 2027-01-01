@@ -37,6 +37,8 @@ public sealed record SpriteBatchSettings
     public float AlphaCutoff { get; init; } = 0.5f;
     public bool DepthTest { get; init; } = true;
     public bool DepthWrite { get; init; } = true;
+    /// <summary>What <c>time()</c> returns in shaders of <see cref="SpriteEffect"/>s, in seconds.</summary>
+    public float Time { get; init; }
 
     public static readonly SpriteBatchSettings Default = new();
     /// <summary>Soft-edged transparent sprites (smoke, UI glows): sorted, no depth writes.</summary>

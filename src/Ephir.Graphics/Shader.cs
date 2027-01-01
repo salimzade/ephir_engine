@@ -21,8 +21,8 @@ public sealed unsafe class Shader : IDisposable
     public static Shader? FromWgsl(GraphicsDevice device, string source, string name = "shader")
     {
         var api = device.Api;
-        var code = SilkMarshal.StringToPtr(source);
-        var label = SilkMarshal.StringToPtr(name);
+        var code = SilkMarshal.StringToPtr(source, NativeStringEncoding.UTF8); // comments can be in any language
+        var label = SilkMarshal.StringToPtr(name, NativeStringEncoding.UTF8);
         try
         {
             var wgsl = new ShaderModuleWGSLDescriptor

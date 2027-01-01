@@ -52,6 +52,7 @@ sealed partial class SceneEditor : IDisposable
     void OnAssetMoved(string from, string to)
     {
         int changed = AssetReferences.Rename(Scene, from, to);
+        Materials.Rename(from, to);
         if (_prefabPath is { } prefab && string.Equals(prefab, from, StringComparison.OrdinalIgnoreCase)) _prefabPath = to;
         if (_stash is { } stash && string.Equals(stash.Path, from, StringComparison.OrdinalIgnoreCase)) _stash = stash with { Path = to };
         if (changed > 0) Log.Info($"Scene '{Scene.Name}': {changed} reference(s) to {from} now use {to}");
@@ -196,6 +197,7 @@ sealed partial class SceneEditor : IDisposable
         // The run may have changed scenes: go back to the one that was open before Play.
         var scene = SceneSerializer.FromJson(_playSnapshot, _pathBeforePlay);
         Replace(scene);
+        Materials.Reload(); // what scripts changed in shared materials ends with the run
         scene.Name = _nameBeforePlay ?? scene.Name;
         _playSnapshot = null;
         Dirty = _dirtyBeforePlay;

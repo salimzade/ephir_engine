@@ -1,0 +1,4 @@
+{
+  "ephirMaterial": 1,
+  "shader": "Shaders/wind.wgsl#ac3d93d43a613ca38020104a590079b0"
+}

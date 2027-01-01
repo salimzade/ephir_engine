@@ -6,6 +6,11 @@ namespace Ephir.Graphics;
 
 public enum BlendMode { Opaque, Alpha, Additive }
 
+public enum BindingKind { Uniform, Texture, Sampler }
+
+/// <summary>What a shader finds at <c>@binding(Binding)</c> of a group (see <see cref="RenderPipelineSettings.Groups"/>).</summary>
+public readonly record struct GroupBinding(uint Binding, BindingKind Kind);
+
 /// <summary>Settings for building a <see cref="RenderPipeline"/>.</summary>
 public sealed record RenderPipelineSettings
 {
@@ -24,11 +29,16 @@ public sealed record RenderPipelineSettings
     /// <summary>Target format; defaults to the window's back buffer format.</summary>
     public TextureFormat? TargetFormat { get; init; }
     public string Label { get; init; } = "pipeline";
+    /// <summary>
+    /// The bindings of each <c>@group</c>. Null: inferred from the shader, which leaves out what the shader declares but
+    /// doesn't use. Give them when the same resources are bound for shaders that may use only some of them.
+    /// </summary>
+    public GroupBinding[][]? Groups { get; init; }
 }
 
 /// <summary>
 /// The full GPU state for a draw: shaders, blending, primitive type.
-/// Bind group layouts are derived automatically from the shader.
+/// Bind group layouts are derived from the shader unless <see cref="RenderPipelineSettings.Groups"/> gives them.
 /// </summary>
 public sealed unsafe class RenderPipeline : IDisposable
 {
@@ -41,13 +51,21 @@ public sealed unsafe class RenderPipeline : IDisposable
         Handle = handle;
     }
 
+    internal bool IsDisposed => Handle is null;
+
+    /// <summary>A number that differs between pipelines, to sort draws by.</summary>
+    public int Id { get; } = Interlocked.Increment(ref _nextId);
+    static int _nextId;
+
     /// <summary>Creates a pipeline. Returns null (and logs why) if the GPU rejects it.</summary>
     public static RenderPipeline? Create(GraphicsDevice device, RenderPipelineSettings s)
     {
         var api = device.Api;
         var vsEntry = SilkMarshal.StringToPtr(s.VertexEntry);
         var fsEntry = SilkMarshal.StringToPtr(s.FragmentEntry);
-        var label = SilkMarshal.StringToPtr(s.Label);
+        var label = SilkMarshal.StringToPtr(s.Label, NativeStringEncoding.UTF8);
+        int errorsBefore = device.ErrorCount;
+        var layout = s.Groups is null ? null : CreateLayout(device, s.Groups);
         var layouts = stackalloc VertexBufferLayout[Math.Max(1, s.VertexBuffers.Length)];
         int totalElements = s.VertexBuffers.Sum(l => l.Elements.Length);
         var attributes = (VertexAttribute*)NativeMemory.Alloc((nuint)Math.Max(1, totalElements), (nuint)sizeof(VertexAttribute));
@@ -106,7 +124,7 @@ public sealed unsafe class RenderPipeline : IDisposable
             var desc = new RenderPipelineDescriptor
             {
                 Label = (byte*)label,
-                Layout = null, // "auto" layout: inferred from the shader's bindings
+                Layout = layout, // null is the "auto" layout: inferred from the shader's bindings
                 Vertex = new VertexState
                 {
                     Module = s.Shader.Handle,
@@ -126,7 +144,6 @@ public sealed unsafe class RenderPipeline : IDisposable
                 DepthStencil = &depthStencil,
             };
 
-            int errorsBefore = device.ErrorCount;
             var handle = api.DeviceCreateRenderPipeline(device.Device, &desc);
             if (handle is null || device.ErrorCount != errorsBefore)
             {
@@ -138,11 +155,41 @@ public sealed unsafe class RenderPipeline : IDisposable
         }
         finally
         {
+            if (layout is not null) api.PipelineLayoutRelease(layout);
             NativeMemory.Free(attributes);
             SilkMarshal.Free(vsEntry);
             SilkMarshal.Free(fsEntry);
             SilkMarshal.Free(label);
         }
+    }
+
+    static PipelineLayout* CreateLayout(GraphicsDevice device, GroupBinding[][] groups)
+    {
+        var api = device.Api;
+        var layouts = stackalloc BindGroupLayout*[Math.Max(1, groups.Length)];
+        var entries = stackalloc BindGroupLayoutEntry[Math.Max(1, groups.Max(g => g.Length))];
+        for (int g = 0; g < groups.Length; g++)
+        {
+            for (int i = 0; i < groups[g].Length; i++)
+            {
+                var entry = new BindGroupLayoutEntry { Binding = groups[g][i].Binding, Visibility = ShaderStage.Vertex | ShaderStage.Fragment };
+                switch (groups[g][i].Kind)
+                {
+                    case BindingKind.Uniform: entry.Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform }; break;
+                    case BindingKind.Texture:
+                        entry.Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.Dimension2D };
+                        break;
+                    default: entry.Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering }; break;
+                }
+                entries[i] = entry;
+            }
+            var groupDesc = new BindGroupLayoutDescriptor { EntryCount = (nuint)groups[g].Length, Entries = entries };
+            layouts[g] = api.DeviceCreateBindGroupLayout(device.Device, &groupDesc);
+        }
+        var desc = new PipelineLayoutDescriptor { BindGroupLayoutCount = (nuint)groups.Length, BindGroupLayouts = layouts };
+        var layout = api.DeviceCreatePipelineLayout(device.Device, &desc);
+        for (int g = 0; g < groups.Length; g++) api.BindGroupLayoutRelease(layouts[g]); // the pipeline layout keeps them
+        return layout;
     }
 
     internal BindGroupLayout* GetBindGroupLayout(uint index) =>

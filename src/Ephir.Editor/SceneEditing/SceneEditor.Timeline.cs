@@ -34,6 +34,9 @@ sealed partial class SceneEditor
     /// <summary>Raised with an asset path when a sprite animation should be shown in its panel.</summary>
     public event Action<string>? AnimationRequested;
 
+    /// <summary>"Edit material" was pressed on a renderer (asset-relative path).</summary>
+    public event Action<string>? MaterialRequested;
+
     /// <summary>The players of the selected entity or of the closest parent that has some.</summary>
     TimelinePlayer[] TimelinePlayers()
     {

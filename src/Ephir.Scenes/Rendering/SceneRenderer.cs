@@ -48,10 +48,14 @@ public sealed class RenderContext
     public TextureCache Textures => _renderer.Textures;
     public FontCache Fonts => _renderer.Fonts;
     public ModelCache Models => _renderer.Models;
+    public MaterialCache Materials => _renderer.Materials;
     public Frame Frame { get; internal set; } = null!;
     public Camera Camera { get; internal set; } = null!;
     public Scene Scene { get; internal set; } = null!;
     public float AspectRatio => Frame.AspectRatio;
+
+    /// <summary>What <c>time()</c> returns in shaders: game time in seconds, starting over every hour to stay precise.</summary>
+    public float Time => (float)(_renderer.Time % 3600);
 
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
@@ -64,19 +68,35 @@ public sealed class RenderContext
         Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null) =>
         Feature<SpriteFeature>().Batch.Draw(texture, position, size, facing, tint, source, origin, rotation, flipX);
 
+    /// <summary>A sprite with a material, which decides about blending. Its color multiplies <paramref name="tint"/>.</summary>
+    public void DrawSprite(Material material, Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
+        Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null)
+    {
+        if (Materials.ForSprite(material) is not { } effect)
+        {
+            DrawSprite(Textures.White, position, size, facing, new Color(1f, 0f, 1f), origin, rotation); // magenta = broken material
+            return;
+        }
+        Color t = tint ?? Color.White, m = material.Color;
+        var feature = material.Blend is MaterialBlend.Transparent or MaterialBlend.Additive ? Feature<TransparentSpriteFeature>() : Feature<SpriteFeature>();
+        feature.Batch.Draw(texture, position, size, facing, new Color(t.R * m.R, t.G * m.G, t.B * m.B, t.A * m.A), source, origin, rotation, flipX, effect);
+    }
+
     /// <summary>A soft, blended sprite (shadows, glows, highlights), drawn after opaque things, back to front.</summary>
     public void DrawTransparentSprite(Texture2D texture, Vector3 position, Vector2 size, SpriteFacing facing = SpriteFacing.Flat,
         Color? tint = null, Vector2? origin = null, float rotation = 0f, bool flipX = false, SourceRect? source = null) =>
         Feature<TransparentSpriteFeature>().Batch.Draw(texture, position, size, facing, tint, source, origin, rotation, flipX);
 
     /// <summary>A mesh at a world transform. Its blended parts are drawn after solid things, far to near.</summary>
-    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null)
+    /// <param name="material">Takes the place of the materials of all parts (see <see cref="Material.Texture"/>).</param>
+    public void DrawMesh(RenderMesh mesh, in Matrix4x4 world, Color? tint = null, Material? material = null)
     {
         var color = tint ?? Color.White;
         foreach (var part in mesh.Parts)
         {
-            MeshFeatureBase feature = part.Material.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
-            feature.Add(part, world, color);
+            var look = material is null ? part.Material : Materials.ForMesh(material, part.Material);
+            MeshFeatureBase feature = look.Transparent ? Feature<TransparentMeshFeature>() : Feature<MeshFeature>();
+            feature.Add(part, world, color, look);
         }
     }
 
@@ -105,7 +125,8 @@ public sealed class SceneRenderer : IDisposable
         Device = device;
         Textures = textures;
         Fonts = new FontCache(device);
-        Models = new ModelCache(device, textures);
+        Materials = new MaterialCache(device, textures);
+        Models = new ModelCache(device, textures, Materials);
         _ctx = new RenderContext(this);
     }
 
@@ -113,6 +134,9 @@ public sealed class SceneRenderer : IDisposable
     public TextureCache Textures { get; }
     public FontCache Fonts { get; }
     public ModelCache Models { get; }
+    public MaterialCache Materials { get; }
+    /// <summary>Game time in seconds, for shaders that move.</summary>
+    public double Time { get; set; }
 
     internal T Use<T>(RenderContext ctx) where T : RenderFeature, new()
     {
@@ -173,5 +197,6 @@ public sealed class SceneRenderer : IDisposable
         _features.Clear();
         Fonts.Dispose();
         Models.Dispose();
+        Materials.Dispose();
     }
 }

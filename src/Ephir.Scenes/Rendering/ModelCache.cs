@@ -9,26 +9,28 @@ public sealed class ModelCache : IDisposable
 {
     readonly GraphicsDevice _device;
     readonly TextureCache _textures;
+    readonly MaterialCache _materials;
     readonly Dictionary<ModelData, RenderModel> _models = [];
     RenderModel? _primitives;
     double _lastPoll;
 
-    public ModelCache(GraphicsDevice device, TextureCache textures)
+    internal ModelCache(GraphicsDevice device, TextureCache textures, MaterialCache materials)
     {
         _device = device;
         _textures = textures;
+        _materials = materials;
     }
 
     /// <summary>The model at an asset-relative path, or null when the path is empty or the file is missing or broken.</summary>
     public RenderModel? Get(string? assetPath) => Models.Get(assetPath) is { } data ? For(data, assetPath!) : null;
 
     /// <summary>The built-in shapes: <c>Primitives.Mesh("Cube")</c>.</summary>
-    public RenderModel Primitives => _primitives ??= new RenderModel(_device, Models.Primitives, _textures.White, "primitives");
+    public RenderModel Primitives => _primitives ??= new RenderModel(_device, _materials.MeshProgram, Models.Primitives, _textures.White, "primitives");
 
     RenderModel For(ModelData data, string name)
     {
         if (!_models.TryGetValue(data, out var model))
-            _models[data] = model = new RenderModel(_device, data, _textures.White, AssetDatabase.Split(name).Path);
+            _models[data] = model = new RenderModel(_device, _materials.MeshProgram, data, _textures.White, AssetDatabase.Split(name).Path);
         return model;
     }
 

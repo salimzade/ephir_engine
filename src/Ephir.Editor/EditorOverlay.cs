@@ -74,6 +74,9 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
             _scene = new SceneEditor(sceneGame, _settings, _toasts);
             _scene.TimelineRequested += () => OpenTool(TimelineTool);
             _scene.AnimationRequested += path => OpenAnimation(Assets.Path(path));
+            _scene.MaterialRequested += path => _assets.Select(Assets.Path(path));
+            _assets.AssetField = (id, extensions, current) => _scene.AssetPicker(id, new AssetAttribute(extensions), ref current) ? current : null;
+            _assets.ShaderError = sceneGame.Renderer.Materials.ErrorOf;
             _animation = new AnimationPanel(_assets.ImageFor, () => _scene.AssetFiles([".png", ".jpg", ".jpeg", ".bmp", ".tga"]))
             {
                 LiveClip = path => _scene.IsPlaying && SceneEditor.AnimatorOf(_scene.Selected) is { } a && a.Animation == path ? a.CurrentClip : null,
@@ -443,6 +446,11 @@ public sealed unsafe partial class EditorOverlay : IGameOverlay
                 if (z && !io.KeyShift) _animation.Undo();
                 if (z && io.KeyShift || ImGui.IsKeyPressed(ImGuiKey.Y, false)) _animation.Redo();
                 return;
+            }
+            if (_focus == Inspector && _assets.Selected is not null) // a material there has a history of its own too
+            {
+                bool z = ImGui.IsKeyPressed(ImGuiKey.Z, false), y = ImGui.IsKeyPressed(ImGuiKey.Y, false);
+                if (z && !io.KeyShift && _assets.Undo() || (y || z && io.KeyShift) && _assets.Redo()) return;
             }
             if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) { if (io.KeyShift) se.Redo(); else se.Undo(); }
             if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) se.Redo();

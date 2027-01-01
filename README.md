@@ -215,6 +215,46 @@ without being a rigidbody: `Move(motion)` slides along walls, climbs steps up to
 **2D physics** runs on [Box2D](https://box2d.org) in the XY plane, next to the 3D world: **Rigidbody 2D** with **Box**,
 **Circle** or **Capsule Collider 2D**, `OnCollisionEnter2D` and friends, and `Physics2D.Raycast`.
 
+### Materials and shaders
+
+A material (`.mat`, **Assets › New › Material**) says how a surface looks: color, texture, tiling, blending (Opaque, Cutout,
+Transparent, Additive), glow, unlit, double-sided. Pick it in the **Material** field of a Mesh Renderer or Sprite Renderer.
+Select the file to edit it in the Inspector: the scene follows at once, the file is saved by itself, Ctrl+Z takes changes back.
+On a mesh it replaces all of the model's materials; without a texture of its own it keeps the model's texture and colors.
+
+For a look of your own, give the material a WGSL shader (**New › Shader** makes one that explains itself). Write only the part
+you need, `fs_main` for the color or `vs_main` to move vertices; Ephir adds the other one. A shader that doesn't read
+anything special works on both meshes and sprites:
+
+```wgsl
+struct Params {
+    glow: vec4<f32>,  // @color @default(#4f8ef7) The color of the pulse
+    speed: f32,       // @range(0, 10) @default(2) How fast it pulses
+};
+@group(2) @binding(0) var<uniform> params: Params;
+
+@fragment
+fn fs_main(i: FsIn) -> @location(0) vec4<f32> {
+    let color = base_color(i);   // texture × material color × tint
+    clip_alpha(color.a);         // the holes of Cutout
+    let pulse = 0.5 + 0.5 * sin(time() * params.speed);
+    return shade(i, vec4<f32>(mix(color.rgb, params.glow.rgb, pulse), color.a));  // light
+}
+```
+
+The fields of the struct show up in the Inspector, with the notes in their comments: `@color`, `@toggle`, `@range(min, max)`,
+`@default(value)`, then a tooltip. Textures go in the same group: `@group(2) @binding(1) var noise: texture_2d<f32>;` and a
+`sampler` after it. Saving the shader reloads it; if it doesn't compile, the last working version stays and the Inspector
+shows the line and the error. Magenta means that a material is missing or its shader has never worked.
+
+From scripts, `Materials.Get("Materials/Water.mat")` is the shared material. To change one object only, use its own copy:
+
+```csharp
+GetComponent<SpriteRenderer>()!.OwnMaterial().Set("amount", 0.5f);
+```
+
+`Scenes/Village.scene` in the sandbox has water, leaves in the wind, and a shader that dissolves a sphere and a sprite.
+
 ### Prefabs
 
 A prefab is a reusable entity tree saved as an asset (`Assets/Prefabs/*.prefab`). Right-click an entity in the
@@ -544,7 +584,7 @@ The detailed, step-by-step plan (in Russian) is in [plan.md](plan.md). Summary:
 3. ~~Scenes, entities and components; editor hierarchy, inspector, play/stop, undo; move/rotate/scale gizmos; C# scripts with hot reload; prefabs; input actions and gamepads; 3D physics; particles; sprite animation, tweens, camera shake; SDF text and game UI; grid pathfinding and agents; audio; scene changes and saves; building the game for players~~
 4. Tilemaps, 2D physics (Box2D)
 5. glTF meshes, lighting, shadows, 3D physics (BepuPhysics)
-6. Material system and post-processing
+6. ~~Materials with custom WGSL shaders~~, post-processing
 7. ~~ImGui editor: viewport, assets, console, stats, scene editing~~
 
 ## Credits

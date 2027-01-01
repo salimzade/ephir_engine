@@ -34,6 +34,17 @@ public sealed class SpriteRenderer : Component, IRenderer, IHasBounds
     [Tooltip("Soft edges blended with what's behind (shadows, glows). Off: crisp pixel edges that sort correctly in depth.")]
     public bool Transparent;
 
+    [Asset(Scenes.Material.Extension), Tooltip("Draws the image with a shader of its own. Its Blend is used instead of Transparent.")]
+    public string Material = "";
+
+    Material? _own;
+
+    /// <summary>
+    /// A copy of the material for this renderer alone, made on the first call: change it to flash, dissolve or recolor one
+    /// object. It isn't saved with the scene.
+    /// </summary>
+    public Material OwnMaterial() => _own ??= (Materials.Get(Material) ?? new Material()).Clone();
+
     public void Render(RenderContext ctx)
     {
         var texture = ctx.Textures.Get(Texture);
@@ -43,7 +54,9 @@ public sealed class SpriteRenderer : Component, IRenderer, IHasBounds
         var size = Size * new Vector2(scale.X, Facing == SpriteFacing.Ground ? scale.Z : scale.Y);
         float rotation = -Transform.LocalEulerAngles.Z * MathF.PI / 180f;
         var source = FrameRect(texture);
-        if (Transparent) ctx.DrawTransparentSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
+        if (Materials.Pick(_own, Material) is { } material)
+            ctx.DrawSprite(material, texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
+        else if (Transparent) ctx.DrawTransparentSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
         else ctx.DrawSprite(texture, Transform.Position, size, Facing, tint, Pivot, rotation, FlipX, source);
     }
 
