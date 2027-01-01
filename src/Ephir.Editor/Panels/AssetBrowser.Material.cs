@@ -24,6 +24,13 @@ sealed partial class AssetBrowser
         (MaterialBlend.Additive, "Added to what is behind: fire, light"),
     ];
 
+    static readonly (MaterialShading Shading, string Name, string Description)[] Shadings =
+    [
+        (MaterialShading.Pbr, "PBR", "Realistic: wood, stone, metal"),
+        (MaterialShading.Toon, "Toon", "A few flat steps of light, as in a cartoon"),
+        (MaterialShading.Unlit, "Unlit", "Full brightness everywhere, without light and shade"),
+    ];
+
     MaterialDocument? _material;
 
     /// <summary>Shows an asset (full path) in the panel and the inspector.</summary>
@@ -119,6 +126,34 @@ sealed partial class AssetBrowser
 
         W.Spacing(4);
         W.Caption("On meshes");
+        Field("Shading", "How it answers to light.", () =>
+        {
+            if (!W.BeginCombo("##shading", Shadings.First(s => s.Shading == material.Shading).Name)) return;
+            foreach (var (shading, name, description) in Shadings)
+            {
+                if (ImGui.Selectable(name, shading == material.Shading)) doc.Edit(m => m.Shading = shading);
+                if (ImGui.IsItemHovered()) W.Tooltip(description);
+            }
+            ImGui.EndCombo();
+        });
+        if (material.Shading == MaterialShading.Pbr)
+            Field("Metallic", "0: wood, stone, plastic. 1: bare metal.", () =>
+            {
+                float metallic = material.Metallic;
+                if (ImGui.SliderFloat("##metallic", ref metallic, 0, 1, "%.2f", ImGuiSliderFlags.AlwaysClamp)) doc.Edit(m => m.Metallic = metallic);
+            });
+        if (material.Shading != MaterialShading.Unlit)
+            Field("Roughness", "0: polished, with small sharp highlights. 1: matte.", () =>
+            {
+                float roughness = material.Roughness;
+                if (ImGui.SliderFloat("##roughness", ref roughness, 0, 1, "%.2f", ImGuiSliderFlags.AlwaysClamp)) doc.Edit(m => m.Roughness = roughness);
+            });
+        if (material.Shading == MaterialShading.Toon)
+            Field("Steps", "Steps of brightness between shadow and full light.", () =>
+            {
+                int steps = material.ToonSteps;
+                if (ImGui.SliderInt("##steps", ref steps, 1, 6, "%d", ImGuiSliderFlags.AlwaysClamp)) doc.Edit(m => m.ToonSteps = steps);
+            });
         Field("Texture", "None: the model's own texture and colors stay. Sprites always show their own image.", () =>
         {
             if (PickAsset("##texture", TextureExtensions, material.Texture) is { } picked) doc.Edit(m => m.Texture = picked);
@@ -136,11 +171,6 @@ sealed partial class AssetBrowser
         Field("Emissive", "Light the surface gives off by itself.", () =>
         {
             if (ColorField("##emissive", material.Emissive, alpha: false) is { } c) doc.Edit(m => m.Emissive = c);
-        });
-        Field("Unlit", "Full brightness everywhere, without light and shade.", () =>
-        {
-            bool on = material.Unlit;
-            if (W.Switch("##unlit", ref on)) doc.Edit(m => m.Unlit = on);
         });
         Field("Double Sided", "Show the back of faces too: leaves, cloth, paper.", () =>
         {

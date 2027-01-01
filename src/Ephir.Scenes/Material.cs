@@ -17,6 +17,17 @@ public enum MaterialBlend
     Additive,
 }
 
+/// <summary>How a mesh answers to light. Sprites aren't lit.</summary>
+public enum MaterialShading
+{
+    /// <summary>Physically based: realistic, from <see cref="Material.Metallic"/> and <see cref="Material.Roughness"/>.</summary>
+    Pbr,
+    /// <summary>A few flat steps of light, as in a cartoon (see <see cref="Material.ToonSteps"/>).</summary>
+    Toon,
+    /// <summary>Full brightness everywhere, without light and shade.</summary>
+    Unlit,
+}
+
 /// <summary>
 /// How a surface looks: colors, a texture, and optionally a WGSL shader with parameters. Saved as a <c>.mat</c> file and
 /// used by mesh and sprite renderers. Get shared ones from <see cref="Materials"/>: a change shows on everything that
@@ -26,6 +37,8 @@ public sealed class Material
 {
     public const string Extension = ".mat";
     const int FormatVersion = 1;
+    internal const float DefaultRoughness = 0.8f;
+    const int DefaultToonSteps = 2;
 
     readonly Dictionary<string, float[]> _numbers = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> _textures = new(StringComparer.Ordinal);
@@ -43,8 +56,13 @@ public sealed class Material
     public float AlphaCutoff { get; set => Change(ref field, value); } = 0.5f;
     /// <summary>Show the back of faces too. Meshes only; sprites always have both sides.</summary>
     public bool DoubleSided { get; set => Change(ref field, value); }
-    /// <summary>Full brightness everywhere, without light and shade. Sprites always are.</summary>
-    public bool Unlit { get; set => Change(ref field, value); }
+    public MaterialShading Shading { get; set => Change(ref field, value); }
+    /// <summary>0: wood, stone, plastic. 1: bare metal, which mirrors its surroundings in its own color. PBR only.</summary>
+    public float Metallic { get; set => Change(ref field, value); }
+    /// <summary>0: polished, with small sharp highlights. 1: matte.</summary>
+    public float Roughness { get; set => Change(ref field, value); } = DefaultRoughness;
+    /// <summary>For <see cref="MaterialShading.Toon"/>: steps of brightness between shadow and full light.</summary>
+    public int ToonSteps { get; set => Change(ref field, value); } = DefaultToonSteps;
     public Color Color { get; set => Change(ref field, value); } = Color.White;
     /// <summary>An image in Assets. Empty: the model's own texture and color stay. Sprites always show their own image.</summary>
     public string Texture { get; set => Change(ref field, value ?? ""); } = "";
@@ -111,7 +129,8 @@ public sealed class Material
     public void CopyFrom(Material other)
     {
         if (ReferenceEquals(other, this)) return;
-        (Shader, Blend, AlphaCutoff, DoubleSided, Unlit) = (other.Shader, other.Blend, other.AlphaCutoff, other.DoubleSided, other.Unlit);
+        (Shader, Blend, AlphaCutoff, DoubleSided) = (other.Shader, other.Blend, other.AlphaCutoff, other.DoubleSided);
+        (Shading, Metallic, Roughness, ToonSteps) = (other.Shading, other.Metallic, other.Roughness, other.ToonSteps);
         (Color, Texture, Tiling, Offset, Emissive) = (other.Color, other.Texture, other.Tiling, other.Offset, other.Emissive);
         _numbers.Clear();
         foreach (var (name, value) in other._numbers) _numbers[name] = [.. value];
@@ -141,7 +160,10 @@ public sealed class Material
         if (Blend != MaterialBlend.Opaque) root["blend"] = Blend.ToString();
         if (AlphaCutoff != 0.5f) root["alphaCutoff"] = AlphaCutoff;
         if (DoubleSided) root["doubleSided"] = true;
-        if (Unlit) root["unlit"] = true;
+        if (Shading != MaterialShading.Pbr) root["shading"] = Shading.ToString();
+        if (Metallic != 0) root["metallic"] = Metallic;
+        if (Roughness != DefaultRoughness) root["roughness"] = Roughness;
+        if (ToonSteps != DefaultToonSteps) root["toonSteps"] = ToonSteps;
         if (Color != Color.White) root["color"] = SceneSerializer.WriteValue(Color);
         if (Texture.Length > 0) root["texture"] = AssetDatabase.Reference(Texture);
         if (Tiling != Vector2.One) root["tiling"] = SceneSerializer.WriteValue(Tiling);
@@ -172,7 +194,10 @@ public sealed class Material
             m.Blend = Read("blend", m.Blend);
             m.AlphaCutoff = Read("alphaCutoff", m.AlphaCutoff);
             m.DoubleSided = Read("doubleSided", m.DoubleSided);
-            m.Unlit = Read("unlit", m.Unlit);
+            m.Shading = Read("shading", Read("unlit", false) ? MaterialShading.Unlit : m.Shading); // "unlit": files from before Shading
+            m.Metallic = Read("metallic", m.Metallic);
+            m.Roughness = Read("roughness", m.Roughness);
+            m.ToonSteps = Read("toonSteps", m.ToonSteps);
             m.Color = Read("color", m.Color);
             m.Texture = Read("texture", m.Texture);
             m.Tiling = Read("tiling", m.Tiling);

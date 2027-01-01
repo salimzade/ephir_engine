@@ -215,12 +215,37 @@ without being a rigidbody: `Move(motion)` slides along walls, climbs steps up to
 **2D physics** runs on [Box2D](https://box2d.org) in the XY plane, next to the 3D world: **Rigidbody 2D** with **Box**,
 **Circle** or **Capsule Collider 2D**, `OnCollisionEnter2D` and friends, and `Physics2D.Raycast`.
 
+### Lights
+
+A **Light** (Add component › Rendering, or **+ › Light** in the Hierarchy) lights the meshes around it; sprites aren't lit.
+
+| Type | |
+|---|---|
+| Directional | The sun: parallel light along the entity's forward direction. Its position doesn't matter |
+| Point | A lamp or a fire: in all directions, fading out towards **Range** |
+| Spot | A cone along the entity's forward direction: **Spot Angle** is its width, **Softness** the blur of its edge |
+
+**Intensity** 1 shows a surface that faces the light in its own color. In the Scene view every light has an icon to click; the
+selected one shows its range or cone. A scene without any Light has a fixed sun, which goes away with the first light you add,
+also when that one is switched off. New 3D scenes start with a sun of their own. Up to 64 lights are drawn at once; with more,
+the ones farthest from what the camera looks at are left out. There are no shadows yet, and the soft light from the sky and the
+ground is the same in every scene.
+
+```csharp
+var torch = GetComponent<Light>()!;
+torch.Intensity = 3 + 0.5f * MathF.Sin((float)time.TotalTime * 12);   // flicker
+```
+
 ### Materials and shaders
 
 A material (`.mat`, **Assets › New › Material**) says how a surface looks: color, texture, tiling, blending (Opaque, Cutout,
-Transparent, Additive), glow, unlit, double-sided. Pick it in the **Material** field of a Mesh Renderer or Sprite Renderer.
+Transparent, Additive), shading, glow, double-sided. Pick it in the **Material** field of a Mesh Renderer or Sprite Renderer.
 Select the file to edit it in the Inspector: the scene follows at once, the file is saved by itself, Ctrl+Z takes changes back.
 On a mesh it replaces all of the model's materials; without a texture of its own it keeps the model's texture and colors.
+
+**Shading** decides how a mesh answers to light. **PBR** is realistic, from **Metallic** and **Roughness**; models bring their
+own values, roughness and normal textures from Blender. **Toon** has a few flat **Steps** of light. **Unlit** is always fully
+bright. In a shader, `shade()` applies whichever the material has.
 
 For a look of your own, give the material a WGSL shader (**New › Shader** makes one that explains itself). Write only the part
 you need, `fs_main` for the color or `vs_main` to move vertices; Ephir adds the other one. A shader that doesn't read

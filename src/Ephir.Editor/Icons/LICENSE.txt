@@ -4,3 +4,5 @@ The SVG files in this folder are from the Solar icon set by 480 Design
 
 License: Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
+
+ephir-light.svg is not part of that set: it was drawn for Ephir and is covered by the license of the engine.

@@ -9,6 +9,7 @@ namespace Ephir.Scenes;
 public sealed class ComponentMember
 {
     readonly MemberInfo _member;
+    readonly VisibleIfAttribute? _visibleIf;
 
     internal ComponentMember(MemberInfo member, Type type)
     {
@@ -21,6 +22,7 @@ public sealed class ComponentMember
         Asset = member.GetCustomAttribute<AssetAttribute>();
         IsLayer = type == typeof(int) && member.GetCustomAttribute<LayerAttribute>() is not null;
         Hidden = member.GetCustomAttribute<HideInInspectorAttribute>() is not null;
+        _visibleIf = member.GetCustomAttribute<VisibleIfAttribute>();
     }
 
     public string Name { get; }
@@ -32,6 +34,11 @@ public sealed class ComponentMember
     public bool Hidden { get; }
     /// <summary>A collision layer index, picked by name.</summary>
     public bool IsLayer { get; }
+
+    /// <summary>Whether the inspector shows it for this component (see <see cref="HideInInspectorAttribute"/> and <see cref="VisibleIfAttribute"/>).</summary>
+    public bool IsVisible(object target) => !Hidden &&
+        (_visibleIf is not { } rule || Members.Of(target.GetType()).FirstOrDefault(m => m.Name == rule.Member) is not { } other ||
+         rule.Values.Contains(other.GetValue(target)));
 
     public object? GetValue(object target) => _member switch
     {

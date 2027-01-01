@@ -143,19 +143,33 @@ public static class GltfLoader
     static ModelMaterial Material(JsonObject m)
     {
         var pbr = m["pbrMetallicRoughness"] as JsonObject;
-        var baseTexture = pbr?["baseColorTexture"];
-        var transform = baseTexture?["extensions"]?["KHR_texture_transform"];
+        JsonNode? baseTexture = pbr?["baseColorTexture"], surface = pbr?["metallicRoughnessTexture"], normal = m["normalTexture"];
+        // One set of coordinates and one transform for all of a material's textures: exporters nearly always write them so.
+        // A texture on another set would land in the wrong places and is left out.
+        static JsonNode? TransformOf(JsonNode? texture) => texture?["extensions"]?["KHR_texture_transform"];
+        static int SetOf(JsonNode? texture) => (TransformOf(texture)?["texCoord"] ?? texture?["texCoord"])?.GetValue<int>() ?? 0;
+        var first = baseTexture ?? surface ?? normal;
+        int Index(JsonNode? texture)
+        {
+            if (texture?["index"]?.GetValue<int>() is not { } index) return -1;
+            if (SetOf(texture) == SetOf(first)) return index;
+            Log.Warn($"Material '{m["name"]}': a texture with other texture coordinates than the first one is left out.");
+            return -1;
+        }
         var ext = m["extensions"] as JsonObject;
         float emissiveStrength = F(ext?["KHR_materials_emissive_strength"]?["emissiveStrength"], 1f);
         return new ModelMaterial
         {
             Name = m["name"]?.GetValue<string>() ?? "",
             BaseColor = V4(pbr?["baseColorFactor"], Vector4.One),
-            BaseColorTexture = baseTexture?["index"]?.GetValue<int>() ?? -1,
-            UvTransform = UvTransform(transform),
-            UvSet = (transform?["texCoord"] ?? baseTexture?["texCoord"])?.GetValue<int>() ?? 0,
+            BaseColorTexture = Index(baseTexture),
+            UvTransform = UvTransform(TransformOf(first)),
+            UvSet = SetOf(first),
             Metallic = F(pbr?["metallicFactor"], 1f),
             Roughness = F(pbr?["roughnessFactor"], 1f),
+            MetallicRoughnessTexture = Index(surface),
+            NormalTexture = Index(normal),
+            NormalScale = F(normal?["scale"], 1f),
             Emissive = V3(m["emissiveFactor"], Vector3.Zero) * emissiveStrength,
             AlphaMode = m["alphaMode"]?.GetValue<string>() switch
             {

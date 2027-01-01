@@ -31,17 +31,20 @@ struct MeshInstance
 struct MeshGlobals
 {
     public Matrix4x4 ViewProjection;
-    public Vector4 LightDirection;
-    public Vector4 LightColor;
     public Vector4 Sky;
     public Vector4 Ground;
     /// <summary>xyz: camera position, w: time.</summary>
     public Vector4 Camera;
+    /// <summary>x: how many of the lights are used, y: 1 = the camera is orthographic.</summary>
+    public Vector4 Counts;
+    /// <summary>xyz: the way to an orthographic camera.</summary>
+    public Vector4 View;
+    public GpuLights Lights;
 }
 
 /// <summary>
 /// Meshes (<see cref="Components.MeshRenderer"/>): copies of the same part with the same material are drawn
-/// in one instanced call. Lit by one fixed sun and a sky/ground ambient until scenes have lights of their own.
+/// in one instanced call. Lit by the scene's <see cref="Components.Light"/>s and a fixed sky/ground ambient.
 /// </summary>
 public abstract class MeshFeatureBase : RenderFeature
 {
@@ -122,15 +125,16 @@ public abstract class MeshFeatureBase : RenderFeature
         }
         _instanceBuffer.Write<MeshInstance>(_instances.AsSpan(0, count));
 
-        // A fixed sun from above-front-left, warm, with a cool sky and a dark ground below.
+        // A cool sky and a dark ground below, for what no light reaches.
         _globals.Write(new MeshGlobals
         {
             ViewProjection = ctx.Camera.ViewProjection(ctx.AspectRatio),
-            LightDirection = new Vector4(Vector3.Normalize(new Vector3(-0.4f, -1f, -0.55f)), 0),
-            LightColor = new Vector4(0.95f, 0.9f, 0.8f, 0),
             Sky = new Vector4(0.42f, 0.47f, 0.56f, 0),
             Ground = new Vector4(0.2f, 0.18f, 0.16f, 0),
             Camera = new Vector4(_cameraPosition, ctx.Time),
+            Counts = new Vector4(ctx.Lights.Count, ctx.Camera.Projection == CameraProjection.Orthographic ? 1 : 0, 0, 0),
+            View = new Vector4(-ctx.Camera.Forward, 0),
+            Lights = ctx.Lights.Lights,
         });
 
         RenderPipeline? current = null;

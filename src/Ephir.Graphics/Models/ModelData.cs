@@ -86,11 +86,16 @@ public sealed class ModelMaterial
     public int BaseColorTexture { get; init; } = -1;
     /// <summary>Applied to texture coordinates before sampling (KHR_texture_transform): tiling, offset and rotation.</summary>
     public Matrix3x2 UvTransform { get; init; } = Matrix3x2.Identity;
-    /// <summary>Which of the file's texture coordinate sets the base color texture uses; the loader puts it in <see cref="MeshVertex.Uv"/>.</summary>
+    /// <summary>Which of the file's texture coordinate sets the textures use; the loader puts it in <see cref="MeshVertex.Uv"/>.</summary>
     public int UvSet { get; init; }
     public Vector3 Emissive { get; init; }
     public float Metallic { get; init; } = 1f;
     public float Roughness { get; init; } = 1f;
+    /// <summary>Index of a texture whose green multiplies <see cref="Roughness"/> and blue <see cref="Metallic"/>, or -1.</summary>
+    public int MetallicRoughnessTexture { get; init; } = -1;
+    /// <summary>Index of a texture with the surface's small bumps as directions (tangent space, +Y up), or -1.</summary>
+    public int NormalTexture { get; init; } = -1;
+    public float NormalScale { get; init; } = 1f;
     public MaterialAlphaMode AlphaMode { get; init; }
     public float AlphaCutoff { get; init; } = 0.5f;
     public bool DoubleSided { get; init; }

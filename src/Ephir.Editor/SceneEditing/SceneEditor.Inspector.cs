@@ -131,7 +131,7 @@ sealed partial class SceneEditor
                 bool any = false;
                 foreach (var member in Members.Of(type))
                 {
-                    if (member.Hidden) continue;
+                    if (!member.IsVisible(c)) continue;
                     any = true;
                     DrawField(c, member, width - Theme.S(24));
                 }

@@ -57,6 +57,8 @@ public sealed class RenderContext
     /// <summary>What <c>time()</c> returns in shaders: game time in seconds, starting over every hour to stay precise.</summary>
     public float Time => (float)(_renderer.Time % 3600);
 
+    internal LightSet Lights { get; } = new();
+
     /// <summary>True when rendering through the editor's scene camera (not the game's camera).</summary>
     public bool IsEditorView { get; internal set; }
 
@@ -170,6 +172,7 @@ public sealed class SceneRenderer : IDisposable
             catch (Exception e) { scene.ReportError(c, e, "Render"); }
         }
         extra?.Invoke(_ctx);
+        _ctx.Lights.Collect(scene, camera.Target);
 
         var pass = frame.BeginPass(clear);
         bool readsDepth = false;

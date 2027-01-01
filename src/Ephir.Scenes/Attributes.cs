@@ -27,6 +27,17 @@ public sealed class AssetAttribute(params string[] extensions) : Attribute
     public string[] Extensions { get; } = extensions;
 }
 
+/// <summary>
+/// Shows the field in the inspector only while another member of the component has one of these values, e.g.
+/// <c>[VisibleIf(nameof(Type), LightType.Spot)]</c>. It is saved either way.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class VisibleIfAttribute(string member, params object[] values) : Attribute
+{
+    public string Member { get; } = member;
+    public object[] Values { get; } = values;
+}
+
 /// <summary>Help text shown when hovering the field's label in the inspector.</summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
 public sealed class TooltipAttribute(string text) : Attribute

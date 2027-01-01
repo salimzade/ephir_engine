@@ -442,6 +442,7 @@ sealed partial class SceneEditor
         using var pose = PoseTimeline();
         DrawUiHandles(origin, size);
         if (EditsUi) return;
+        DrawLightIcons(cam, origin, size);
         if (Tool == GizmoTool.Collider)
         {
             DrawColliderHandles(cam, origin, size);
