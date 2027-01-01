@@ -29,13 +29,17 @@ public sealed class ShaderProgram : IDisposable
     /// (also logged), when it doesn't compile or doesn't fit the vertex format and bindings.
     /// </summary>
     public static ShaderProgram? Create(GraphicsDevice device, string wgsl, string name, VertexLayout[] vertexBuffers,
-        GroupBinding[][] groups, out string? error, bool discards = false)
+        GroupBinding[][] groups, out string? error, bool discards = false,
+        bool movesVertices = false, bool restless = false, bool custom = false)
     {
         int before = device.ErrorCount;
         error = null;
         if (Shader.FromWgsl(device, wgsl, name) is { } shader)
         {
-            var program = new ShaderProgram(device, shader, vertexBuffers, groups) { Discards = discards };
+            var program = new ShaderProgram(device, shader, vertexBuffers, groups) 
+            {
+                Discards = discards, MovesVertices = movesVertices, Restless = restless, Custom = custom,
+            };
             // Mistakes such as a missing binding only show when a pipeline is made: find them now, not in the middle of a frame.
             if (program.Pipeline(BlendMode.Opaque) is not null) return program;
             program.Dispose();
@@ -48,6 +52,15 @@ public sealed class ShaderProgram : IDisposable
 
     /// <summary>The fragment shader may leave out pixels by itself, so shadows need it too.</summary>
     public bool Discards { get; init; }
+
+    /// <summary>The vertex shader may put vertices elsewhere than they were modeled, so a box around the mesh says little.</summary>
+    public bool MovesVertices { get; init; }
+
+    /// <summary>The same things may look different in the next frame, for example because the shader reads the time.</summary>
+    public bool Restless { get; init; }
+
+    /// <summary>Made from a shader file of the game, not the engine's own.</summary>
+    public bool Custom { get; init; }
 
     /// <summary>The pipeline for these settings, made on first use; null when the GPU rejects it (logged once).</summary>
     /// <param name="format">Of the image drawn into (<see cref="RenderPass.ColorFormat"/>); null: the window's.</param>

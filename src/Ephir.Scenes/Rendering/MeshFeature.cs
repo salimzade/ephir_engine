@@ -87,6 +87,8 @@ public abstract class MeshFeatureBase : RenderFeature
 
     readonly List<Item> _items = [];
     MeshInstance[] _instances = [];
+    int[] _inSight = [];
+    readonly List<(uint First, uint Count)> _pieces = [];
     GraphicsDevice _device = null!;
     readonly BindGroupCache _globalGroups = new();
     UniformBuffer<MeshGlobals> _globals = null!;
@@ -184,9 +186,22 @@ public abstract class MeshFeatureBase : RenderFeature
         if (_items.Count == 0) return;
         Sort();
 
-        int count = _items.Count;
-        if (_instances.Length < count) _instances = new MeshInstance[Math.Max(count, _instances.Length * 2)];
-        for (int i = 0; i < count; i++) _instances[i] = _items[i].Instance;
+        var frustum = new Frustum(ctx.Camera.ViewProjection(ctx.AspectRatio));
+        if (_instances.Length < _items.Count)
+        {
+            int room = Math.Max(_items.Count, _instances.Length * 2);
+            (_instances, _inSight) = (new MeshInstance[room], new int[room]);
+        }
+        int count = 0;
+        var items = CollectionsMarshal.AsSpan(_items);
+        for (int i = 0; i < items.Length; i++)
+        {
+            ref readonly var item = ref items[i];
+            if (!item.Material.MovesVertices && !frustum.Intersects(item.Bounds)) continue;
+            _instances[count] = item.Instance;
+            _inSight[count++] = i;
+        }
+        if (count == 0) return;
         ulong size = (ulong)(count * MeshInstance.Size);
         if (_instanceBuffer is null || _instanceBuffer.Size < size)
         {
@@ -206,9 +221,13 @@ public abstract class MeshFeatureBase : RenderFeature
         pass.SetVertexBuffer(1, _instanceBuffer);
         for (int start = 0; start < count;)
         {
-            var first = _items[start];
+            ref readonly var first = ref items[_inSight[start]];
             int end = start + 1;
-            while (end < count && _items[end].Part == first.Part && _items[end].Material == first.Material && _items[end].Pipeline == first.Pipeline) end++;
+            for (; end < count; end++)
+            {
+                ref readonly var next = ref items[_inSight[end]];
+                if (next.Part != first.Part || next.Material != first.Material || next.Pipeline != first.Pipeline) break;
+            }
             if (first.Pipeline != current)
             {
                 current = first.Pipeline;
@@ -217,7 +236,7 @@ public abstract class MeshFeatureBase : RenderFeature
             }
             first.Material.Bind(pass, current);
             first.Part.Bind(pass);
-            pass.DrawIndexed(first.Part.IndexCount, (uint)(end - start), 0, 0, (uint)start);
+            first.Part.Draw(pass, first.Material, _instances.AsSpan(start, end - start), (uint)start, frustum, _pieces);
             start = end;
         }
     }

@@ -240,7 +240,11 @@ of a scene without lights has none.
 - **Cast Shadows** on a Mesh Renderer turns off the shadow of that mesh, for example a lamp shade with the light inside.
 - Cutout materials and shaders that `discard` have shadows with the same holes, and shaders that move vertices have shadows
   that move along. Transparent and additive surfaces and sprites throw none.
-- Shadows cost drawing time, point lights the most: everything around them is drawn up to six more times.
+- Shadows cost drawing time, point lights the most: everything around them is drawn up to six more times. But a shadow map is
+  kept for as long as the light and what it shines on stay as they are, and when a few things move in front of a big scene
+  only those are drawn again. So lamps that hang still are cheap; a lamp that moves, and the sun of a camera that moves, are not.
+- What is out of sight isn't drawn. That goes for parts of a big mesh too, such as a scanned building: it is split into blocks
+  when it is loaded. Meshes with a shader that moves vertices (`vs_main`) are always drawn whole.
 
 ```csharp
 var torch = GetComponent<Light>()!;
