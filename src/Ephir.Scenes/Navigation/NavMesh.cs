@@ -50,8 +50,15 @@ public sealed partial class NavMesh : Component, IRenderer, IEditorPreview, INav
     [Tooltip("Show the polygons in the editor's Scene view all the time, not only while the nav mesh is selected.")]
     public bool AlwaysShow;
 
+    [Tooltip("Scan on another thread, so the game doesn't stop: until the first build is done agents wait, and later rescans swap in when ready.")]
+    public bool BuildInBackground = true;
+
+    [Asset(Extension), Tooltip("The baked nav mesh (the Bake button makes it next to the scene). Loading it skips scanning; what was changed since is scanned again.")]
+    public string Data = "";
+
     bool _selected, _dirty = true, _lookForChanges, _built;
     int _builtSettings, _editRefresh;
+    string _loadedData = "";
     float _rebuildTimer;
     HashSet<NavSource> _builtFrom = [], _sources = [];
 
@@ -84,6 +91,8 @@ public sealed partial class NavMesh : Component, IRenderer, IEditorPreview, INav
 
     protected internal override void OnValidate() => _dirty = true;
 
+    protected internal override void OnDestroy() => CancelJob();
+
     /// <summary>The first nav mesh in the scene whose box holds <paramref name="position"/>, or null.</summary>
     public static NavMesh? For(Scene scene, Vector3 position)
     {
@@ -109,12 +118,15 @@ public sealed partial class NavMesh : Component, IRenderer, IEditorPreview, INav
 
     void EnsureUpToDate()
     {
-        if (_dirty || !_built)
+        TakeFinishedJob();
+        if (Data != _loadedData)
         {
-            Build();
-            return;
+            _loadedData = Data; // another baked file named (or none): start again from it
+            _dirty = true;
         }
-        if (_lookForChanges)
+        if (_dirty || (!_built && _job is null)) StartBuild();
+        if (!_built) return;
+        if (_lookForChanges && _job is null)
         {
             _lookForChanges = false;
             ScanChanges();
@@ -137,6 +149,7 @@ public sealed partial class NavMesh : Component, IRenderer, IEditorPreview, INav
             if (++_editRefresh % 60 == 0) _lookForChanges = true; // pick up edits about once a second
             EnsureUpToDate();
         }
+        if (!_built) return;
         var white = ctx.Textures.White;
         var edge = new Color(0.1f, 0.55f, 0.25f, 0.9f);
         foreach (var p in _polys)

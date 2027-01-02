@@ -597,6 +597,13 @@ between them (a 200 × 200 map at 0.5 cells: 160 000 cells, about 500 polygons, 
 cut into tiles of **Tile Size** cells: a wall that moves rescans only the tiles around it. An agent inside a nav mesh's
 box walks the mesh; elsewhere it uses a grid.
 
+With **Build In Background** (on by default) scanning runs on another thread over a copy of the standing colliders, so
+a big map doesn't stop the game: until the first build is done agents wait (they look again by themselves), and later
+rescans swap in when ready (`IsBuilding`, `BuildProgress`, the `Built` event; `WaitForBuild()` behind a loading screen).
+**Bake nav mesh** in its inspector scans the whole box into `Level.navmesh` next to the scene and names it in **Data**:
+the game then loads the file instead of scanning, and scans again only the tiles around what changed since baking. A
+file made with other settings is left alone (with a warning) and the mesh is built as if there were none.
+
 A **Nav Obstacle** (a box or an upright cylinder) is something that comes and goes: while it moves agents step around
 it, and once it has stood still for **Time To Stationary** it cuts a hole in the nav mesh (**Carve**). Cutting only
 redraws the polygons of the tiles it touches, with no physics, and only on its own floor. A **Nav Link** joins two

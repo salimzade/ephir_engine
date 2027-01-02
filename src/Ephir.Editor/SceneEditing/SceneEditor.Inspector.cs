@@ -144,6 +144,7 @@ sealed partial class SceneEditor
                     W.OutlineButton("##editanimation", Icon.Animation, "Edit clips and transitions", width - Theme.S(24)))
                     AnimationRequested?.Invoke(sprites.Animation);
                 if (c is BakedLight light) DrawBake(light, width - Theme.S(24));
+                if (c is Ephir.Scenes.Navigation.NavMesh navMesh) DrawNavBake(navMesh, width - Theme.S(24));
                 if (c is ParticleSystem particles && W.OutlineButton("##particlelooks", Icon.Effects, "Ready effects…", width - Theme.S(24)))
                 {
                     _presetTarget = particles;

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using Ephir;
 using Ephir.Physics;
 using Ephir.Scenes;
 using Ephir.Scenes.Navigation;
@@ -8,6 +9,7 @@ using Xunit.Abstractions;
 
 namespace Ephir.Tests;
 
+[Collection("ComponentTypes")] // changes Assets.Root
 public class NavMeshTests(ITestOutputHelper output)
 {
     /// <summary>A floor with its top at y = 0 and a nav mesh box over it.</summary>
@@ -23,6 +25,7 @@ public class NavMeshTests(ITestOutputHelper output)
         mesh.AgentRadius = 0.25f;
         mesh.AgentHeight = 1.6f;
         mesh.RebuildInterval = 0;
+        mesh.BuildInBackground = false;
         return (scene, mesh);
     }
 
@@ -228,6 +231,7 @@ public class NavMeshTests(ITestOutputHelper output)
         mesh.CellSize = 0.25f;
         mesh.AgentRadius = 0.25f;
         mesh.RebuildInterval = 0;
+        mesh.BuildInBackground = false;
         return (scene, mesh);
     }
 
@@ -365,5 +369,134 @@ public class NavMeshTests(ITestOutputHelper output)
         var (_, mesh) = Floor(playing: false);
         Assert.True(mesh.IsWalkable(new Vector3(5, 0, 5)));
         Assert.True(mesh.PolygonCount > 0);
+    }
+
+    static void TickUntil(Scene scene, Func<bool> done, float seconds = 20)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!done() && watch.Elapsed.TotalSeconds < seconds)
+        {
+            scene.Update(new GameTime(1 / 60f, 0, 0, 60));
+            Thread.Sleep(1);
+        }
+    }
+
+    [Fact]
+    public void Building_in_the_background_leaves_the_game_running_and_agents_wait_for_it()
+    {
+        var (scene, mesh) = Floor(size: 120);
+        mesh.CellSize = 0.2f;
+        mesh.BuildInBackground = true;
+        Box(scene, new Vector3(59, 0, 0), new Vector3(61, 2, 100));
+        var agent = scene.CreateEntity("Agent").AddComponent<NavAgent>();
+        agent.Transform.Position = new Vector3(50, 0, 50);
+        agent.Speed = 20;
+        agent.RepathInterval = 0.1f;
+
+        var watch = Stopwatch.StartNew();
+        Assert.False(agent.SetDestination(new Vector3(70, 0, 50))); // nothing to walk on yet
+        Assert.True(watch.ElapsedMilliseconds < 200, $"the first query waited {watch.ElapsedMilliseconds} ms");
+        Assert.True(mesh.IsBuilding);
+        Assert.False(mesh.IsBuilt);
+
+        int frames = 0;
+        TickUntil(scene, () => { frames++; return mesh.IsBuilt; });
+        output.WriteLine($"built in the background over {frames} frames, {watch.ElapsedMilliseconds} ms");
+        Assert.True(mesh.IsBuilt);
+        Assert.True(frames > 1);
+        Assert.Equal(1f, mesh.BuildProgress);
+
+        bool arrived = false;
+        agent.Arrived += () => arrived = true;
+        TickUntil(scene, () => arrived);
+        Assert.True(arrived); // it found its way around the wall once the mesh was there
+    }
+
+    [Fact]
+    public void A_background_rescan_keeps_the_old_mesh_until_the_new_tiles_are_ready()
+    {
+        var (scene, mesh) = Floor(size: 20);
+        mesh.Build();
+        mesh.BuildInBackground = true;
+        mesh.RebuildInterval = 0.05f;
+        Box(scene, new Vector3(9, 0, 9), new Vector3(11, 2, 11));
+        Assert.True(mesh.IsWalkable(new Vector3(10, 0, 10))); // not seen yet
+        TickUntil(scene, () => !mesh.IsWalkable(new Vector3(10, 0, 10)), 5);
+        Assert.False(mesh.IsWalkable(new Vector3(10, 0, 10)));
+        Assert.False(mesh.IsBuilding);
+    }
+
+    [Fact]
+    public async Task A_baked_nav_mesh_loads_without_scanning_and_rescans_only_what_changed_since()
+    {
+        var dir = Directory.CreateTempSubdirectory("ephir-navmesh");
+        try
+        {
+            using var root = Assets.UseRoot(dir.FullName);
+            var (scene, mesh) = Floor(size: 20);
+            Storey(scene);
+            var wall = Box(scene, new Vector3(2, 0, 2), new Vector3(3, 2, 3));
+            var bytes = await mesh.BakeAsync();
+            File.WriteAllBytes(Path.Combine(dir.FullName, "Level.navmesh"), bytes);
+            output.WriteLine($"baked: {bytes.Length / 1024.0:0.0} KB");
+
+            mesh.Build();
+            int polygons = mesh.PolygonCount;
+            var path = new List<Vector3>();
+            mesh.FindPath(new Vector3(1, 0, 1), new Vector3(3, 3, 8), path);
+
+            // A fresh copy of the level that names the file: nothing is scanned.
+            mesh.Data = "Level.navmesh";
+            int scanned = mesh.TilesScanned;
+            mesh.Build();
+            Assert.True(mesh.LoadedFromBake);
+            Assert.Equal(scanned, mesh.TilesScanned);
+            Assert.Equal(polygons, mesh.PolygonCount);
+            var again = new List<Vector3>();
+            Assert.True(mesh.FindPath(new Vector3(1, 0, 1), new Vector3(3, 3, 8), again));
+            Assert.Equal(path, again);
+
+            // The wall moved after baking: only the tiles around its old and new place are scanned on loading.
+            wall.Transform.Position = new Vector3(17.5f, 1, 17.5f);
+            scanned = mesh.TilesScanned;
+            mesh.Build();
+            Assert.True(mesh.LoadedFromBake);
+            int tiles = mesh.Tiles.X * mesh.Tiles.Z;
+            Assert.InRange(mesh.TilesScanned - scanned, 1, tiles - 1);
+            Assert.False(mesh.IsWalkable(new Vector3(17.5f, 0, 17.5f)));
+            Assert.True(mesh.IsWalkable(new Vector3(2.5f, 0, 2.5f)));
+
+            // Other settings than it was baked with: it is built as if there were no file.
+            mesh.CellSize = 0.3f;
+            mesh.Build();
+            Assert.False(mesh.LoadedFromBake);
+            Assert.True(mesh.IsWalkable(new Vector3(5, 0, 5)));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_baked_nav_mesh_loads_in_the_background_too()
+    {
+        var dir = Directory.CreateTempSubdirectory("ephir-navmesh");
+        try
+        {
+            using var root = Assets.UseRoot(dir.FullName);
+            var (scene, mesh) = Floor();
+            File.WriteAllBytes(Path.Combine(dir.FullName, "L.navmesh"), await mesh.BakeAsync());
+            mesh.Data = "L.navmesh";
+            mesh.BuildInBackground = true;
+            scene.Update(new GameTime(1 / 60f, 0, 0, 60));
+            Assert.True(mesh.IsBuilt); // ready in the first frame: nothing to scan
+            Assert.False(mesh.IsBuilding);
+            Assert.True(mesh.LoadedFromBake);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
     }
 }

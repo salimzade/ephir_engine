@@ -453,13 +453,18 @@ public sealed partial class PhysicsWorld : IDisposable
         else builder.Add(shape, pose, weight);
     }
 
-    ConvexHull MakeHull(ShapeSpec spec, out Vector3 middle) =>
-        new(spec.Mesh!.HullPoints.Select(p => p * spec.Size).ToArray(), _pool!, out middle);
+    ConvexHull MakeHull(ShapeSpec spec, out Vector3 middle) => MakeHull(spec, _pool!, out middle);
 
-    Mesh MakeMesh(ShapeSpec spec)
+    Mesh MakeMesh(ShapeSpec spec) => MakeMesh(spec, _pool!);
+
+    internal static ConvexHull MakeHull(ShapeSpec spec, BufferPool pool, out Vector3 middle) =>
+        new(spec.Mesh!.HullPoints.Select(p => p * spec.Size).ToArray(), pool, out middle);
+
+    internal static Mesh MakeMesh(ShapeSpec spec, BufferPool pool)
     {
+        var _pool = pool;
         var corners = spec.Mesh!.Triangles;
-        _pool!.Take<Triangle>(corners.Length / 3, out var triangles);
+        _pool.Take<Triangle>(corners.Length / 3, out var triangles);
         // Bepu's fronts are clockwise, ours counter-clockwise; mirroring turns them around once more.
         bool mirrored = spec.Size.X * spec.Size.Y * spec.Size.Z < 0;
         for (int i = 0; i < triangles.Length; i++)

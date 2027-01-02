@@ -14,7 +14,7 @@ public sealed partial class NavMesh
     bool Locate(Vector3 p, float maxDistance, out Spot spot)
     {
         spot = default;
-        if (_tiles.Length == 0) return false;
+        if (_tiles.Length == 0 || !_built) return false;
         float lx = (p.X - _origin.X) / _cell, lz = (p.Z - _origin.Z) / _cell;
         int cx = (int)MathF.Floor(lx), cz = (int)MathF.Floor(lz);
         int rings = Math.Max(0, (int)MathF.Ceiling(maxDistance / _cell));

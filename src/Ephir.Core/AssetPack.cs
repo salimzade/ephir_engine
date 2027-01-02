@@ -20,7 +20,7 @@ public sealed class AssetPack
     static ReadOnlySpan<byte> Magic => "EPAK"u8;
 
     // Music streams from the pack, so sounds are never compressed; the images are compressed already.
-    static readonly HashSet<string> Stored = new(StringComparer.OrdinalIgnoreCase) { ".wav", ".ogg", ".png", ".jpg", ".jpeg", ".gif" };
+    static readonly HashSet<string> Stored = new(StringComparer.OrdinalIgnoreCase) { ".wav", ".ogg", ".png", ".jpg", ".jpeg", ".gif", ".navmesh" };
 
     const long BigFile = 16 << 20;
 

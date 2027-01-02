@@ -223,8 +223,8 @@ public sealed class NavAgent : Component, IRenderer
                 Refresh(goal);
         }
         else if (_follow is not null) Stop(); // the target was destroyed
-        else if (_hasDestination && RepathInterval > 0 && (_repathTimer -= dt) <= 0 && HasPath)
-            Refresh(_destination); // walls may have moved
+        else if (_hasDestination && RepathInterval > 0 && (_repathTimer -= dt) <= 0 && (HasPath || _path.Count == 0))
+            Refresh(_destination); // walls may have moved, or the nav mesh was still being built
 
         Vector3 desired = Vector3.Zero;
         if (HasPath)

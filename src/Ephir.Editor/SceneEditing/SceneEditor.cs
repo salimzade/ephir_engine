@@ -113,6 +113,7 @@ sealed partial class SceneEditor : IDisposable
     {
         UpdateScripts();
         FinishBake();
+        FinishNavBake();
         EnsureCamera();
         EaseView(dt);
         _game.EditorCamera = viewportVisible && SceneView ? _viewCamera : null;
@@ -803,5 +804,6 @@ sealed partial class SceneEditor : IDisposable
         _game.EditorCamera = null;
         _scripts?.Dispose();
         StopBake();
+        StopNavBake();
     }
 }

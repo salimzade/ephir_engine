@@ -90,50 +90,9 @@ public sealed partial class NavMesh
 
     Vector3 CellCenter(int cx, int cz, float y) => new(_origin.X + (cx + 0.5f) * _cell, y, _origin.Z + (cz + 0.5f) * _cell);
 
-    // ---------------------------------------------------------------- full build
-
-    /// <summary>Scans the colliders and makes the polygons now. Queries build on demand; call this after big changes.</summary>
-    public void Build()
+    /// <summary>Carves, makes polygons and portals for the tiles in <paramref name="redraw"/> (their floors are scanned already), then joins them up again.</summary>
+    void Rebuild(HashSet<int> redraw)
     {
-        _dirty = _lookForChanges = false;
-        _builtSettings = SettingsHash();
-        NavSources.Collect(Scene, _builtFrom, skipObstacles: true);
-        _origin = Origin;
-        _cell = MathF.Max(0.05f, CellSize);
-        _tileCells = Math.Clamp(TileSize, 8, 256);
-        _cellsX = Math.Clamp((int)MathF.Ceiling(Size.X / _cell), 1, MaxCells);
-        _cellsZ = Math.Clamp((int)MathF.Ceiling(Size.Z / _cell), 1, MaxCells);
-        _tilesX = (_cellsX + _tileCells - 1) / _tileCells;
-        _tilesZ = (_cellsZ + _tileCells - 1) / _tileCells;
-        _tiles = new Tile[_tilesX * _tilesZ];
-        for (int tz = 0; tz < _tilesZ; tz++)
-        for (int tx = 0; tx < _tilesX; tx++)
-        {
-            int x0 = tx * _tileCells, z0 = tz * _tileCells;
-            _tiles[tz * _tilesX + tx] = new Tile(x0, z0, Math.Min(_tileCells, _cellsX - x0), Math.Min(_tileCells, _cellsZ - z0));
-        }
-        _polys.Clear();
-        _freePolys.Clear();
-        _polyCount = 0;
-        _carved.Clear();
-        var all = Enumerable.Range(0, _tiles.Length).ToHashSet();
-        CollectCarvers(_carvers);
-        foreach (var o in _carvers) _carved[o.Obstacle] = o.Footprint;
-        Rebuild(all, all);
-        _built = true;
-    }
-
-    /// <summary>Scans (<paramref name="scan"/>) and redraws (<paramref name="redraw"/>) tiles, then joins them up again.</summary>
-    void Rebuild(HashSet<int> scan, HashSet<int> redraw)
-    {
-        if (scan.Count > 0)
-        {
-            var areas = Scene.ComponentsOf<NavArea>().Where(a => a.IsActive).ToList();
-            using var batch = Scene.Physics.BeginQueries();
-            foreach (int t in scan) ScanTile(_tiles[t], areas);
-            TilesScanned += scan.Count;
-        }
-        redraw.UnionWith(scan);
         foreach (int t in redraw)
         {
             Carve(_tiles[t]);
@@ -157,57 +116,6 @@ public sealed partial class NavMesh
             if (p is not null && p.Cost < _minCost) _minCost = p.Cost;
         ConnectLinks();
         BuildCount++;
-    }
-
-    // ---------------------------------------------------------------- scanning
-
-    /// <summary>Finds every floor in the tile's columns with rays down from the top of the volume, storey by storey.</summary>
-    void ScanTile(Tile t, List<NavArea> areas)
-    {
-        var physics = Scene.Physics;
-        float minUp = MathF.Cos(MaxSlope * MathF.PI / 180f);
-        // The clearance box starts above step height (anything lower can be stepped over) and is a hair narrower than
-        // the agent, so a wall that only touches the cell's edge doesn't block it.
-        float lift = MathF.Max(0.05f, StepHeight) + 0.02f;
-        float width = MathF.Max(0.02f, AgentRadius * 2 - 0.04f);
-        var boxSize = new Vector3(width, MathF.Max(0.05f, AgentHeight - lift), width);
-        float top = _origin.Y + Size.Y;
-        var spans = new List<Span>(t.W * t.D);
-        for (int lz = 0; lz < t.D; lz++)
-        for (int lx = 0; lx < t.W; lx++)
-        {
-            t.First[lz * t.W + lx] = spans.Count;
-            var p = CellCenter(t.X0 + lx, t.Z0 + lz, top);
-            float last = float.MaxValue;
-            foreach (var hit in physics.RaycastAll(p, -Vector3.UnitY, Size.Y + 0.05f, LayerMask))
-            {
-                if (hit.Rigidbody is not null || !NavSources.Counts(hit.Collider, skipObstacles: true)) continue;
-                float y = hit.Point.Y;
-                if (last - y < 0.05f) continue; // the same floor from two colliders
-                last = y;
-                if (hit.Normal.Y < minUp) continue; // a wall or a steep roof
-
-                var center = new Vector3(p.X, y + lift + boxSize.Y * 0.5f, p.Z);
-                bool blocked = false;
-                foreach (var c in physics.OverlapBox(center, boxSize, null, LayerMask, includeTriggers: false))
-                    if (NavSources.Counts(c, skipObstacles: true)) { blocked = true; break; }
-                if (blocked) continue;
-
-                float cost = 1f;
-                bool inArea = false;
-                var floor = new Vector3(p.X, y, p.Z);
-                foreach (var area in areas)
-                {
-                    if (!area.Contains(floor)) continue;
-                    if (area.Blocked) { cost = 0; break; }
-                    cost = inArea ? MathF.Max(cost, area.ClampedCost) : area.ClampedCost; // overlapping areas: the dearest wins
-                    inArea = true;
-                }
-                if (cost > 0) spans.Add(new Span { Y = y, Cost = cost, Poly = -1 });
-            }
-        }
-        t.First[^1] = spans.Count;
-        t.Spans = spans.ToArray();
     }
 
     // ---------------------------------------------------------------- carving
@@ -282,7 +190,7 @@ public sealed partial class NavMesh
         if (redraw is not null)
         {
             CarveCount++;
-            Rebuild([], redraw);
+            Rebuild(redraw);
         }
     }
 
@@ -494,38 +402,5 @@ public sealed partial class NavMesh
             foreach (var e in p.Links) parent[Find(p.Id)] = Find(e.To);
         }
         foreach (var p in _polys) if (p is not null) p.Component = Find(p.Id);
-    }
-
-    // ---------------------------------------------------------------- change tracking
-
-    /// <summary>Rescans the tiles around colliders and areas that were added, removed or changed since the last look.</summary>
-    void ScanChanges()
-    {
-        if (SettingsHash() != _builtSettings)
-        {
-            Build();
-            return;
-        }
-        NavSources.Collect(Scene, _sources, skipObstacles: true);
-        if (!_sources.SetEquals(_builtFrom))
-        {
-            var scan = new HashSet<int>();
-            float reach = AgentRadius + _cell;
-            var corner = new Vector2(_origin.X, _origin.Z);
-            void Mark(NavSource s)
-            {
-                Vector2 min = (s.Min - corner - new Vector2(reach)) / _cell, max = (s.Max - corner + new Vector2(reach)) / _cell;
-                int x0 = Math.Max(0, (int)MathF.Floor(min.X)), x1 = Math.Min(_cellsX - 1, (int)MathF.Floor(max.X));
-                int z0 = Math.Max(0, (int)MathF.Floor(min.Y)), z1 = Math.Min(_cellsZ - 1, (int)MathF.Floor(max.Y));
-                if (x0 > x1 || z0 > z1) return;
-                for (int tz = z0 / _tileCells; tz <= z1 / _tileCells; tz++)
-                for (int tx = x0 / _tileCells; tx <= x1 / _tileCells; tx++)
-                    scan.Add(tz * _tilesX + tx);
-            }
-            foreach (var s in _sources) if (!_builtFrom.Contains(s)) Mark(s);
-            foreach (var s in _builtFrom) if (!_sources.Contains(s)) Mark(s);
-            (_builtFrom, _sources) = (_sources, _builtFrom);
-            if (scan.Count > 0) Rebuild(scan, []);
-        }
     }
 }
