@@ -13,7 +13,7 @@ namespace Ephir.Scenes.Navigation;
 /// The grid starts at the entity's position and spreads over +X and +Z. Select it in the editor to see its cells.
 /// </summary>
 [ComponentMenu("Navigation/Nav Grid")]
-public sealed class NavGrid : Component, IRenderer, IEditorPreview
+public sealed class NavGrid : Component, IRenderer, IEditorPreview, INavSurface
 {
     [Tooltip("Width (X) and depth (Z) of the area in world units.")]
     public Vector2 Size = new(20, 20);
@@ -59,7 +59,7 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
     float _rebuildTimer;
     bool _dirty = true, _lookForChanges;
     int _builtSettings;
-    HashSet<Source> _builtFrom = [], _sources = []; // what the cells were scanned from, and room for the next look
+    HashSet<NavSource> _builtFrom = [], _sources = []; // what the cells were scanned from, and room for the next look
 
     // The path search, per cell. An entry counts only when its stamp is this search's, so nothing has to be cleared.
     float[] _gScore = [];
@@ -118,45 +118,9 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         }
     }
 
-    /// <summary>A standing collider or an area as the grid sees it: where it is (X and Z) and a hash of everything about it.</summary>
-    readonly record struct Source(int Hash, Vector2 Min, Vector2 Max);
-
     int SettingsHash() => HashCode.Combine(Origin, Size, CellSize, HashCode.Combine(AgentRadius, AgentHeight, StepHeight, MaxSlope, ScanHeight, LayerMask));
 
-    void CollectSources(HashSet<Source> sources)
-    {
-        sources.Clear();
-        foreach (var c in Scene.ComponentsOf<Collider>())
-        {
-            if (c.IsTrigger || !c.IsActive || !c.HasShape || c.AttachedRigidbody is not null) continue;
-            var shape = c.WorldShape(Vector3.Abs(c.Transform.LossyScale));
-            var (center, rotation) = (c.WorldCenter, c.Transform.Rotation);
-            var hash = HashCode.Combine(c.PhysicsId, c.Layer, shape, center, rotation);
-            var box = shape.Size;
-            if (shape.Mesh is not null)
-            {
-                (var offset, box) = shape.MeshBox;
-                center += Vector3.Transform(offset, rotation);
-            }
-            var half = shape.Type switch
-            {
-                ShapeType.Box or ShapeType.Mesh or ShapeType.Hull =>
-                    Vector3.Abs(Vector3.Transform(new Vector3(box.X / 2, 0, 0), rotation)) +
-                    Vector3.Abs(Vector3.Transform(new Vector3(0, box.Y / 2, 0), rotation)) +
-                    Vector3.Abs(Vector3.Transform(new Vector3(0, 0, box.Z / 2), rotation)),
-                ShapeType.Sphere => new Vector3(shape.Size.X),
-                _ => Vector3.Abs(Vector3.Transform(new Vector3(0, shape.Size.Y / 2, 0), rotation)) + new Vector3(shape.Size.X),
-            };
-            sources.Add(new Source(hash,
-                new Vector2(center.X - half.X, center.Z - half.Z), new Vector2(center.X + half.X, center.Z + half.Z)));
-        }
-        foreach (var a in Scene.ComponentsOf<NavArea>())
-        {
-            if (!a.IsActive) continue;
-            var box = a.WorldBounds;
-            sources.Add(new Source(HashCode.Combine(box, a.Blocked, a.Cost), new Vector2(box.Min.X, box.Min.Z), new Vector2(box.Max.X, box.Max.Z)));
-        }
-    }
+    void CollectSources(HashSet<NavSource> sources) => NavSources.Collect(Scene, sources, skipObstacles: false);
 
     /// <summary>Scans the cells around whatever was added, removed or changed since they were scanned last.</summary>
     void ScanChanges()
@@ -173,7 +137,7 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         // An agent's body reaches this far from the middle of its cell.
         var reach = new Vector2(AgentRadius + 0.1f) / cell;
         var corner = new Vector2(Origin.X, Origin.Z);
-        void Mark(Source s)
+        void Mark(NavSource s)
         {
             Vector2 min = (s.Min - corner) / cell - reach, max = (s.Max - corner) / cell + reach;
             int x1 = (int)MathF.Min(_width - 1, max.X), z1 = (int)MathF.Min(_depth - 1, max.Y);
@@ -451,6 +415,16 @@ public sealed class NavGrid : Component, IRenderer, IEditorPreview
         if (reachable && path.Count > 0 && IsWalkable(to) && CellAt(to) is { } end && Index(end.X, end.Z) == goal)
             path[^1] = to with { Y = path[^1].Y }; // finish on the exact point, not the cell center
         return reachable;
+    }
+
+    readonly List<Vector3> _points = [];
+
+    bool INavSurface.FindPath(Vector3 from, Vector3 to, List<NavPathPoint> path)
+    {
+        bool complete = FindPath(from, to, _points);
+        path.Clear();
+        foreach (var p in _points) path.Add(new NavPathPoint(p));
+        return complete;
     }
 
     int ClosestInRegion(Vector3 target, int region)

@@ -590,6 +590,30 @@ grid.RandomPoint(home, 5f, random, out var spot);   // somewhere reachable to wa
 grid.MarkDirty();                         // walls changed: rebuild before the next path
 ```
 
+For big open maps and levels with several floors, use a **Nav Mesh** instead. Its box (from the entity's position,
+**Size** in x, y and z) is scanned from the top down, so floors above one another, bridges and balconies all count;
+the walkable floor becomes a few rectangles, and paths run over those with A* and are pulled tight through the portals
+between them (a 200 × 200 map at 0.5 cells: 160 000 cells, about 500 polygons, a path across in 0.3 ms). The map is
+cut into tiles of **Tile Size** cells: a wall that moves rescans only the tiles around it. An agent inside a nav mesh's
+box walks the mesh; elsewhere it uses a grid.
+
+A **Nav Obstacle** (a box or an upright cylinder) is something that comes and goes: while it moves agents step around
+it, and once it has stood still for **Time To Stationary** it cuts a hole in the nav mesh (**Carve**). Cutting only
+redraws the polygons of the tiles it touches, with no physics, and only on its own floor. A **Nav Link** joins two
+places walking can't: a jump over a gap, a drop from a ledge (one way), a ladder (**Kind** Climb), a portal
+(Teleport). Agents cross it by themselves, or with **Kind** Custom the game does it:
+
+```csharp
+agent.LinkStarted += link =>
+{
+    if (link.Kind != NavLinkKind.Custom) { animator.Play("Jump"); return; }
+    var (from, to) = agent.CurrentLinkEnds;
+    Tween.Move(agent.Transform, to, 1.5f).OnComplete(agent.CompleteLink);   // e.g. ride a lift
+};
+var mesh = agent.Mesh!;
+mesh.FindPath(a, b, points);              // List<NavPathPoint>: Link is set where the path takes a link
+```
+
 ### Scenes and saves
 
 `Game.Scenes.Change("Scenes/Cave.scene")` fades out, reads the file in the background, swaps the scene and fades back
@@ -706,7 +730,7 @@ Tween.Value(this, 0, 100, 1f, v => Score = (int)v);
 **Camera shake**: `ShakeCamera(0.3f)` from any component (or `Scene.MainCamera?.Shake(...)`). Shakes add up to 1 and
 fade at the camera's **Shake Recovery** rate; distance, angle and frequency are on the camera.
 
-Built in: `SpriteRenderer`, `SpriteAnimator`, `TimelinePlayer`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavAgent`, `NavArea`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
+Built in: `SpriteRenderer`, `SpriteAnimator`, `TimelinePlayer`, `ParticleSystem`, `TextRenderer`, `SceneCamera`, `NavGrid`, `NavMesh`, `NavAgent`, `NavArea`, `NavObstacle`, `NavLink`, and the UI parts. Renderers implement `IRenderer` and draw through `RenderContext`
 (sprites, lines, or your own `RenderFeature`, as the sandbox's instanced blocks do). The sandbox town
 is made of `TileGround` and `BlockStack` (`samples/Ephir.Sandbox/Town.cs`) plus scripts in
 `Assets/Scripts`: `HeroController`, `CameraController`, `BlockBuilder`, `GameMenu` (main menu, pause, options, HUD), `Villager`, `Pet` and `Stroller`. Edit one while the editor runs.
