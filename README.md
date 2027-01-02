@@ -608,7 +608,8 @@ A **Nav Obstacle** (a box or an upright cylinder) is something that comes and go
 it, and once it has stood still for **Time To Stationary** it cuts a hole in the nav mesh (**Carve**). Cutting only
 redraws the polygons of the tiles it touches, with no physics, and only on its own floor. A **Nav Link** joins two
 places walking can't: a jump over a gap, a drop from a ledge (one way), a ladder (**Kind** Climb), a portal
-(Teleport). Agents cross it by themselves, or with **Kind** Custom the game does it:
+(Teleport). Select it to drag its **From** and **To** ends in the scene view (onto whatever is under the mouse; Shift
+keeps the height). Agents cross it by themselves, or with **Kind** Custom the game does it:
 
 ```csharp
 agent.LinkStarted += link =>

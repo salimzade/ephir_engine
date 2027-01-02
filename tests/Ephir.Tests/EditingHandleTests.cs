@@ -2,6 +2,7 @@ using System.Numerics;
 using Ephir.Editor.SceneEditing;
 using Ephir.Physics;
 using Ephir.Scenes;
+using Ephir.Scenes.Navigation;
 using Ephir.Scenes.Ui;
 
 namespace Ephir.Tests;
@@ -9,6 +10,31 @@ namespace Ephir.Tests;
 public class EditingHandleTests
 {
     static void Near(Vector3 a, Vector3 b) => Assert.True(Vector3.Distance(a, b) < 1e-3f, $"{a} vs {b}");
+
+    [Fact]
+    public void Dragging_a_link_end_puts_it_at_the_world_point_whatever_the_entity_turn_and_scale()
+    {
+        var scene = new Scene();
+        var e = scene.CreateEntity("Ladder");
+        e.Transform.Position = new Vector3(3, 1, 2);
+        e.Transform.LocalEulerAngles = new Vector3(0, 90, 0);
+        e.Transform.LocalScale = new Vector3(2, 1, 0.5f);
+        var link = e.AddComponent<NavLink>();
+        SceneEditor.MoveLinkEnd(link, isTo: false, new Vector3(4, 0, 5));
+        SceneEditor.MoveLinkEnd(link, isTo: true, new Vector3(-1, 3, 2));
+        Near(new Vector3(4, 0, 5), link.WorldFrom);
+        Near(new Vector3(-1, 3, 2), link.WorldTo);
+        Near(new Vector3(3, 1, 2), e.Transform.Position); // the entity stays
+
+        // With a To Entity, that entity is moved instead.
+        var target = scene.CreateEntity("Top");
+        link.ToEntity = target;
+        var to = link.To;
+        SceneEditor.MoveLinkEnd(link, isTo: true, new Vector3(7, 2, 7));
+        Near(new Vector3(7, 2, 7), target.Transform.Position);
+        Near(new Vector3(7, 2, 7), link.WorldTo);
+        Assert.Equal(to, link.To);
+    }
 
     [Theory]
     [InlineData(typeof(BoxCollider))]

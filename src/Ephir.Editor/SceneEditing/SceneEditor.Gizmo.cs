@@ -219,6 +219,11 @@ sealed partial class SceneEditor
         var io = ImGui.GetIO();
         if (UpdateUiEditing(origin, size, hovered)) return true;
         if (EditsUi) return false; // UI elements have their own handles, not the 3D ones
+        if (UpdateLinkHandles(cam, origin, size, hovered, ray))
+        {
+            _hotHandle = Handle.None;
+            return true;
+        }
         if (Tool == GizmoTool.Collider)
         {
             _hotHandle = _activeHandle = Handle.None;
@@ -449,9 +454,14 @@ sealed partial class SceneEditor
         if (Tool == GizmoTool.Collider)
         {
             DrawColliderHandles(cam, origin, size);
+            DrawLinkHandles(cam, origin, size);
             return;
         }
-        if (BuildGizmo(cam, origin, size) is not { } g) return;
+        if (BuildGizmo(cam, origin, size) is not { } g)
+        {
+            DrawLinkHandles(cam, origin, size);
+            return;
+        }
         var dl = ImGui.GetWindowDrawList();
         dl.PushClipRect(origin, origin + size, true);
         Vector4[] colors = [AxisX, AxisY, AxisZ];
@@ -551,6 +561,7 @@ sealed partial class SceneEditor
             }
         }
         dl.PopClipRect();
+        DrawLinkHandles(cam, origin, size); // over the gizmo: they are picked first too
     }
 
     // ---------------------------------------------------------------- toolbar
